@@ -1,0 +1,77 @@
+// Hinder längs rutten: dammar, kraftverk, fall, forsar och slussar.
+// Två källor: OpenStreetMap (Overpass) och höjdskillnader i terrängdata längs vattnet.
+window.Hinder = (() => {
+  const R = 6371;
+  const rad = d => d*Math.PI/180;
+  const hav = (a,b) => { const dLa=rad(b[0]-a[0]), dLo=rad(b[1]-a[1]); const h=Math.sin(dLa/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+  const cum = P => { const c=[0]; for(let i=1;i<P.length;i++) c.push(c[i-1]+hav(P[i-1],P[i])); return c; };
+  const at = (P,C,d) => { if(d<=0) return P[0]; const t0=C[C.length-1]; if(d>=t0) return P[P.length-1]; let i=1; while(C[i]<d) i++; const t=(d-C[i-1])/(C[i]-C[i-1]||1); return [P[i-1][0]+(P[i][0]-P[i-1][0])*t, P[i-1][1]+(P[i][1]-P[i-1][1])*t]; };
+  function nearest(P,C,p){ let best=1e9,km=0; for(let i=1;i<P.length;i++) for(let k=0;k<=12;k++){ const d=C[i-1]+(C[i]-C[i-1])*k/12, q=at(P,C,d), x=hav(q,p); if(x<best){best=x;km=d;} } return {km,off:best}; }
+
+  const KIND = {
+    dam:'Damm', weir:'Fördämning', waterfall:'Vattenfall', lock_gate:'Sluss', rapids:'Fors', hydro:'Kraftverk', drop:'Höjdskillnad'
+  };
+  const ADVICE = {
+    dam:'Kliv av före dammen och bär runt på land.', weir:'Kliv av och bär runt – fördämningar har farliga bakvatten.',
+    waterfall:'Kliv av i god tid och bär runt.', lock_gate:'Slussa eller bär runt – kolla öppettider.',
+    rapids:'Bedöm forsen från land först. Bär runt om ni är osäkra.', hydro:'Kraftverk: kliv av i god tid och bär runt – farlig ström vid intag och utlopp.',
+    drop:'Troligen fors, fall eller damm. Kolla platsen i Google Earth och planera att bära runt.'
+  };
+
+  async function osm(P){
+    const la=P.map(p=>p[0]), lo=P.map(p=>p[1]), pad=.01;
+    const bb=[Math.min(...la)-pad,Math.min(...lo)-pad*1.8,Math.max(...la)+pad,Math.max(...lo)+pad*1.8].map(v=>v.toFixed(4)).join(',');
+    const q=`[out:json][timeout:25];(nwr["waterway"~"^(dam|weir|waterfall|lock_gate|rapids)$"](${bb});nwr["whitewater"](${bb});nwr["power"~"^(plant|generator)$"]["plant:source"="hydro"](${bb});nwr["power"="generator"]["generator:source"="hydro"](${bb});nwr["man_made"="dam"](${bb}););out center tags;`;
+    for(const u of ['https://overpass-api.de/api/interpreter?data=','https://overpass.kumi.systems/api/interpreter?data=','/api/osm?q=']){
+      try{ const j=await (await fetch(u+encodeURIComponent(q))).json(); if(!j.elements) continue;
+        return j.elements.map(e=>{ const t=e.tags||{}; const p=[e.lat??e.center?.lat, e.lon??e.center?.lon]; if(!p[0]) return null;
+          const kind = t.power ? 'hydro' : t.whitewater ? 'rapids' : (t.waterway||t.man_made==='dam'&&'dam'||'dam');
+          return {kind, p, name:t.name||'', src:'osm'}; }).filter(Boolean);
+      }catch(e){}
+    }
+    return null;
+  }
+
+  // höjddata (Terrarium) längs rutten
+  async function drops(P,C){
+    const z=13, n=2**z, tot=C[C.length-1], step=.03, samples=[];
+    for(let d=0; d<=tot; d+=step) samples.push({d, p:at(P,C,d)});
+    const tx=lon=>(lon+180)/360*n, ty=lat=>{ const r=rad(lat); return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n; };
+    const tiles=new Map();
+    for(const s of samples){ const k=Math.floor(tx(s.p[1]))+'/'+Math.floor(ty(s.p[0])); if(!tiles.has(k)) tiles.set(k,null); }
+    if(tiles.size>120) return [];
+    await Promise.all([...tiles.keys()].map(k=>new Promise(res=>{ const [x,y]=k.split('/'); const im=new Image(); im.crossOrigin='anonymous';
+      im.onload=()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0); tiles.set(k,g.getImageData(0,0,256,256).data); res(); };
+      im.onerror=()=>res(); im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; })));
+    const H=(lat,lon)=>{ const X=tx(lon), Y=ty(lat), k=Math.floor(X)+'/'+Math.floor(Y), d=tiles.get(k); if(!d) return null; const px=Math.floor((X%1)*256), py=Math.floor((Y%1)*256), i=(py*256+px)*4; return d[i]*256+d[i+1]+d[i+2]/256-32768; };
+    // vattnets nivå = lägsta höjd strax runt punkten (stränderna är högre)
+    const h=samples.map(s=>{ let m=1e9; for(const [a,b] of [[0,0],[.00015,0],[-.00015,0],[0,.0003],[0,-.0003]]){ const v=H(s.p[0]+a,s.p[1]+b); if(v!=null) m=Math.min(m,v); } return m<1e8?m:null; });
+    // median mot brus
+    const med=h.map((_,i)=>{ const w=h.slice(Math.max(0,i-2),i+3).filter(v=>v!=null).sort((a,b)=>a-b); return w.length? w[w.length>>1] : null; });
+    const out=[], W=7; // ~200 m fönster
+    for(let i=0;i+W<med.length;i++){
+      if(med[i]==null||med[i+W]==null) continue;
+      const dz=med[i]-med[i+W];
+      if(Math.abs(dz)>=4){ const mid=samples[i+(W>>1)]; const prev=out[out.length-1];
+        if(prev && mid.d-prev.km<.6){ if(Math.abs(dz)>Math.abs(prev.drop)){ prev.drop=dz; prev.km=mid.d; prev.p=mid.p; } }
+        else out.push({kind:'drop', p:mid.p, km:mid.d, drop:dz, name:'', src:'dem'}); }
+    }
+    return out;
+  }
+
+  async function find(P){
+    if(!P || P.length<2) return [];
+    const C=cum(P);
+    const [o,dd]=await Promise.all([osm(P).catch(()=>null), drops(P,C).catch(()=>[])]);
+    const list=[];
+    for(const x of (o||[])){ const n=nearest(P,C,x.p); if(n.off<=.15) list.push({...x,km:n.km,off:n.off}); }
+    // höjdskillnader som inte redan förklaras av något i OSM
+    for(const x of dd){ if(!list.some(y=>Math.abs(y.km-x.km)<.5)) list.push({...x,off:0}); }
+    // slå ihop dubbletter (t.ex. damm + kraftverk på samma ställe)
+    list.sort((a,b)=>a.km-b.km);
+    const merged=[]; for(const x of list){ const m=merged.find(y=>Math.abs(y.km-x.km)<.25); if(m){ if(x.kind==='hydro'||(!m.name&&x.name)){ m.kind = x.kind==='hydro'?'hydro':m.kind; m.name=m.name||x.name; } } else merged.push({...x}); }
+    merged.forEach(x=>{ x.label=(KIND[x.kind]||'Hinder')+(x.name?' – '+x.name:''); x.advice=ADVICE[x.kind]||ADVICE.drop; });
+    return {list:merged, osmOk:!!o};
+  }
+  return {find, KIND, ADVICE};
+})();

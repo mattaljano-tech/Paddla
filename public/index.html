@@ -497,6 +497,7 @@ async function lakeFacts(name,ll){
   }catch(e){ return '<small>Djup: kunde inte hämtas just nu.</small>'; }
 }
 
+if(/^#lake=/.test(location.hash)){ const [a,b]=location.hash.slice(6).split(',').map(Number); setTimeout(()=>{ map.setView([a,b],11); lakeInfo(L.latLng(a,b)); },1500); }
 function showPoi(){
   const r=lastR; gPoi.clearLayers(); if(!r||r.P.length<2) return;
   const max=+$('poiMax').value, k=cfg(), dayKm=k.eff*k.hours;

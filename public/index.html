@@ -170,8 +170,8 @@ const WATERS = [
   {n:'Båven (paddlat)', q:'Båven', c:[59.03,16.90], z:11},
   {n:'Sommen (paddlat)', q:'Sommen', c:[58.07,15.20], z:11},
   {n:'Klarälven (paddlat)', q:'Klarälven', c:[60.30,13.40], z:9},
-  {n:'Dalsland – Nordmarken', c:[59.10,12.15], z:9},
-  {n:'Glaskogen', c:[59.50,12.40], z:10},
+  {n:'Dalsland – Nordmarken', q:'Dalslands kanal', c:[59.10,12.15], z:9},
+  {n:'Glaskogen', q:'Glaskogens naturreservat', c:[59.50,12.40], z:10},
   {n:'Åsnen', q:'Åsnen', c:[56.63,14.70], z:11},
   {n:'Stångån', q:'Stångån', c:[58.30,15.75], z:10},
   {n:'Emån', q:'Emån', c:[57.20,16.10], z:9},
@@ -448,18 +448,19 @@ async function geoSearch(q){
   for(const u of ['https://nominatim.openstreetmap.org/search?','/api/geo?']){ try{ const j=await (await fetch(u+qs)).json(); if(j.features) return j.features; }catch(e){} }
   return null;
 }
-const isWater=f=>{ const p=f.properties||{}; return /water|waterway/.test(p.category||'')||/^(water|lake|river|stream|canal|reservoir|bay|strait)$/.test(p.type||'')||p.addresstype==='water'; };
+const isWater=f=>{ const p=f.properties||{}; return /water|waterway/.test(p.category||'')||/^(water|lake|river|stream|canal|reservoir|bay|strait|riverbank|pond)$/.test(p.type||'')||/^(water|lake|river)$/.test(p.addresstype||''); };
 const TYPES={lake:'Sjö',water:'Sjö',river:'Älv / å',stream:'Bäck',canal:'Kanal',reservoir:'Damm',bay:'Vik',strait:'Sund'};
 function showWater(f,fit=true){
   gWater.clearLayers();
-  const lay=L.geoJSON(f,{style:{color:'#38bdf8',weight:4,opacity:.95,fillColor:'#38bdf8',fillOpacity:.12},interactive:false}).addTo(gWater);
+  const lay=L.geoJSON(f,{style:{color:'#7dd3fc',weight:1.5,opacity:.95,fillColor:'#38bdf8',fillOpacity:.06},interactive:false}).addTo(gWater);
   if(fit) map.flyToBounds(lay.getBounds(),{padding:[40,40],maxZoom:13,duration:1});
 }
 async function findWater(q,auto){
   flash('Hämtar '+q+'…');
   const fs=await geoSearch(q); if(!fs){ flash('Kunde inte hämta vattnet just nu'); return []; }
   const w=fs.filter(isWater).filter(f=>f.geometry&&f.geometry.type!=='Point');
-  if(auto){ if(w[0]) showWater(w[0]); else flash('Hittade inte '+q); }
+  const any=fs.filter(f=>f.geometry&&f.geometry.type!=='Point');
+  if(auto){ if(w[0]) showWater(w[0]); else if(any[0]) showWater(any[0]); else flash('Hittade ingen kontur för '+q); }
   return w.length? w : fs.filter(f=>f.geometry&&f.geometry.type!=='Point');
 }
 $('search').onsubmit=async e=>{ e.preventDefault(); const q=$('sq').value.trim(); if(!q) return;

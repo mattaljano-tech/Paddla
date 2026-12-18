@@ -171,7 +171,7 @@ const WATERS = [
   {n:'Sommen (paddlat)', q:'Sommen', c:[58.07,15.20], z:11},
   {n:'Klarälven (paddlat)', q:'Klarälven', c:[60.30,13.40], z:9},
   {n:'Dalsland – Nordmarken', q:'Dalslands kanal', c:[59.10,12.15], z:9},
-  {n:'Glaskogen', q:'Glaskogens naturreservat', c:[59.50,12.40], z:10},
+  {n:'Glaskogen – Stora Gla', q:'Stora Gla', c:[59.50,12.40], z:10},
   {n:'Åsnen', q:'Åsnen', c:[56.63,14.70], z:11},
   {n:'Stångån', q:'Stångån', c:[58.30,15.75], z:10},
   {n:'Emån', q:'Emån', c:[57.20,16.10], z:9},
@@ -400,6 +400,29 @@ async function poiFromTiles(){
   for(let i=0;i<tiles.length;i+=12) await Promise.all(tiles.slice(i,i+12).map(job));
   return out;
 }
+// tunn kontur runt alla sjöar och älvar i bild (OpenStreetMap-vektorplattor)
+const lakeR=L.canvas({padding:.3}), gLakes=L.layerGroup().addTo(map), lakeCache=new Map(); let lakeT;
+async function showLakes(){
+  if(map.getZoom()<10){ gLakes.clearLayers(); return; }
+  try{
+    if(!VT){ const [a,b]=await Promise.all([import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')]); VT={VectorTile:a.VectorTile,Pbf:b.default}; }
+    if(!TILEURL) TILEURL=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+  }catch(e){ return; }
+  const z=Math.min(13,Math.max(10,Math.round(map.getZoom())-1)), n=2**z, b=map.getBounds();
+  const tx=lon=>Math.floor((lon+180)/360*n), ty=lat=>{ const r=lat*Math.PI/180; return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n); };
+  const want=[]; for(let x=tx(b.getWest());x<=tx(b.getEast());x++) for(let y=ty(b.getNorth());y<=ty(b.getSouth());y++) want.push([x,y]);
+  if(want.length>24) return;
+  const lays=await Promise.all(want.map(async([x,y])=>{ const k=z+'/'+x+'/'+y; if(lakeCache.has(k)) return lakeCache.get(k);
+    try{ const r=await fetch(TILEURL.replace('{z}',z).replace('{x}',x).replace('{y}',y)); const vt=new VT.VectorTile(new VT.Pbf(await r.arrayBuffer())), Lw=vt.layers.water; const rings=[];
+      if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3) continue; for(const ring of f.loadGeometry()){ if(ring.length<4) continue;
+        rings.push(ring.map(p=>{ const lon=(x+p.x/Lw.extent)/n*360-180, m=Math.PI-2*Math.PI*(y+p.y/Lw.extent)/n; return [180/Math.PI*Math.atan(Math.sinh(m)),lon]; })); } }
+      lakeCache.set(k,rings); return rings; }catch(e){ return []; } }));
+  gLakes.clearLayers();
+  for(const rings of lays) for(const r of rings) L.polyline(r,{renderer:lakeR,color:'#7dd3fc',weight:1,opacity:.8,interactive:false}).addTo(gLakes);
+}
+map.on('moveend',()=>{ clearTimeout(lakeT); lakeT=setTimeout(showLakes,350); });
+setTimeout(showLakes,800);
+
 function showPoi(){
   const r=lastR; gPoi.clearLayers(); if(!r||r.P.length<2) return;
   const max=+$('poiMax').value, k=cfg(), dayKm=k.eff*k.hours;

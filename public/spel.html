@@ -215,16 +215,15 @@ function kayak(){
   for(const s of[-1,1]){ const b=new THREE.Mesh(new THREE.BoxGeometry(.4,.02,.16),new THREE.MeshLambertMaterial({color:'#f2c230'})); b.position.x=s*1.1; pad.add(b); }
   pad.position.y=.95; g.add(pad); g.userData.pad=pad;
   // kölvatten
-  const wake=new THREE.Mesh(new THREE.PlaneGeometry(1.6,9),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.35,depthWrite:false}));
+  const wake=new THREE.Mesh(new THREE.PlaneGeometry(1.6,9),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.18,depthWrite:false}));
   wake.rotation.x=-Math.PI/2; wake.position.set(-5.5,.05,0); wake.rotation.z=Math.PI/2; g.add(wake);
   return g;
 }
 
 function marker(x,z,y,color,label){
   const g=new THREE.Group();
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,40,6),new THREE.MeshLambertMaterial({color:'#fff'})); pole.position.y=20; g.add(pole);
   const c=document.createElement('canvas'); c.width=c.height=128; const k=c.getContext('2d'); k.fillStyle=color; k.beginPath(); k.arc(64,64,60,0,7); k.fill(); k.fillStyle='#fff'; k.font='800 64px Overpass,sans-serif'; k.textAlign='center'; k.textBaseline='middle'; k.fillText(label,64,70);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false})); sp.scale.set(26,26,1); sp.position.y=52; g.add(sp);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false})); sp.scale.set(18,18,1); sp.position.y=30; sp.material.sizeAttenuation=true; g.add(sp);
   g.position.set(x,y,z); scene.add(g);
 }
 
@@ -297,19 +296,21 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
 
   let km=0, last=performance.now(), camPos=new THREE.Vector3(), camLook=new THREE.Vector3(), first=true, tt=0;
   const loop=now=>{
-    const dt=Math.min(.1,(now-last)/1000); last=now; tt+=dt;
+    const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt;
     if(playing && km<totKm) km=Math.min(totKm, km + SPEED/3600*dt*SPEEDS[speedI]);
-    const t=km/totKm, p=level.curve.getPointAt(t), tan=level.curve.getTangentAt(t);
+    const t=Math.max(0,Math.min(1,km/totKm)), p=level.curve.getPointAt(t), tan=level.curve.getTangentAt(t);
     boat.position.set(p.x,yAt(t)+Math.sin(tt*2)*.05,p.z);
     boat.rotation.y=Math.atan2(-tan.z,tan.x);
     boat.userData.pad.rotation.x=Math.sin(tt*(playing?5:0))*.5; boat.userData.pad.rotation.z=Math.sin(tt*(playing?5:0)+1)*.25;
     // kamera
     let want, look;
     if(overview){ const r=Math.max(W,H); want=new THREE.Vector3(Math.sin(yaw)*r*.35, r*.75, Math.cos(yaw)*r*.6); look=new THREE.Vector3(0,0,0); }
-    else{ const back=new THREE.Vector3(-tan.x,0,-tan.z).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw); want=boat.position.clone().add(back.multiplyScalar(dist)).add(new THREE.Vector3(0,dist*.42+2,0)); look=boat.position.clone().add(new THREE.Vector3(0,1.2,0)); }
+    else{ const back=new THREE.Vector3(-tan.x,0,-tan.z).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw); want=boat.position.clone().add(back.clone().multiplyScalar(dist)).add(new THREE.Vector3(0,dist*.3+3,0)); look=boat.position.clone().add(back.multiplyScalar(-dist*.4)).add(new THREE.Vector3(0,1,0)); }
+    // följ båten stelt, jämna bara ut kameravinkeln (relativt båten)
+    want.sub(boat.position); look.sub(boat.position);
     if(first){ camPos.copy(want); camLook.copy(look); first=false; }
-    const k=1-Math.pow(.02,dt); camPos.lerp(want,k); camLook.lerp(look,k);
-    cam.position.copy(camPos); cam.lookAt(camLook);
+    const k=1-Math.pow(.03,dt); camPos.lerp(want,k); camLook.lerp(look,k);
+    cam.position.copy(camPos).add(boat.position); cam.lookAt(camLook.clone().add(boat.position));
     scene.fog.far = overview? 60000 : 9000;
     // HUD
     const d=Math.min(Math.floor(km/dayKm-1e-9),999), inDay=km-Math.max(0,d)*dayKm, clock=START+inDay/SPEED;

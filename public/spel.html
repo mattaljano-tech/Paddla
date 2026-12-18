@@ -46,9 +46,12 @@ button{font:inherit;cursor:pointer}
 </div>
 
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {VectorTile} from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
-import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
+const say = t => { const m=document.getElementById('msg'); if(m) m.textContent=t; };
+let THREE, VectorTile, Pbf;
+try { THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'); } catch(e){ say('Kunde inte ladda 3D-motorn: '+e.message); throw e; }
+try { ({VectorTile} = await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm')); Pbf = (await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default; } catch(e){ say('Kunde inte ladda kartavkodaren: '+e.message); throw e; }
+addEventListener('error',e=>say('Fel: '+e.message));
+addEventListener('unhandledrejection',e=>say('Fel: '+(e.reason&&e.reason.message||e.reason)));
 
 const $ = id => document.getElementById(id);
 const fail = t => { $('msg').innerHTML = t; $('prog').style.display='none'; };

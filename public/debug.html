@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><body><pre id="o">…</pre><script type="module">
+const o=document.getElementById('o'); const log=t=>o.textContent+=t+'\n';
+try{
+const {VectorTile}=await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'); const Pbf=(await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default;
+const tj=await (await fetch('https://tiles.openfreemap.org/planet')).json(); log(tj.tiles[0]);
+const z=14,n=2**z, lat=59.0005, lon=16.9; const x=Math.floor((lon+180)/360*n), r=lat*Math.PI/180, y=Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);
+for(const [zz,xx,yy] of [[14,x,y],[14,8960,4795]]){ const buf=await (await fetch(tj.tiles[0].replace('{z}',zz).replace('{x}',xx).replace('{y}',yy))).arrayBuffer();
+const vt=new VectorTile(new Pbf(buf)); log(zz+'/'+xx+'/'+yy+' layers: '+Object.keys(vt.layers).join(','));
+const L=vt.layers.poi; if(L){ for(let i=0;i<Math.min(L.length,15);i++) log(JSON.stringify(L.feature(i).properties)); } }
+}catch(e){ log('ERR '+e.message+' '+e.stack); }
+</script></body></html>

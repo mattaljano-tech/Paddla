@@ -52,11 +52,12 @@ body.walk #stick{display:block}body.walk #mini{display:none}
   <button id="bTime" hidden>Kväll</button>
 </div>
 
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="vader.js"></script>
 <script type="module">
 const say = t => { const m=document.getElementById('msg'); if(m) m.textContent=t; };
 let THREE, VectorTile, Pbf;
-try { THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'); } catch(e){ say('Kunde inte ladda 3D-motorn: '+e.message); throw e; }
+try { THREE = await import('three'); } catch(e){ say('Kunde inte ladda 3D-motorn: '+e.message); throw e; }
 try { ({VectorTile} = await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm')); Pbf = (await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default; } catch(e){ say('Kunde inte ladda kartavkodaren: '+e.message); throw e; }
 addEventListener('error',e=>say('Fel: '+e.message));
 addEventListener('unhandledrejection',e=>say('Fel: '+(e.reason&&e.reason.message||e.reason)));
@@ -461,6 +462,41 @@ function hammockGeo(len,wid,sag){
 }
 let local=null;
 function buildLocal(tex,cx,cz,dirx,dirz){
+  if(GL.lager && GL.skog) return buildLocalGL(tex,cx,cz,dirx,dirz);
+  return buildLocalOld(tex,cx,cz,dirx,dirz);
+}
+function buildLocalGL(tex,cx,cz,dirx,dirz){
+  if(local){ scene.remove(local); }
+  local=new THREE.Group(); scene.add(local);
+  const RAD=150, inside=(x,z)=>Math.hypot(x-cx,z-cz)<RAD;
+  for(const t of TREES){ const m=new THREE.Matrix4(), p=new THREE.Vector3(); for(let i=0;i<t.n;i++){ t.mesh.getMatrixAt(i,m); p.setFromMatrixPosition(m); if(inside(p.x,p.z)){ m.makeScale(0,0,0); t.mesh.setMatrixAt(i,m);} } t.mesh.instanceMatrix.needsUpdate=true; }
+  const isWater=(x,z)=>maskAt(tex.w,x,z)>40;
+  // själva lägret: +Z i modellen mot vattnet
+  const L=GL.lager.scene.clone(true); L.position.set(cx,terrainY(cx,cz),cz); L.rotation.y=Math.atan2(-dirx,-dirz); local.add(L);
+  L.updateMatrixWorld(true);
+  const toW=(x,y,z)=>new THREE.Vector3(x,y,z).applyMatrix4(L.matrixWorld);
+  // brasans ljus
+  const fp=toW(.4,.45,1.8); campFire=new THREE.PointLight('#ff9a4a',0,18,1.6); campFire.position.copy(fp); campFire.castShadow=false; local.add(campFire);
+  // tallar, ris och hällar runt omkring
+  const O=new THREE.Object3D(), mats={tall0:[],tall1:[],tall2:[],blåbär0:[],blåbär1:[],ljung:[],häll:[]}, clearOf=(x,z)=>{ const q=new THREE.Vector3(x,0,z).applyMatrix4(new THREE.Matrix4().copy(L.matrixWorld).invert()); return Math.abs(q.x)<4.2&&q.z>-6&&q.z<3.5; };
+  const put=(arr,x,z,s,sy=s,dy=0)=>{ O.position.set(x,terrainY(x,z)+dy,z); O.rotation.set(0,Math.random()*6.283,0); O.scale.set(s,sy,s); O.updateMatrix(); arr.push(O.matrix.clone()); };
+  let tries=0;
+  while(mats.tall0.length+mats.tall1.length+mats.tall2.length<190 && tries++<5000){ const a=Math.random()*6.283, r=7+Math.sqrt(Math.random())*(RAD-10), x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r;
+    if(isWater(x,z)||clearOf(x,z)) continue; if(maskAt(tex.f,x,z)<100 && Math.random()<.6) continue; put(mats['tall'+(Math.random()*3|0)],x,z,.85+Math.random()*.35); }
+  for(let i=0;i<6000;i++){ const a=Math.random()*6.283, r=Math.sqrt(Math.random())*RAD*.8, x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r;
+    if(isWater(x,z)||clearOf(x,z)) continue; const k=Math.random(); put(k<.42?mats.blåbär0:k<.84?mats.blåbär1:mats.ljung,x,z,.8+Math.random()*.6,.7+Math.random()*.6,-.02); }
+  for(let i=0;i<40;i++){ const a=Math.random()*6.283, r=4+Math.random()*RAD*.7, x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r; if(isWater(x,z)||clearOf(x,z)) continue;
+    let nearW=false; for(let k=0;k<8;k++) if(isWater(x+Math.cos(k*.785)*10,z+Math.sin(k*.785)*10)) nearW=true; if(!nearW && Math.random()<.7) continue; put(mats.häll,x,z,.6+Math.random()*1.2,.4+Math.random()*.6,-.35); }
+  const sk=GL.skog.scene;
+  for(const k in mats) local.add(instanced(sk.getObjectByName(k),mats[k],/tall|häll/.test(k)));
+  // farkosterna uppdragna på stranden
+  let sx=cx, sz=cz; for(let r=0;r<60;r+=1.5){ const x=cx-dirx*r, z=cz-dirz*r; if(isWater(x,z)) break; sx=x; sz=z; }
+  const px=-dirz, pz=dirx;
+  [-1,1].forEach((s,i)=>{ const m=craftModel(window.CRAFT,i?(window.CRAFT==='sup'?'#e0703a':'#3f8f4f'):null); if(!m) return;
+    const g=new THREE.Group(); g.add(m); const x=sx+dirx*1.2+px*s*2.2, z=sz+dirz*1.2+pz*s*2.2; g.position.set(x,terrainY(x,z)+.05,z); g.rotation.y=Math.atan2(dirx,dirz)+s*.1; local.add(g); });
+  return {shore:[sx,sz], L, toW};
+}
+function buildLocalOld(tex,cx,cz,dirx,dirz){
   if(local){ scene.remove(local); local.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
   local=new THREE.Group(); scene.add(local);
   const RAD=140, inside=(x,z)=>Math.hypot(x-cx,z-cz)<RAD;
@@ -528,6 +564,56 @@ function walkerMesh(){
   g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); g.userData={legs,arms}; return g;
 }
 
+// ---------- Blender-modeller (GLB) ----------
+const GL={};
+async function loadModels(){
+  try{
+    const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'); const L=new GLTFLoader();
+    await Promise.all(['Mathias','Kompis','sup','kajak','lager','skog'].map(n=>new Promise(r=>L.load(`models/${n}.glb`,g=>{ prep(g.scene); GL[n]=g; r(); },undefined,()=>r()))));
+  }catch(e){ console.warn('modeller',e); }
+}
+const FIRE=()=>new THREE.MeshBasicMaterial({color:'#ffad4a',transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
+function prep(root){
+  root.traverse(o=>{ if(!o.isMesh) return; o.castShadow=true; o.receiveShadow=true; o.frustumCulled=!o.isSkinnedMesh;
+    const m=o.material; if(!m) return;
+    if(/eld/.test(m.name)) { o.material=FIRE(); o.castShadow=false; o.userData.flame=true; }
+    else if(/blåbär|ljung|nät/.test(m.name)) m.side=THREE.DoubleSide;
+    if(/nät/.test(m.name)){ m.transparent=true; m.opacity=.45; m.depthWrite=false; } });
+}
+function person(name){
+  const g=GL[name]; if(!g) return null; const root=g.scene, mixer=new THREE.AnimationMixer(root), acts={};
+  for(const c of g.animations) acts[c.name]=mixer.clipAction(c);
+  const pad={sup:root.getObjectByName('PaddelSUP'), kajak:root.getObjectByName('PaddelKajak')};
+  let cur=null;
+  const P={root,mixer,acts,pad,play(n,fade=.25){ const a=acts[n]; if(!a||cur===a) return; a.reset().play(); if(cur) cur.crossFadeTo(a,fade,false); cur=a; P.cur=n; },
+    paddles(k){ if(pad.sup) pad.sup.visible=k==='sup'; if(pad.kajak) pad.kajak.visible=k==='kajak'; }};
+  return P;
+}
+function craftModel(kind,color){
+  const g=GL[kind==='sup'?'sup':'kajak']; if(!g) return null; const m=g.scene.clone(true);
+  if(color) m.traverse(o=>{ if(o.isMesh && /_rail|_däck/.test(o.material.name)){ o.material=o.material.clone(); o.material.color.set(color); } });
+  return m;
+}
+// båt i appens koordinater: +x framåt, y upp
+function glBoat(kind,who,color){
+  const P=person(who), C=craftModel(kind,color); if(!P||!C) return null;
+  const g=new THREE.Group(), inner=new THREE.Group(); inner.rotation.y=Math.PI/2; g.add(inner); inner.add(C);
+  if(kind==='sup'){ inner.position.y=-.07; P.root.position.set(0,.15,-.25); }
+  else { inner.position.y=-.02; P.root.position.set(0,-1.01,-.36); }
+  inner.add(P.root); P.paddles(kind); P.play(kind==='sup'?'sup':'kajak',0);
+  g.userData={gl:true,P:P.root,person:P,inner,kind};
+  return g;
+}
+function instanced(src, mats, shadow=true){
+  const out=new THREE.Group(); if(!src||!mats.length) return out; src.updateMatrixWorld(true);
+  const inv=new THREE.Matrix4().copy(src.matrixWorld).invert();
+  src.traverse(m=>{ if(!m.isMesh) return; const local=inv.clone().multiply(m.matrixWorld);
+    const im=new THREE.InstancedMesh(m.geometry,m.material,mats.length); mats.forEach((M,i)=>im.setMatrixAt(i,M.clone().multiply(local)));
+    im.castShadow=shadow; im.receiveShadow=true; out.add(im); });
+  return out;
+}
+let campFire=null;
+
 // ---------- Minikarta ----------
 const mini=$('mini'), mc=mini.getContext('2d'); let miniBg;
 function drawMiniBg(){
@@ -557,7 +643,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
 
 // ---------- Kör ----------
 (async()=>{
-  try{ [D] = await Promise.all([loadDEM(), loadVec()]); }
+  try{ [D] = await Promise.all([loadDEM(), loadVec(), loadModels()]); }
   catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
   $('msg').textContent='Bygger världen…'; $('pi').style.width='100%';
   await new Promise(r=>setTimeout(r,30));
@@ -579,8 +665,9 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const rib=ribbon(pts,.35,'#ff2f97',.35); scene.add(rib); const ribFar=ribbon(pts.map(v=>v.clone().setY(v.y+.5)),28,'#ff2f97',.7); ribFar.visible=false; scene.add(ribFar);
 
   window.CRAFT=cfg.craft||'kajak'; const CRAFT=window.CRAFT, mkBoat=c=>CRAFT==='sup'? sup(c) : kayak();
-  const boat=mkBoat('#2aa6a0'); scene.add(boat); boat.add(wakeMesh());
-  const buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); scene.add(buddy); buddy.add(wakeMesh());
+  let boat=glBoat(CRAFT,'Mathias'); if(!boat) boat=mkBoat('#2aa6a0'); scene.add(boat); boat.add(wakeMesh());
+  let buddy=glBoat(CRAFT,'Kompis',CRAFT==='sup'?'#e0703a':'#3f8f4f'); if(!buddy){ buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); } scene.add(buddy); buddy.add(wakeMesh());
+  const MP=boat.userData.person, KP=buddy.userData.person;
   const totM=level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
 
   // väder
@@ -591,7 +678,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
 
   // läge och kontroller
   let mode='boat', playing=true, speedI=0, overview=false, landHour=20.5; const SPEEDS=[1,20,120,600];
-  const walker=walkerMesh(); walker.visible=false; scene.add(walker);
+  const walker=MP? new THREE.Group() : walkerMesh(); walker.visible=false; scene.add(walker);
   const wk={x:0,z:0,dir:0,v:0,phase:0};
   $('bPlay').onclick=()=>{ playing=!playing; $('bPlay').textContent=playing?'❚❚ Paus':'▶ Spela'; $('bPlay').classList.toggle('on',playing); };
   $('bSpeed').onclick=()=>{ speedI=(speedI+1)%SPEEDS.length; $('bSpeed').textContent='Fart '+SPEEDS[speedI]+'×'; };
@@ -600,7 +687,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   $('bTime').onclick=()=>{ const i=(TIMES.findIndex(t=>t[0]===landHour)+1)%TIMES.length; landHour=TIMES[i][0]; $('bTime').textContent=TIMES[i][1]; };
   const setMode=m=>{ mode=m; document.body.classList.toggle('walk',m==='walk');
     ['bPlay','bSpeed','bView','bLand'].forEach(id=>$(id).hidden=m==='walk'); $('bBoat').hidden=$('bTime').hidden=m!=='walk';
-    walker.visible=m==='walk'; overview=false; $('bView').classList.remove('on'); };
+    walker.visible=m==='walk'; overview=false; $('bView').classList.remove('on');
+    if(MP){ if(m==='walk'){ walker.add(MP.root); MP.root.position.set(0,0,0); MP.root.rotation.set(0,Math.PI/2,0); MP.paddles(null); MP.play('idle',.1); }
+      else { boat.userData.inner.add(MP.root); MP.root.rotation.set(0,0,0); if(CRAFT==='sup') MP.root.position.set(0,.15,-.25); else MP.root.position.set(0,-1.01,-.36); MP.paddles(CRAFT); MP.play(CRAFT==='sup'?'sup':'kajak',.1);
+        if(KP){ buddy.userData.inner.add(KP.root); KP.root.rotation.set(0,0,0); if(CRAFT==='sup') KP.root.position.set(0,.15,-.25); else KP.root.position.set(0,-1.01,-.36); KP.paddles(CRAFT); KP.play(CRAFT==='sup'?'sup':'kajak',.1); buddy.visible=true; } } } };
   function goAshore(x0,z0,dirHint){
     // närmaste land från punkten
     let best=null;
@@ -610,6 +700,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     // gå in en bit från stranden till lägret
     let cx=best.x, cz=best.z; for(let r=0;r<18;r+=2){ const x=best.x+dx*r, z=best.z+dz*r; if(maskAt(tex.w,x,z)>15) break; cx=x; cz=z; }
     const info=buildLocal(tex,cx,cz,dx,dz);
+    if(KP && info.L){ // kompisen sätter sig på stocken vid brasan
+      info.L.add(KP.root); KP.root.position.set(-.85,-.16,1.45); KP.root.rotation.set(0,Math.atan2(1.25,.35),0); KP.paddles(null); KP.play('sit',.1); buddy.visible=false; }
     wk.x=info.shore[0]+dx*6; wk.z=info.shore[1]+dz*6; wk.dir=Math.atan2(dz,dx); yaw=0; dist=9;
     playing=false; $('bPlay').textContent='▶ Spela'; $('bPlay').classList.remove('on');
     setMode('walk'); toast('Ni har gått i land. Dra i spaken för att gå.');
@@ -660,10 +752,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const t=Math.max(0,Math.min(1,km/totKm)), p=level.curve.getPointAt(t), tan=level.curve.getTangentAt(t);
     boat.position.set(p.x,yAt(t)+Math.sin(tt*1.7)*.025,p.z);
     const heading=Math.atan2(-tan.z,tan.x); boat.rotation.set(Math.sin(tt*1.3)*.02,heading,Math.sin(tt*2.1)*.03+(moving?Math.sin(tt*3.2)*.04:0));
-    animatePaddler(boat,tt,moving);
-    boat.userData.P.visible=mode==='boat';
+    if(MP){ MP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); if(KP) KP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); }
+    else { animatePaddler(boat,tt,moving); boat.userData.P.visible=mode==='boat'; }
     { const tb=Math.min(1,t+9/totM), pb=level.curve.getPointAt(tb), tb2=level.curve.getTangentAt(tb), side=new THREE.Vector3(-tb2.z,0,tb2.x).multiplyScalar(4.5);
-      buddy.position.set(pb.x+side.x,yAt(tb)+Math.sin(tt*1.5+1)*.025,pb.z+side.z); buddy.rotation.set(0,Math.atan2(-tb2.z,tb2.x),Math.sin(tt*2+1)*.03); animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; }
+      buddy.position.set(pb.x+side.x,yAt(tb)+Math.sin(tt*1.5+1)*.025,pb.z+side.z); buddy.rotation.set(0,Math.atan2(-tb2.z,tb2.x),Math.sin(tt*2+1)*.03); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
 
     // tid och väder
     const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm;
@@ -681,7 +773,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
         if(maskAt(tex.w,nx,nz)<90){ wk.x=nx; wk.z=nz; } const td=Math.atan2(mz,mx); let dd=td-wk.dir; dd=Math.atan2(Math.sin(dd),Math.cos(dd)); wk.dir+=dd*Math.min(1,dt*8); }
       wk.phase+=sp*dt*3.2;
       walker.position.set(wk.x,terrainY(wk.x,wk.z),wk.z); walker.rotation.y=-wk.dir;
-      const sw=Math.sin(wk.phase)*Math.min(1,sp/1.5)*.6; walker.userData.legs[0].rotation.z=sw; walker.userData.legs[1].rotation.z=-sw; walker.userData.arms[0].rotation.z=-sw*.8; walker.userData.arms[1].rotation.z=sw*.8;
+      if(MP){ MP.play(sp>.2?'walk':'idle',.2); if(MP.acts.walk) MP.acts.walk.timeScale=Math.max(.5,sp/1.4); }
+      else { const sw=Math.sin(wk.phase)*Math.min(1,sp/1.5)*.6; walker.userData.legs[0].rotation.z=sw; walker.userData.legs[1].rotation.z=-sw; walker.userData.arms[0].rotation.z=-sw*.8; walker.userData.arms[1].rotation.z=sw*.8; }
       focus.copy(walker.position);
     } else focus.copy(boat.position);
 
@@ -701,6 +794,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     scene.fog.density=(overview?0.00004:mode==='walk'?.00012:Math.min(.00028,.00028*60/Math.max(60,dist)))*wxFog;
     sun.position.copy(focus).addScaledVector(SUNDIR,1200); sun.target.position.copy(focus);
     const sh=mode==='walk'?70:Math.max(260,dist*3); sun.shadow.camera.left=sun.shadow.camera.bottom=-sh; sun.shadow.camera.right=sun.shadow.camera.top=sh; sun.shadow.camera.updateProjectionMatrix();
+    if(campFire){ const night=1-THREE.MathUtils.smoothstep(Math.max(0,SUNDIR.y),.02,.3); campFire.intensity=(mode==='walk'?1:0)*(6+night*40)*(1+.25*Math.sin(tt*13)+.15*Math.sin(tt*7.3)); }
+    if(local) local.traverse(o=>{ if(o.userData.flame){ o.scale.y=1+.15*Math.sin(tt*11+o.id); o.scale.x=o.scale.z=1+.08*Math.sin(tt*9+o.id*2); } });
     // regn och moln
     const rp = wx? wx.p:0; rain.visible = rp>0.05 && !overview;
     if(rain.visible){ rain.position.set(cam.position.x, cam.position.y-12, cam.position.z); rain.material.opacity=Math.min(.6,.15+rp*.35); const a=rain.geometry.attributes.position.array, fall=dt*(9+rp); for(let i=0;i<a.length;i+=6){ a[i+1]-=fall; a[i+4]-=fall; if(a[i+1]<0){ a[i+1]+=40; a[i+4]+=40; } } rain.geometry.attributes.position.needsUpdate=true; }

@@ -246,7 +246,7 @@ function draw(){
     const first=i===0,last=i===P.length-1&&P.length>1;
     const m=L.marker(p,{draggable:true,icon:first?icon('st','S'):last?icon('en','M'):icon('vx','',14)}).addTo(gMarks);
     m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.pts[i]=[q.lat,q.lng];update();});
-    m.on('click',()=>{ if(mode==='draw' && !first && !last){snap();S.pts.splice(i,1);update();} });
+    m.on('click',()=>{ if(mode==='draw'){snap();S.pts.splice(i,1);update();} });
   });
   // förslag på nattläger
   const dayKm = k.eff*k.hours, days = tot>0? Math.ceil(tot/dayKm - 1e-9):0;
@@ -285,7 +285,7 @@ function panels({P,C,tot,k,dayKm,days}){
       const dl = date? new Date(date.getTime()+d*864e5).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'short'})+' · ':'';
       h+=`<div class="day"><i>${d+1}</i><div><b>${fmtKm(len)}</b> <small>${dl}${when}</small><small>${fmtH(t)} paddling + ${fmtH(dtot-t)} pauser${leave<5?' – tidig start, överväg att dela etappen':''}</small><div class="meter" style="width:${Math.max(6,len/dayKm*100)}%"></div>${nights.map(n=>`<small>Ert nattläger ${n.i+1} ligger vid ${fmtKm(n.km)}${n.off>0.3?' ('+fmtKm(n.off)+' från rutten)':''}</small>`).join('')}</div><div class="links"><a href="${gearth(end)}" target="_blank" rel="noopener">Earth</a></div></div>`;
     }
-    h+=`<p class="note">Pauserna räknas i proportion till hur lång dagens etapp är. Etapperna bygger på ${fmtH(k.hours)} paddling per dag i ${String(k.eff.toFixed(1)).replace('.',',')} km/h. Lägg in pauser och blåst med lite marginal. Tryck på de streckade ringarna på kartan för att kolla platsen i Google Earth.</p>`;
+    h+=`<div class="bar"><button class="btn alt" id="clr">Rensa rutten</button></div><p class="note">Pauserna räknas i proportion till hur lång dagens etapp är. Etapperna bygger på ${fmtH(k.hours)} paddling per dag i ${String(k.eff.toFixed(1)).replace('.',',')} km/h. Lägg in pauser och blåst med lite marginal. Tryck på de streckade ringarna på kartan för att kolla platsen i Google Earth.</p>`;
     $('days').innerHTML = h;
   }
 
@@ -480,6 +480,7 @@ $('trips').onclick=e=>{
 };
 $('tripName').addEventListener('input',e=>{ S.name=e.target.value; store.cur(S); });
 $('save').onclick=()=>{ S.name=$('tripName').value||'Tur'; const T=store.get().filter(x=>x.id!==S.id); T.unshift(JSON.parse(JSON.stringify(S))); store.set(T); tripsList(); flash('Sparad'); };
+$('days').addEventListener('click',e=>{ if(e.target.id!=='clr') return; snap(); S.pts=[]; S.nights=[]; S.park=null; gWater.clearLayers(); update(); flash('Rutten rensad – ↶ ångrar'); });
 $('newTrip').onclick=()=>{ snap(); S=blank(); $('tripName').value=S.name; update(); };
 $('gpx').onclick=()=>{
   if(S.pts.length<2) return flash('Rita en rutt först');

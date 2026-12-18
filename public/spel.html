@@ -56,6 +56,7 @@ const fail = t => { $('msg').innerHTML = t; $('prog').style.display='none'; };
 // ---------- Rutten från planeraren ----------
 let S = null;
 try { S = JSON.parse(localStorage.getItem('paddla.cur')||'null'); } catch(e){}
+if(location.hash==='#demo') S={pts:[[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]],nights:[]};
 if(!S || !S.pts || S.pts.length<2){ fail('Rita en rutt i <a href="./">planeraren</a> först, så bygger jag den i 3D.'); throw 0; }
 let cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('paddla.cfg')||'{}'); } catch(e){}

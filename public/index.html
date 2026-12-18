@@ -415,7 +415,10 @@ async function showLakes(){
   const lays=await Promise.all(want.map(async([x,y])=>{ const k=z+'/'+x+'/'+y; if(lakeCache.has(k)) return lakeCache.get(k);
     try{ const r=await fetch(TILEURL.replace('{z}',z).replace('{x}',x).replace('{y}',y)); const vt=new VT.VectorTile(new VT.Pbf(await r.arrayBuffer())), Lw=vt.layers.water; const rings=[];
       if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3) continue; for(const ring of f.loadGeometry()){ if(ring.length<4) continue;
-        rings.push(ring.map(p=>{ const lon=(x+p.x/Lw.extent)/n*360-180, m=Math.PI-2*Math.PI*(y+p.y/Lw.extent)/n; return [180/Math.PI*Math.atan(Math.sinh(m)),lon]; })); } }
+        const E=Lw.extent, ok=p=>p.x>2&&p.x<E-2&&p.y>2&&p.y<E-2; let cur=[];
+        const ll=p=>{ const lon=(x+p.x/E)/n*360-180, m=Math.PI-2*Math.PI*(y+p.y/E)/n; return [180/Math.PI*Math.atan(Math.sinh(m)),lon]; };
+        for(let i=0;i<=ring.length;i++){ const p=ring[i%ring.length]; if(ok(p)) cur.push(ll(p)); else { if(cur.length>1) rings.push(cur); cur=[]; } }
+        if(cur.length>1) rings.push(cur); } }
       lakeCache.set(k,rings); return rings; }catch(e){ return []; } }));
   gLakes.clearLayers();
   for(const rings of lays) for(const r of rings) L.polyline(r,{renderer:lakeR,color:'#7dd3fc',weight:1,opacity:.8,interactive:false}).addTo(gLakes);

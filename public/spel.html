@@ -314,19 +314,46 @@ function kayak(){
   const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,2.2,6),new THREE.MeshStandardMaterial({color:'#1d1d1d',roughness:.4})); shaft.rotation.x=Math.PI/2; pad.add(shaft);
   for(const s of[-1,1]){ const b=new THREE.Mesh(new THREE.SphereGeometry(.5,12,6).scale(.17,.03,.42),new THREE.MeshStandardMaterial({color:'#f6c232',roughness:.5})); b.position.z=s*1.05; b.rotation.y=s*.3; pad.add(b); }
   const arms=[-1,1].map(s=>{ const up=new THREE.Mesh(new THREE.CapsuleGeometry(.055,1,3,6),shirt); up.castShadow=true; P.add(up); return {s,up}; });
-  g.userData={pad,P,arms,torso};
+  g.userData={pad,P,arms,torso,shY:.62,hands:[new THREE.Vector3(0,0,-.42),new THREE.Vector3(0,0,.42)]};
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  return g;
+}
+// SUP-bräda med stående paddlare och enkelbladig paddel
+function sup(color='#2aa6a0'){
+  const g=new THREE.Group(), L=3.5, segs=36, ring=14, pos=[], idx=[];
+  for(let i=0;i<=segs;i++){ const x=-L/2+L*i/segs, u=(x+L/2)/L, nose=Math.max(0,(u-.72)/.28), tail=Math.max(0,(.12-u)/.12);
+    const w=.42*Math.sqrt(Math.max(0,1-Math.pow(nose,1.6)))*(1-tail*.25), th=.07*(1-nose*.6), lift=nose*nose*.12;
+    for(let j=0;j<ring;j++){ const a=j/ring*Math.PI*2, c=Math.cos(a), sn=Math.sin(a); pos.push(x, lift+(sn>0? th*.8*Math.pow(sn,.4) : th*.7*sn), w*Math.sign(c)*Math.pow(Math.abs(c),.35)); } }
+  for(let i=0;i<segs;i++) for(let j=0;j<ring;j++){ const a=i*ring+j,b=i*ring+(j+1)%ring,c=(i+1)*ring+j,d=(i+1)*ring+(j+1)%ring; idx.push(a,c,b,b,c,d); }
+  const bg=new THREE.BufferGeometry(); bg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); bg.setIndex(idx); bg.computeVertexNormals();
+  g.add(new THREE.Mesh(bg,new THREE.MeshStandardMaterial({color,roughness:.4})));
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(.7,.012,1.0),new THREE.MeshStandardMaterial({color:'#2b2f33',roughness:.9})); pad.position.set(-.1,.06,0); g.add(pad);
+  const bag=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.4,4,8).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({color:'#ef7d22',roughness:.7})); bag.position.set(.9,.2,0); g.add(bag);
+  const P=new THREE.Group(); P.position.set(-.1,.06,0); g.add(P);
+  const vest=new THREE.MeshStandardMaterial({color:'#f2b632',roughness:.7}), shirt=new THREE.MeshStandardMaterial({color:'#2f5d86',roughness:.8}), skin=new THREE.MeshStandardMaterial({color:'#e2b08b',roughness:.8}), pants=new THREE.MeshStandardMaterial({color:'#25303a',roughness:.9});
+  for(const sd of[-1,1]){ const l=new THREE.Mesh(new THREE.CapsuleGeometry(.08,.72,3,6),pants); l.position.set(0,.45,sd*.13); P.add(l); }
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.42,4,10).scale(1,1,1.25),vest); torso.position.y=1.15; P.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.12,14,10),skin); head.position.y=1.62; P.add(head);
+  const hat=new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,.06,16),new THREE.MeshStandardMaterial({color:'#e9e1cf',roughness:.9})); hat.position.y=1.7; P.add(hat);
+  const pg=new THREE.Group(); pg.position.set(0,1.1,.3); P.add(pg);
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.9,6),new THREE.MeshStandardMaterial({color:'#1d1d1d',roughness:.4})); shaft.position.y=-.35; pg.add(shaft);
+  const grip=new THREE.Mesh(new THREE.BoxGeometry(.04,.04,.14),shaft.material); grip.position.y=.6; pg.add(grip);
+  const blade=new THREE.Mesh(new THREE.SphereGeometry(.5,12,6).scale(.03,.48,.2),new THREE.MeshStandardMaterial({color:'#f6c232',roughness:.5})); blade.position.y=-1.4; pg.add(blade);
+  const arms=[-1,1].map(sd=>{ const up=new THREE.Mesh(new THREE.CapsuleGeometry(.055,1,3,6),shirt); P.add(up); return {s:sd,up}; });
+  g.userData={pad:pg,P,arms,torso,shY:1.32,sup:true,hands:[new THREE.Vector3(0,.58,0),new THREE.Vector3(0,-.05,0)]};
   g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
   return g;
 }
 const _a=new THREE.Vector3(),_b=new THREE.Vector3();
 function animatePaddler(k,t,on){
-  const {pad,P,arms,torso}=k.userData; const ph=on? t*3.2 : 0;
-  pad.rotation.set(Math.sin(ph)*.55, Math.cos(ph)*.35, 0);   // vippa paddeln sida till sida
-  torso.rotation.y=Math.sin(ph)*.25;
+  const {pad,P,arms,torso,hands,shY,sup}=k.userData; const ph=on? t*(sup?2.4:3.2) : 0;
+  if(sup){ const side=Math.sin(t*.35)>0?1:-1;   // byter sida då och då
+    pad.position.set(.15+Math.sin(ph)*.35,1.1,side*.32); pad.rotation.set(side*.12,0,on?Math.sin(ph)*.6+.15:.25); torso.rotation.set(0,side*.15,on?Math.sin(ph)*.12:0); }
+  else { pad.rotation.set(Math.sin(ph)*.55, Math.cos(ph)*.35, 0); torso.rotation.y=Math.sin(ph)*.25; }
   P.updateMatrixWorld(true);
   for(const a of arms){
-    const sh=_a.set(.05,.62,a.s*.2); P.localToWorld(sh);
-    const hand=_b.set(0,0,a.s*.42); pad.localToWorld(hand);
+    const sh=_a.set(.05,shY,a.s*.2); P.localToWorld(sh);
+    const hand=_b.copy(hands[a.s<0?0:1]); pad.localToWorld(hand);
     const l=sh.distanceTo(hand); P.worldToLocal(sh); P.worldToLocal(hand);
     a.up.position.copy(sh).add(hand).multiplyScalar(.5); a.up.scale.set(1,l/1.11,1);
     a.up.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),hand.clone().sub(sh).normalize());
@@ -486,7 +513,7 @@ function buildLocal(tex,cx,cz,dirx,dirz){
   gear(new THREE.CylinderGeometry(.12,.12,.16,12),'#b9bcbf',cx+dirx*-1.2+px*.6,cz+dirz*-1.2+pz*.6,.08);
   gear(new THREE.CapsuleGeometry(.22,.45,4,8).rotateZ(1.4),'#ef7d22',cx+dirx*-1.6-px*1.2,cz+dirz*-1.6-pz*1.2,.2);
   let sx=cx, sz=cz; for(let r=0;r<60;r+=1.5){ const x=cx-dirx*r, z=cz-dirz*r; if(isWater(x,z)) break; sx=x; sz=z; }
-  for(const s of[-1,1]){ const k=kayak(); k.remove(k.userData.P); k.position.set(sx+dirx*1.5+px*s*2.2,0,sz+dirz*1.5+pz*s*2.2); k.position.y=terrainY(k.position.x,k.position.z)+.15; k.rotation.y=Math.atan2(-dirz,dirx)+s*.08; local.add(k); }
+  for(const s of[-1,1]){ const k=(window.CRAFT==='sup'?sup(s<0?'#2aa6a0':'#e8e3d6'):kayak()); k.remove(k.userData.P); k.position.set(sx+dirx*1.5+px*s*2.2,0,sz+dirz*1.5+pz*s*2.2); k.position.y=terrainY(k.position.x,k.position.z)+.15; k.rotation.y=Math.atan2(-dirz,dirx)+s*.08; local.add(k); }
   return {shore:[sx,sz]};
 }
 
@@ -551,7 +578,9 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const pts=[]; for(let i=0;i<=800;i++){ const t=i/800, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,yAt(t)+.08,v.z)); }
   const rib=ribbon(pts,.35,'#ff2f97',.35); scene.add(rib); const ribFar=ribbon(pts.map(v=>v.clone().setY(v.y+.5)),28,'#ff2f97',.7); ribFar.visible=false; scene.add(ribFar);
 
-  const boat=kayak(); scene.add(boat); boat.add(wakeMesh());
+  window.CRAFT=cfg.craft||'kajak'; const CRAFT=window.CRAFT, mkBoat=c=>CRAFT==='sup'? sup(c) : kayak();
+  const boat=mkBoat('#2aa6a0'); scene.add(boat); boat.add(wakeMesh());
+  const buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); scene.add(buddy); buddy.add(wakeMesh());
   const totM=level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
 
   // väder
@@ -633,6 +662,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const heading=Math.atan2(-tan.z,tan.x); boat.rotation.set(Math.sin(tt*1.3)*.02,heading,Math.sin(tt*2.1)*.03+(moving?Math.sin(tt*3.2)*.04:0));
     animatePaddler(boat,tt,moving);
     boat.userData.P.visible=mode==='boat';
+    { const tb=Math.min(1,t+9/totM), pb=level.curve.getPointAt(tb), tb2=level.curve.getTangentAt(tb), side=new THREE.Vector3(-tb2.z,0,tb2.x).multiplyScalar(4.5);
+      buddy.position.set(pb.x+side.x,yAt(tb)+Math.sin(tt*1.5+1)*.025,pb.z+side.z); buddy.rotation.set(0,Math.atan2(-tb2.z,tb2.x),Math.sin(tt*2+1)*.03); animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; }
 
     // tid och väder
     const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm;

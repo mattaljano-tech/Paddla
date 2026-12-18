@@ -228,7 +228,7 @@ const cfg = () => {
   const speed = +$('speed').value||5, cur = +$('current').value||0, hours = +$('hours').value||5;
   const [hh,mm] = ($('startT').value.match(/\d+/g)||[9,0]).map(Number);
   const [ah,am]=($('arrive').value.match(/\d+/g)||[]).map(Number);
-  return {speed, cur, eff:Math.max(.5,speed+cur), hours, start:(hh||0)+(mm||0)/60, date:$('date').value||'', extra:Math.max(0,+$('extra').value||0), arrive: ah===undefined?null:ah+(am||0)/60};
+  return {speed, cur, eff:Math.max(.5,speed+cur), hours, start:(hh||0)+(mm||0)/60, date:$('date').value||'', craft:['sup','kajak','kanot','kajak'][$('craft').selectedIndex]||'kajak', extra:Math.max(0,+$('extra').value||0), arrive: ah===undefined?null:ah+(am||0)/60};
 };
 
 // --- Ritlager ---
@@ -461,7 +461,11 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   b.classList.add('on'); $(b.dataset.p).classList.add('on'); $('sheet').classList.remove('min'); if(b.dataset.p==='pWx') loadWx(); if(b.dataset.p==='pPoi') loadPoi();
 });
 $('craft').onchange=e=>{ if(e.target.value!=='custom') $('speed').value=e.target.value; update(); };
-['speed','current','hours','startT','date','extra','arrive'].forEach(id=>$(id).addEventListener('input',update));
+const SETS=['craft','speed','current','hours','startT','date','extra','arrive'];
+try{ const v=JSON.parse(localStorage.getItem('paddla.set')||'{}'); SETS.forEach(id=>{ if(v[id]!=null) $(id).value=v[id]; }); }catch(e){}
+const saveSets=()=>{ try{ localStorage.setItem('paddla.set',JSON.stringify(Object.fromEntries(SETS.map(id=>[id,$(id).value])))); }catch(e){} };
+SETS.forEach(id=>$(id).addEventListener('input',()=>{ saveSets(); update(); }));
+$('craft').addEventListener('change',saveSets);
 
 // --- Turer ---
 function tripsList(){

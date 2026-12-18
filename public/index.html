@@ -331,6 +331,7 @@ async function loadWx(){
         <small style="margin-top:6px;color:var(--ink)">${d.advice.map(esc).join('<br>')}</small>
         <small style="margin-top:6px">Kläder: ${d.clothes.map(esc).join(' · ')}</small></div>`;
     }
+    h+='<p class="note">Väder: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>';
     $('wx').innerHTML=h;
   }catch(e){ wxKey=''; $('wx').innerHTML='<p class="empty">Kunde inte hämta väder just nu. Försök igen om en stund.</p>'; }
 }

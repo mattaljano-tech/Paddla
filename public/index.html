@@ -58,6 +58,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tUndo" title="Ångra">↶</button>
   <button id="tLayer" title="Byt kartlager">Lager</button>
   <button id="tSim" title="Simulera turen">▶</button>
+  <button id="t3d" title="Paddla i 3D">3D</button>
 </div>
 <div id="hint">Tryck på vattnet för att rita er rutt</div>
 <div id="simbar"><b id="simClock">Dag 1 · 09:00</b><span id="simKm">0 km</span></div>
@@ -284,11 +285,12 @@ function panels({P,C,tot,k,dayKm,days}){
   }
 }
 
-function update(){ const r=draw(); panels(r); store.cur(S); }
+function update(){ const r=draw(); panels(r); store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
 
 // --- Interaktion ---
 const hints={draw:'Tryck på vattnet för att rita er rutt',park:'Tryck där bilen ska stå',night:'Tryck där ni vill sova'};
 function setMode(m){ mode=m; ['tDraw','tPark','tNight'].forEach(id=>$(id).classList.toggle('on',({tDraw:'draw',tPark:'park',tNight:'night'})[id]===m)); $('hint').textContent=hints[m]||''; }
+$('t3d').onclick=()=>{ if(S.pts.length<2) return flash('Rita en rutt först'); store.cur(S); location.href='spel.html'; };
 $('tDraw').onclick=()=>setMode('draw');
 $('tPark').onclick=()=>setMode('park');
 $('tNight').onclick=()=>setMode('night');

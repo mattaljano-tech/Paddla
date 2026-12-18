@@ -107,6 +107,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
     <button data-p="pRoute" class="on">Etapper</button>
     <button data-p="pCar">Bilen</button>
     <button data-p="pSet">Tempo</button>
+    <button data-p="pWx">Väder</button>
     <button data-p="pTrips">Turer</button>
   </nav>
   <div id="panes">
@@ -123,6 +124,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
       <label class="f">Start på morgonen<input id="startT" type="text" value="09:00" inputmode="numeric"></label>
       <label class="f">Startdatum<input id="date" type="date"></label>
     </div>
+    <div class="pane" id="pWx"><div id="wx"><p class="empty">Rita en rutt först.</p></div></div>
     <div class="pane" id="pTrips">
       <label class="f">Turens namn<input id="tripName" type="text" value="Ny tur"></label>
       <div class="bar">
@@ -138,6 +140,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vader.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -204,7 +207,7 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const cfg = () => {
   const speed = +$('speed').value||5, cur = +$('current').value||0, hours = +$('hours').value||5;
   const [hh,mm] = ($('startT').value.match(/\d+/g)||[9,0]).map(Number);
-  return {speed, cur, eff:Math.max(.5,speed+cur), hours, start:(hh||0)+(mm||0)/60};
+  return {speed, cur, eff:Math.max(.5,speed+cur), hours, start:(hh||0)+(mm||0)/60, date:$('date').value||''};
 };
 
 // --- Ritlager ---
@@ -285,7 +288,31 @@ function panels({P,C,tot,k,dayKm,days}){
   }
 }
 
-function update(){ const r=draw(); panels(r); store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
+function update(){ const r=draw(); panels(r); lastR=r; if($('pWx').classList.contains('on')) wxSoon(); store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
+
+// --- Väder ---
+let lastR=null, wxKey='', wxT;
+const wxSoon=()=>{ clearTimeout(wxT); wxT=setTimeout(loadWx,500); };
+async function loadWx(){
+  const r=lastR; if(!r||S.pts.length<2){ $('wx').innerHTML='<p class="empty">Rita en rutt först.</p>'; return; }
+  const k=cfg(), mid=at(r.P,r.C,r.tot/2), days=Math.max(1,r.days);
+  let start = k.date ? new Date(k.date+'T12:00') : new Date();
+  const key=[mid[0].toFixed(2),mid[1].toFixed(2),k.date,days].join();
+  if(key===wxKey) return; wxKey=key;
+  $('wx').innerHTML='<p class="empty">Hämtar väder…</p>';
+  try{
+    const W=await Vader.get(mid[0],mid[1],start,days);
+    let h=`<p class="note" style="margin-top:6px">${Vader.label(W)} för ${days} ${days>1?'dagar':'dag'} från ${start.toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'long'})}.${k.date?'':' Välj startdatum under Tempo.'}</p>`;
+    for(let i=0;i<days;i++){
+      const d=Vader.day(W,i,k.start,k.hours); if(!d) continue; const s=d.s, r1=Vader.r1;
+      const dl=new Date(start.getTime()+i*864e5).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'short'});
+      h+=`<h3>Dag ${i+1} · ${dl}</h3><div class="row" style="display:block"><b>${Math.round(s.tmin)}–${Math.round(s.tmax)}°</b> · vind ${r1(s.wmax)} m/s ${s.dir} (byar ${r1(s.gmax)}) · regn ${r1(s.rain)} mm${s.nightMin!==null?` · natt ${Math.round(s.nightMin)}°`:''}
+        <small style="margin-top:6px;color:var(--ink)">${d.advice.map(esc).join('<br>')}</small>
+        <small style="margin-top:6px">Kläder: ${d.clothes.map(esc).join(' · ')}</small></div>`;
+    }
+    $('wx').innerHTML=h;
+  }catch(e){ wxKey=''; $('wx').innerHTML='<p class="empty">Kunde inte hämta väder just nu. Försök igen om en stund.</p>'; }
+}
 
 // --- Interaktion ---
 const hints={draw:'Tryck på vattnet för att rita er rutt',park:'Tryck där bilen ska stå',night:'Tryck där ni vill sova'};
@@ -315,7 +342,7 @@ $('goto').onchange=e=>{ const w=WATERS[e.target.value]; if(w) map.flyTo(w.c,w.z)
 $('grab').onclick=()=>$('sheet').classList.toggle('min');
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,.pane').forEach(x=>x.classList.remove('on'));
-  b.classList.add('on'); $(b.dataset.p).classList.add('on'); $('sheet').classList.remove('min');
+  b.classList.add('on'); $(b.dataset.p).classList.add('on'); $('sheet').classList.remove('min'); if(b.dataset.p==='pWx') loadWx();
 });
 $('craft').onchange=e=>{ if(e.target.value!=='custom') $('speed').value=e.target.value; update(); };
 ['speed','current','hours','startT','date'].forEach(id=>$(id).addEventListener('input',update));

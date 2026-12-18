@@ -199,13 +199,13 @@ function terrainMaterial(tex){
   const mat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR},uWind:uWind});
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW; varying vec3 vWN; varying float vH;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.); vW=wp4.xz; vH=wp4.y; vWN=normalize(mat3(modelMatrix)*objectNormal);');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform vec2 uSize; uniform float uTime, uWind; uniform vec3 uSun; varying vec2 vW; varying vec3 vWN; varying float vH; float gWater;'+NOISE)
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW; varying vec3 vWN; varying float vH; attribute float wlev; varying float vWL;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.); vW=wp4.xz; vH=wp4.y; vWL=wlev; vWN=normalize(mat3(modelMatrix)*objectNormal);');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform vec2 uSize; uniform float uTime, uWind; uniform vec3 uSun; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
-        float water=smoothstep(.42,.58,m1.r+ (n2-.5)*.08);
+        float water=smoothstep(.42,.58,m1.r+ (n2-.5)*.08)*(1.-smoothstep(.15,.9,vH-vWL));
         float slope=1.-clamp(vWN.y,0.,1.);
         vec3 meadow=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n);
         meadow=mix(meadow,vec3(.40,.56,.27),n2*.5);
@@ -224,9 +224,9 @@ function terrainMaterial(tex){
         wcol=mix(wcol,vec3(.42,.66,.62),(1.-smoothstep(.55,.85,m2.r))*.6);
         float foam=water*(1.-smoothstep(.5,.66,m2.r))*smoothstep(.35,.75,vnoise(vW*.35+uTime*.6)+.2);
         wcol=mix(wcol,vec3(.95),foam*.7);
-        float rap=smoothstep(.05,.22,slope)*water;
+        float rap=smoothstep(.10,.30,slope)*water;
         wcol=mix(wcol,mix(vec3(.82,.9,.92),vec3(.55,.72,.78),vnoise(vW*.8+vec2(0.,uTime*3.))),rap);
-        wcol=mix(wcol,vec3(.58,.58,.55),smoothstep(.5,.75,slope)*water);
+        wcol=mix(wcol,vec3(.58,.58,.55),smoothstep(.55,.8,slope)*water);
         gWater=water*(1.-rap*.8);
         diffuseColor.rgb=pow(mix(land,wcol,water),vec3(2.2));`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.14,gWater);')
@@ -246,19 +246,30 @@ function buildTerrain(level,tex){
   const seg=420, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
   const g=new THREE.PlaneGeometry(W,H,segX,segZ); g.rotateX(-Math.PI/2);
   const pos=g.attributes.position, n=pos.count, hs=new Float32Array(n), isW=new Uint8Array(n);
-  for(let i=0;i<n;i++){ const x=pos.getX(i),z=pos.getZ(i),[la,lo]=xzLL(x,z); hs[i]=elev(la,lo); isW[i]=maskAt(tex.w,x,z)>110?1:0; }
-  // platta till sjöarna: utjämna bland vattenpunkter
-  const cols=segX+1;
-  for(let pass=0;pass<4;pass++) for(let i=0;i<n;i++) if(isW[i]){ let s=hs[i],c=1; for(const j of [i-1,i+1,i-cols,i+cols]) if(j>=0&&j<n&&isW[j]){s+=hs[j];c++;} hs[i]=Math.min(hs[i],s/c); }
+  for(let i=0;i<n;i++){ const x=pos.getX(i),z=pos.getZ(i),[la,lo]=xzLL(x,z); hs[i]=elev(la,lo); isW[i]=maskAt(tex.w,x,z)>100?1:0; }
+  // vattenytan: sjöar blir plana, älvar faller mjukt (min mot grannarnas medel, många varv)
+  const cols=segX+1, NB=i=>{ const r=[], x=i%cols; if(x>0) r.push(i-1); if(x<cols-1) r.push(i+1); if(i-cols>=0) r.push(i-cols); if(i+cols<n) r.push(i+cols); return r; };
+  const wl=Float32Array.from(hs);
+  for(let pass=0;pass<30;pass++) for(let i=0;i<n;i++) if(isW[i]){ let s=0,c=0; for(const j of NB(i)) if(isW[j]){s+=wl[j];c++;} if(c) wl[i]=Math.min(wl[i],(s+wl[i])/(c+1)); }
+  // närmaste vattennivå för varje punkt (bredd-först från vattnet)
+  const wn=new Float32Array(n).fill(NaN), dist=new Uint16Array(n).fill(65535), Q=[];
+  for(let i=0;i<n;i++) if(isW[i]){ wn[i]=wl[i]; dist[i]=0; Q.push(i); }
+  for(let q=0;q<Q.length;q++){ const i=Q[q]; if(dist[i]>40) continue; for(const j of NB(i)) if(dist[j]===65535){ dist[j]=dist[i]+1; wn[j]=wn[i]; Q.push(j); } }
+  for(let i=0;i<n;i++){
+    if(isW[i]) hs[i]=wl[i]-.35;
+    else if(dist[i]<=2 && hs[i]<wn[i]+.5) hs[i]=wn[i]+.5;
+  }
+  const wlev=new Float32Array(n);
   const near=(x,z)=>{ let best=1e12,h=0; for(let i=0;i<level.prof.length;i+=2){ const p=level.prof[i]; const d=(p.v.x-x)**2+(p.v.z-z)**2; if(d<best){best=d;h=p.h;} } return [Math.sqrt(best),h]; };
   for(let i=0;i<n;i++){
     const x=pos.getX(i),z=pos.getZ(i); let h=hs[i];
-    if(isW[i]) h-=1.2;
-    const [d,lh]=near(x,z); if(d<40) h=Math.min(h, lh-1.2 + Math.max(0,d-18)*.35);
+    if(!isW[i] && dist[i]>2){ const [d,lh]=near(x,z); if(d<25) h=Math.min(h, lh-.8 + Math.max(0,d-12)*.35); }
     // kanterna sjunker mjukt bort i diset
     const ex=Math.min(1,Math.min(W/2-Math.abs(x),H/2-Math.abs(z))/600);
     pos.setY(i,(h-baseH)*EX*ex - (1-ex)*60);
+    wlev[i]= isNaN(wn[i]) ? -1e4 : (wn[i]-.35-baseH)*EX*ex - (1-ex)*60;
   }
+  g.setAttribute('wlev',new THREE.BufferAttribute(wlev,1));
   g.computeVertexNormals();
   TG={segX,segZ,h:Float32Array.from({length:n},(_,i)=>pos.getY(i))};
   const m=new THREE.Mesh(g,terrainMaterial(tex)); m.receiveShadow=true; scene.add(m);
@@ -371,7 +382,7 @@ function wakeMesh(){
   k.strokeStyle=gr; k.lineWidth=7; k.filter='blur(2px)';
   k.beginPath(); k.moveTo(64,10); k.lineTo(6,256); k.moveTo(64,10); k.lineTo(122,256); k.stroke();
   const t=new THREE.CanvasTexture(c);
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(6,16),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:true}));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(6,16),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.6,depthWrite:false,fog:true}));
   m.rotation.x=-Math.PI/2; m.rotation.z=-Math.PI/2; m.position.set(-9,.06,0); return m;
 }
 
@@ -483,18 +494,20 @@ function buildLocalGL(tex,cx,cz,dirx,dirz){
   const fp=toW(.4,.45,1.8); campFire=new THREE.PointLight('#ff9a4a',0,18,1.6); campFire.position.copy(fp); campFire.castShadow=false; local.add(campFire);
   // tallar, ris och hällar runt omkring
   const O=new THREE.Object3D(), mats={tall0:[],tall1:[],tall2:[],blåbär0:[],blåbär1:[],ljung:[],häll:[]}, clearOf=(x,z)=>{ const q=new THREE.Vector3(x,0,z).applyMatrix4(new THREE.Matrix4().copy(L.matrixWorld).invert()); return Math.abs(q.x)<4.2&&q.z>-6&&q.z<3.5; };
+  let sx=cx, sz=cz; for(let r=0;r<60;r+=1.5){ const x=cx-dirx*r, z=cz-dirz*r; if(isWater(x,z)) break; sx=x; sz=z; }
+  const segD=(x,z)=>{ const ax=sx,az=sz,bx=cx,bz=cz,vx=bx-ax,vz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/((vx*vx+vz*vz)||1))); return Math.hypot(x-ax-vx*t,z-az-vz*t); };
+  const clearAll=(x,z)=>clearOf(x,z)||segD(x,z)<9;
   const put=(arr,x,z,s,sy=s,dy=0)=>{ O.position.set(x,terrainY(x,z)+dy,z); O.rotation.set(0,Math.random()*6.283,0); O.scale.set(s,sy,s); O.updateMatrix(); arr.push(O.matrix.clone()); };
   let tries=0;
   while(mats.tall0.length+mats.tall1.length+mats.tall2.length<190 && tries++<5000){ const a=Math.random()*6.283, r=7+Math.sqrt(Math.random())*(RAD-10), x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r;
-    if(isWater(x,z)||clearOf(x,z)) continue; if(maskAt(tex.f,x,z)<100 && Math.random()<.6) continue; put(mats['tall'+(Math.random()*3|0)],x,z,.85+Math.random()*.35); }
+    if(isWater(x,z)||clearAll(x,z)) continue; if(maskAt(tex.f,x,z)<100 && Math.random()<.6) continue; put(mats['tall'+(Math.random()*3|0)],x,z,.85+Math.random()*.35); }
   for(let i=0;i<6000;i++){ const a=Math.random()*6.283, r=Math.sqrt(Math.random())*RAD*.8, x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r;
     if(isWater(x,z)||clearOf(x,z)) continue; const k=Math.random(); put(k<.42?mats.blåbär0:k<.84?mats.blåbär1:mats.ljung,x,z,.8+Math.random()*.6,.7+Math.random()*.6,-.02); }
-  for(let i=0;i<40;i++){ const a=Math.random()*6.283, r=4+Math.random()*RAD*.7, x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r; if(isWater(x,z)||clearOf(x,z)) continue;
+  for(let i=0;i<40;i++){ const a=Math.random()*6.283, r=4+Math.random()*RAD*.7, x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r; if(isWater(x,z)||clearAll(x,z)) continue;
     let nearW=false; for(let k=0;k<8;k++) if(isWater(x+Math.cos(k*.785)*10,z+Math.sin(k*.785)*10)) nearW=true; if(!nearW && Math.random()<.7) continue; put(mats.häll,x,z,.6+Math.random()*1.2,.4+Math.random()*.6,-.35); }
   const sk=GL.skog.scene;
   for(const k in mats) local.add(instanced(sk.getObjectByName(k),mats[k],/tall|häll/.test(k)));
   // farkosterna uppdragna på stranden
-  let sx=cx, sz=cz; for(let r=0;r<60;r+=1.5){ const x=cx-dirx*r, z=cz-dirz*r; if(isWater(x,z)) break; sx=x; sz=z; }
   const px=-dirz, pz=dirx;
   [-1,1].forEach((s,i)=>{ const m=craftModel(window.CRAFT,i?(window.CRAFT==='sup'?'#e0703a':'#3f8f4f'):null); if(!m) return;
     const g=new THREE.Group(); g.add(m); const x=sx+dirx*1.2+px*s*2.2, z=sz+dirz*1.2+pz*s*2.2; g.position.set(x,terrainY(x,z)+.05,z); g.rotation.y=Math.atan2(dirx,dirz)+s*.1; local.add(g); });
@@ -667,7 +680,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   HIN.forEach(x=>markAt(x.p[0],x.p[1],'#c81e1e','!'));
   const hinDone=new Set();
 
-  const pts=[]; for(let i=0;i<=800;i++){ const t=i/800, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,yAt(t)+.08,v.z)); }
+  const pts=[]; for(let i=0;i<=800;i++){ const t=i/800, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,terrainY(v.x,v.z)+.1,v.z)); }
   const rib=ribbon(pts,.35,'#ff2f97',.35); scene.add(rib); const ribFar=ribbon(pts.map(v=>v.clone().setY(v.y+.5)),28,'#ff2f97',.7); ribFar.visible=false; scene.add(ribFar);
 
   window.CRAFT=cfg.craft||'kajak'; const CRAFT=window.CRAFT, mkBoat=c=>CRAFT==='sup'? sup(c) : kayak();
@@ -764,12 +777,12 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       const hd=u2>u? Math.atan2(-(b.z-a.z),b.x-a.x) : Math.atan2(-tq.z,tq.x);
       return {x:a.x,z:a.z,hd}; };
     const B1=place(boat,t,0,1);
-    boat.position.set(B1.x,yAt(t)+Math.sin(tt*1.7)*.025,B1.z);
+    boat.position.set(B1.x,terrainY(B1.x,B1.z)+.02+Math.sin(tt*1.7)*.025,B1.z);
     const heading=B1.hd+(moving?Math.sin(tt*(CRAFT==='sup'?4.2:4.2))*.035:0); boat.rotation.set(Math.sin(tt*1.3)*.02,heading,Math.sin(tt*2.1)*.03+(moving?Math.sin(tt*3.2)*.04:0));
     if(MP){ MP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); if(KP) KP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); }
     else { animatePaddler(boat,tt,moving); boat.userData.P.visible=mode==='boat'; }
     { const tb=Math.min(1,t+9/totM), pb=level.curve.getPointAt(tb), tb2=level.curve.getTangentAt(tb), side=new THREE.Vector3(-tb2.z,0,tb2.x).multiplyScalar(4.5);
-      const B2=place(buddy,tb,2.1,.9); buddy.position.set(B2.x+side.x,yAt(tb)+Math.sin(tt*1.5+1)*.025,B2.z+side.z); buddy.rotation.set(0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.03); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
+      const B2=place(buddy,tb,2.1,.9); buddy.position.set(B2.x+side.x,terrainY(B2.x+side.x,B2.z+side.z)+.02+Math.sin(tt*1.5+1)*.025,B2.z+side.z); buddy.rotation.set(0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.03); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
 
     // tid och väder
     const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm;

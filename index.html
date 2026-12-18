@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Paddla – turplanerare</title>
+<meta name="theme-color" content="#0d1c24">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--sea:#bfe3ee;--land:#fbfbf2;--brown:#a8551b;--ink:#13242e;--route:#d6127e;--night:#0d1c24;--mute:#5c6b73;--line:#d9dccf}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.5 Overpass,system-ui,sans-serif;color:var(--ink);background:var(--night);overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#map{position:fixed;inset:0;background:#1b2a30}
+header{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:linear-gradient(var(--night),rgba(13,28,36,.0));color:#fff;pointer-events:none}
+header>*{pointer-events:auto}
+header h1{font-size:24px;font-weight:800;margin:0;letter-spacing:-.5px;line-height:1}
+header h1 span{color:var(--route)}
+header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:9px 12px;color:#fff;font-size:16px;max-width:52vw}
+
+#tools{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;display:flex;flex-direction:column;gap:8px}
+#tools button{width:48px;height:48px;border-radius:50%;border:0;background:var(--land);box-shadow:0 2px 8px rgba(0,0,0,.35);font-weight:800;font-size:13px;line-height:1;cursor:pointer}
+#tools button.on{background:var(--route);color:#fff}
+#tools button:focus-visible,#sheet button:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 62px);z-index:1000;background:var(--night);color:#fff;padding:7px 14px;border-radius:20px;font-size:14px;max-width:70vw;text-align:center}
+#hint:empty{display:none}
+
+#simbar{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:1000;background:var(--route);color:#fff;padding:8px 14px;border-radius:12px;font-weight:600;display:none;font-size:15px}
+#simbar b{display:block;font-size:22px;font-weight:800;line-height:1.1}
+
+.leaflet-control-attribution{font-size:10px}
+.pin{display:grid;place-items:center;border-radius:50%;font:800 12px/1 Overpass,sans-serif;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.vx{background:var(--route);width:14px;height:14px;border-width:2px}
+.st{background:#1f8a4c}.en{background:var(--ink)}.pk{background:#1d5fd6}.nt{background:var(--brown)}.sg{background:rgba(168,85,27,.55);border-style:dashed}
+.boat{background:#fff;color:var(--route);border-color:var(--route);font-size:16px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header>
+  <h1>Padd<span>la</span></h1>
+  <select id="goto" aria-label="Hoppa till vatten">
+    <option value="">Hoppa till vatten…</option>
+  </select>
+</header>
+
+<div id="tools">
+  <button id="tDraw" class="on" title="Rita rutt">Rutt</button>
+  <button id="tPark" title="Placera bilen">P</button>
+  <button id="tNight" title="Placera nattläger">Natt</button>
+  <button id="tUndo" title="Ångra">↶</button>
+  <button id="tLayer" title="Byt kartlager">Lager</button>
+  <button id="tSim" title="Simulera turen">▶</button>
+</div>
+<div id="hint">Tryck på vattnet för att rita er rutt</div>
+<div id="simbar"><b id="simClock">Dag 1 · 09:00</b><span id="simKm">0 km</span></div>
+
+<style>
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:1001;background:var(--land);color:var(--ink);border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.35);max-height:62vh;display:flex;flex-direction:column;transition:transform .25s;padding-bottom:env(safe-area-inset-bottom)}
+#sheet.min{transform:translateY(calc(100% - 118px))}
+@media(min-width:900px){#sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:18px;max-height:calc(100vh - 110px)}#sheet.min{transform:none}#grab{display:none}#tools{right:432px}}
+#grab{border:0;background:none;padding:10px 0 2px;cursor:pointer;width:100%}
+#grab::before{content:"";display:block;margin:auto;width:44px;height:5px;border-radius:3px;background:#c7cabd}
+#sum{display:flex;gap:18px;padding:4px 18px 10px;align-items:baseline;flex-wrap:wrap}
+#sum div{font-size:13px;color:var(--mute)}
+#sum b{display:block;font-size:28px;font-weight:800;color:var(--ink);line-height:1.05;letter-spacing:-.5px}
+#sum .k b{color:var(--route)}
+nav{display:flex;border-bottom:1px solid var(--line);padding:0 10px}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer;min-height:44px}
+nav button.on{color:var(--ink);border-color:var(--route)}
+#panes{overflow-y:auto;padding:6px 18px 18px}
+.pane{display:none}.pane.on{display:block}
+.pane h3{font-size:14px;font-weight:800;margin:16px 0 4px;color:var(--brown)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;color:var(--mute);font-size:13px}
+.links{display:flex;gap:12px;flex-wrap:wrap;font-size:14px}
+.links a{color:#1d5fd6;font-weight:600;text-decoration:none;padding:4px 0}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+label.f input[type=number],label.f input[type=text],label.f input[type=date],label.f select{width:9.5em;padding:8px 10px;border:1px solid #c7cabd;border-radius:10px;background:#fff;font-size:16px}
+.btn{border:0;border-radius:22px;padding:10px 16px;font-weight:700;background:var(--ink);color:#fff;cursor:pointer;min-height:44px}
+.btn.alt{background:none;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.pink{background:var(--route)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.empty{color:var(--mute);padding:14px 0}
+.day{display:grid;grid-template-columns:3.2em 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.day i{font-style:normal;font-weight:800;font-size:20px;color:var(--brown)}
+.day .meter{height:8px;border-radius:4px;background:var(--route);margin-top:4px}
+</style>
+<section id="sheet" class="min">
+  <button id="grab" aria-label="Visa eller dölj panelen"></button>
+  <div id="sum">
+    <div class="k"><b id="sKm">0 km</b>sträcka</div>
+    <div><b id="sDays">–</b>dagar</div>
+    <div><b id="sTime">–</b>paddeltid</div>
+  </div>
+  <nav>
+    <button data-p="pRoute" class="on">Etapper</button>
+    <button data-p="pCar">Bilen</button>
+    <button data-p="pSet">Tempo</button>
+    <button data-p="pTrips">Turer</button>
+  </nav>
+  <div id="panes">
+    <div class="pane on" id="pRoute"><div id="days"></div></div>
+    <div class="pane" id="pCar"><div id="car"></div></div>
+    <div class="pane" id="pSet">
+      <label class="f">Farkost
+        <select id="craft"><option value="4">SUP (≈4 km/h)</option><option value="5.5" selected>Kajak (≈5,5 km/h)</option><option value="4.5">Kanot (≈4,5 km/h)</option><option value="custom">Eget tempo</option></select>
+      </label>
+      <label class="f">Tempo i lugnt vatten, km/h<input id="speed" type="number" step="0.1" min="1" max="12" value="5.5"></label>
+      <label class="f">Ström i älven, km/h<input id="current" type="number" step="0.1" min="-4" max="6" value="0"></label>
+      <p class="note">Plus = ni paddlar medströms, minus = motströms. Sjöar 0. Klarälven flyter ofta runt 1–2 km/h på sommaren, men det varierar med vattenföringen.</p>
+      <label class="f">Paddeltimmar per dag<input id="hours" type="number" step="0.5" min="1" max="12" value="5"></label>
+      <label class="f">Start på morgonen<input id="startT" type="text" value="09:00" inputmode="numeric"></label>
+      <label class="f">Startdatum<input id="date" type="date"></label>
+    </div>
+    <div class="pane" id="pTrips">
+      <label class="f">Turens namn<input id="tripName" type="text" value="Ny tur"></label>
+      <div class="bar">
+        <button class="btn pink" id="save">Spara tur</button>
+        <button class="btn alt" id="newTrip">Ny tom tur</button>
+        <button class="btn alt" id="gpx">Ladda ner GPX</button>
+      </div>
+      <h3>Sparade turer</h3>
+      <div id="trips"></div>
+      <p class="note">GPX-filen kan du öppna i Google Earth (Arkiv → Importera) eller i en GPS-klocka.</p>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+
+// --- Vatten att hoppa till (ungefärliga mittpunkter) ---
+const WATERS = [
+  {n:'Båven (paddlat)', c:[59.03,16.90], z:11},
+  {n:'Sommen (paddlat)', c:[58.07,15.20], z:11},
+  {n:'Klarälven (paddlat)', c:[60.30,13.40], z:9},
+  {n:'Dalsland – Nordmarken', c:[59.10,12.15], z:9},
+  {n:'Glaskogen', c:[59.50,12.40], z:10},
+  {n:'Åsnen', c:[56.63,14.70], z:11},
+  {n:'Stångån', c:[58.30,15.75], z:10},
+  {n:'Emån', c:[57.20,16.10], z:9},
+];
+$('goto').innerHTML += WATERS.map((w,i)=>`<option value="${i}">${w.n}</option>`).join('');
+
+// --- Karta ---
+const map = L.map('map',{zoomControl:false,attributionControl:true}).setView([59.03,16.90],10);
+const LAYERS = [
+  {name:'Satellit', l:L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Bild © Esri, Maxar, Lantmäteriet m.fl.'}),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})
+  ])},
+  {name:'Karta', l:L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap, © CARTO'})},
+  {name:'Terräng', l:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap, SRTM, © OpenTopoMap'})},
+];
+let li = 0; LAYERS[0].l.addTo(map);
+
+const icon = (cls,txt='',s=26) => L.divIcon({className:'',html:`<div class="pin ${cls}" style="width:${s}px;height:${s}px">${txt}</div>`,iconSize:[s,s],iconAnchor:[s/2,s/2]});
+
+// --- State ---
+const blank = () => ({id:Date.now(), name:'Ny tur', pts:[], park:null, nights:[]});
+let S = blank(), mode = 'draw', undo = [];
+const store = {
+  get(){ try{return JSON.parse(localStorage.getItem('paddla.trips')||'[]')}catch(e){return []} },
+  set(v){ try{localStorage.setItem('paddla.trips',JSON.stringify(v))}catch(e){} },
+  cur(v){ try{ v===undefined ? null : localStorage.setItem('paddla.cur',JSON.stringify(v)); return JSON.parse(localStorage.getItem('paddla.cur')||'null') }catch(e){return null} }
+};
+const snap = () => { undo.push(JSON.stringify(S)); if(undo.length>100) undo.shift(); };
+
+// --- Geo ---
+const R = 6371;
+const rad = d => d*Math.PI/180;
+function hav(a,b){const dLa=rad(b[0]-a[0]),dLo=rad(b[1]-a[1]);const h=Math.sin(dLa/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function cum(pts){const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+hav(pts[i-1],pts[i]));return c;}
+function at(pts,c,d){ // punkt på avstånd d längs rutten
+  if(d<=0) return pts[0]; const tot=c[c.length-1]; if(d>=tot) return pts[pts.length-1];
+  let i=1; while(c[i]<d) i++;
+  const t=(d-c[i-1])/(c[i]-c[i-1]||1), a=pts[i-1], b=pts[i];
+  return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+}
+function nearestKm(pts,c,p){let best=1e9,km=0;for(let i=1;i<pts.length;i++){for(let k=0;k<=10;k++){const q=at(pts,c,c[i-1]+(c[i]-c[i-1])*k/10);const d=hav(q,p);if(d<best){best=d;km=c[i-1]+(c[i]-c[i-1])*k/10;}}}return {km,off:best};}
+
+const fmtKm = k => (k<10? k.toFixed(1): Math.round(k)).toString().replace('.',',')+' km';
+const fmtH = h => { const m=Math.round(h*60); return Math.floor(m/60)+' h'+(m%60? ' '+String(m%60).padStart(2,'0')+' min':''); };
+const ll = p => p[0].toFixed(5)+','+p[1].toFixed(5);
+const gmaps = p => `https://www.google.com/maps/search/?api=1&query=${ll(p)}`;
+const gearth = p => `https://earth.google.com/web/@${p[0].toFixed(5)},${p[1].toFixed(5)},60a,1500d,35y,0h,60t,0r`;
+const gdir = (a,b,m) => `https://www.google.com/maps/dir/?api=1&origin=${ll(a)}&destination=${ll(b)}&travelmode=${m}`;
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// --- Inställningar ---
+const cfg = () => {
+  const speed = +$('speed').value||5, cur = +$('current').value||0, hours = +$('hours').value||5;
+  const [hh,mm] = ($('startT').value.match(/\d+/g)||[9,0]).map(Number);
+  return {speed, cur, eff:Math.max(.5,speed+cur), hours, start:(hh||0)+(mm||0)/60};
+};
+
+// --- Ritlager ---
+const gRoute = L.layerGroup().addTo(map), gMarks = L.layerGroup().addTo(map);
+let line = null;
+
+function draw(){
+  gRoute.clearLayers(); gMarks.clearLayers();
+  const P = S.pts, C = cum(P), tot = C[C.length-1]||0, k = cfg();
+  if(P.length>1){
+    L.polyline(P,{color:'#fff',weight:7,opacity:.8}).addTo(gRoute);
+    line = L.polyline(P,{color:'#d6127e',weight:4}).addTo(gRoute);
+  }
+  P.forEach((p,i)=>{
+    const first=i===0,last=i===P.length-1&&P.length>1;
+    const m=L.marker(p,{draggable:true,icon:first?icon('st','S'):last?icon('en','M'):icon('vx','',14)}).addTo(gMarks);
+    m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.pts[i]=[q.lat,q.lng];update();});
+    m.on('click',()=>{ if(mode==='draw' && !first && !last){snap();S.pts.splice(i,1);update();} });
+  });
+  // förslag på nattläger
+  const dayKm = k.eff*k.hours, days = tot>0? Math.ceil(tot/dayKm - 1e-9):0;
+  for(let d=1; d<days; d++){
+    const q = at(P,C,d*dayKm);
+    L.marker(q,{icon:icon('sg',d,24),interactive:true}).bindPopup(`<b>Förslag: natt ${d}</b><br>${fmtKm(d*dayKm)} in i turen.<br>Leta efter en ö eller udde med träd för hängmattorna i närheten.<div class="links"><a href="${gearth(q)}" target="_blank" rel="noopener">Google Earth</a><a href="${gmaps(q)}" target="_blank" rel="noopener">Google Maps</a></div>`).addTo(gMarks);
+  }
+  S.nights.forEach((p,i)=>{
+    const m=L.marker(p,{draggable:true,icon:icon('nt','Z',28)}).addTo(gMarks);
+    m.bindPopup(()=>`<b>Nattläger ${i+1}</b><div class="links"><a href="${gearth(p)}" target="_blank" rel="noopener">Google Earth</a><a href="${gmaps(p)}" target="_blank" rel="noopener">Google Maps</a></div><button class="btn alt" style="margin-top:8px" data-del="n${i}">Ta bort</button>`);
+    m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.nights[i]=[q.lat,q.lng];update();});
+  });
+  if(S.park){
+    const m=L.marker(S.park,{draggable:true,icon:icon('pk','P',30)}).addTo(gMarks);
+    m.bindPopup(()=>`<b>Bilen</b><div class="links"><a href="${gmaps(S.park)}" target="_blank" rel="noopener">Google Maps</a><a href="${gearth(S.park)}" target="_blank" rel="noopener">Google Earth</a></div><button class="btn alt" style="margin-top:8px" data-del="p">Ta bort</button>`);
+    m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.park=[q.lat,q.lng];update();});
+  }
+  return {P,C,tot,k,dayKm,days};
+}
+
+function panels({P,C,tot,k,dayKm,days}){
+  $('sKm').textContent = fmtKm(tot);
+  $('sDays').textContent = days||'–';
+  $('sTime').textContent = tot? fmtH(tot/k.eff):'–';
+
+  // Etapper
+  if(P.length<2){
+    $('days').innerHTML = `<p class="empty">Välj ett vatten uppe till höger, zooma in på satellitbilden och tryck längs vattnet där ni vill paddla. Varje tryck blir en punkt. Dra i punkterna för att justera, tryck på en punkt för att ta bort den.</p>`;
+  } else {
+    const date = $('date').value ? new Date($('date').value+'T12:00') : null;
+    let h='';
+    for(let d=0; d<days; d++){
+      const a=d*dayKm, b=Math.min(tot,(d+1)*dayKm), len=b-a, t=len/k.eff, end=at(P,C,b);
+      const fin=k.start+t, clock=`${String(Math.floor(fin)).padStart(2,'0')}:${String(Math.round((fin%1)*60)).padStart(2,'0')}`;
+      const nights = S.nights.map((p,i)=>({i,...nearestKm(P,C,p)})).filter(n=>n.km>a&&n.km<=b+0.5);
+      const dl = date? new Date(date.getTime()+d*864e5).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'short'})+' · ':'';
+      h+=`<div class="day"><i>${d+1}</i><div><b>${fmtKm(len)}</b> <small>${dl}${fmtH(t)}, framme ca ${clock}</small><div class="meter" style="width:${Math.max(6,len/dayKm*100)}%"></div>${nights.map(n=>`<small>Ert nattläger ${n.i+1} ligger vid ${fmtKm(n.km)}${n.off>0.3?' ('+fmtKm(n.off)+' från rutten)':''}</small>`).join('')}</div><div class="links"><a href="${gearth(end)}" target="_blank" rel="noopener">Earth</a></div></div>`;
+    }
+    h+=`<p class="note">Etapperna bygger på ${fmtH(k.hours)} paddling per dag i ${String(k.eff.toFixed(1)).replace('.',',')} km/h. Lägg in pauser och blåst med lite marginal. Tryck på de streckade ringarna på kartan för att kolla platsen i Google Earth.</p>`;
+    $('days').innerHTML = h;
+  }
+
+  // Bilen
+  if(P.length<2){ $('car').innerHTML = `<p class="empty">Rita rutten först, och placera bilen med P-knappen.</p>`; }
+  else {
+    const s=P[0], e=P[P.length-1], loop=hav(s,e)<1;
+    const park=S.park||s, back=hav(e,park), road=back*1.35;
+    let h = `<div class="row"><div><b>Start</b><small>${ll(s)}</small></div><div class="links"><a href="${gmaps(s)}" target="_blank" rel="noopener">Maps</a><a href="${gearth(s)}" target="_blank" rel="noopener">Earth</a></div></div>`;
+    h+= `<div class="row"><div><b>Mål</b><small>${ll(e)}</small></div><div class="links"><a href="${gmaps(e)}" target="_blank" rel="noopener">Maps</a><a href="${gearth(e)}" target="_blank" rel="noopener">Earth</a></div></div>`;
+    if(!S.park) h+=`<p class="note">Bilen antas stå vid starten. Tryck P och sedan på kartan för att placera den någon annanstans.</p>`;
+    if(loop && hav(e,park)<1){ h+=`<h3>Rundtur</h3><p>Ni slutar där ni började – bilen står och väntar.</p>`; }
+    else {
+      h+=`<h3>Tillbaka till bilen: ${fmtKm(back)} fågelvägen, ca ${fmtKm(road)} på väg</h3>`;
+      const opts=[['Gå',5,'walking'],['Cykla (t.ex. cykel i bilen eller hyrcykel)',15,'bicycling'],['Taxi / skjuts',55,'driving']];
+      h+=opts.map(([n,v,m])=>`<div class="row"><div><b>${n}</b><small>ca ${fmtH(road/v)}</small></div><div class="links"><a href="${gdir(e,park,m)}" target="_blank" rel="noopener">Vägbeskrivning</a></div></div>`).join('');
+      h+=`<div class="row"><div><b>Buss / tåg</b><small>Google Maps visar kollektivtrafik från målet</small></div><div class="links"><a href="${gdir(e,park,'transit')}" target="_blank" rel="noopener">Visa</a></div></div>`;
+      h+=`<p class="note">Tips: med två bilar ställer ni den ena vid målet innan ni åker till start. Då blir hemresan ${fmtH(road/55)} med bil.</p>`;
+    }
+    $('car').innerHTML = h;
+  }
+}
+
+function update(){ const r=draw(); panels(r); store.cur(S); }
+
+// --- Interaktion ---
+const hints={draw:'Tryck på vattnet för att rita er rutt',park:'Tryck där bilen ska stå',night:'Tryck där ni vill sova'};
+function setMode(m){ mode=m; ['tDraw','tPark','tNight'].forEach(id=>$(id).classList.toggle('on',({tDraw:'draw',tPark:'park',tNight:'night'})[id]===m)); $('hint').textContent=hints[m]||''; }
+$('tDraw').onclick=()=>setMode('draw');
+$('tPark').onclick=()=>setMode('park');
+$('tNight').onclick=()=>setMode('night');
+$('tUndo').onclick=()=>{ if(undo.length){ S=JSON.parse(undo.pop()); update(); } };
+$('tLayer').onclick=()=>{ map.removeLayer(LAYERS[li].l); li=(li+1)%LAYERS.length; LAYERS[li].l.addTo(map); flash(LAYERS[li].name); };
+let ft; function flash(t){ $('hint').textContent=t; clearTimeout(ft); ft=setTimeout(()=>$('hint').textContent=hints[mode]||'',1600); }
+
+map.on('click',e=>{
+  if(sim) return;
+  const p=[e.latlng.lat,e.latlng.lng]; snap();
+  if(mode==='draw') S.pts.push(p);
+  else if(mode==='park'){ S.park=p; setMode('draw'); }
+  else if(mode==='night'){ S.nights.push(p); setMode('draw'); }
+  update();
+});
+map.on('popupopen',e=>{
+  const b=e.popup.getElement().querySelector('[data-del]'); if(!b) return;
+  b.onclick=()=>{ snap(); const v=b.dataset.del; if(v==='p') S.park=null; else S.nights.splice(+v.slice(1),1); map.closePopup(); update(); };
+});
+
+$('goto').onchange=e=>{ const w=WATERS[e.target.value]; if(w) map.flyTo(w.c,w.z); e.target.value=''; };
+$('grab').onclick=()=>$('sheet').classList.toggle('min');
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,.pane').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); $(b.dataset.p).classList.add('on'); $('sheet').classList.remove('min');
+});
+$('craft').onchange=e=>{ if(e.target.value!=='custom') $('speed').value=e.target.value; update(); };
+['speed','current','hours','startT','date'].forEach(id=>$(id).addEventListener('input',update));
+
+// --- Turer ---
+function tripsList(){
+  const T=store.get();
+  $('trips').innerHTML = T.length? T.map(t=>{const c=cum(t.pts);return `<div class="row"><div><b>${esc(t.name)}</b><small>${fmtKm(c[c.length-1]||0)}${t.nights.length?' · '+t.nights.length+' nattläger':''}</small></div><div class="links"><a href="#" data-open="${t.id}">Öppna</a><a href="#" data-rm="${t.id}">Ta bort</a></div></div>`}).join('') : `<p class="empty">Inga sparade turer än. Börja gärna med att rita in Båven, Sommen och Klarälven som ni redan paddlat – då ser du vilket tempo ni faktiskt höll.</p>`;
+}
+$('trips').onclick=e=>{
+  const o=e.target.dataset.open, r=e.target.dataset.rm; if(!o&&!r) return; e.preventDefault();
+  let T=store.get();
+  if(o){ const t=T.find(x=>x.id==o); if(t){ S=JSON.parse(JSON.stringify(t)); $('tripName').value=S.name; undo=[]; update(); if(S.pts.length) map.fitBounds(S.pts,{padding:[60,60]}); $('sheet').classList.add('min'); } }
+  if(r){ T=T.filter(x=>x.id!=r); store.set(T); tripsList(); }
+};
+$('tripName').addEventListener('input',e=>{ S.name=e.target.value; store.cur(S); });
+$('save').onclick=()=>{ S.name=$('tripName').value||'Tur'; const T=store.get().filter(x=>x.id!==S.id); T.unshift(JSON.parse(JSON.stringify(S))); store.set(T); tripsList(); flash('Sparad'); };
+$('newTrip').onclick=()=>{ snap(); S=blank(); $('tripName').value=S.name; update(); };
+$('gpx').onclick=()=>{
+  if(S.pts.length<2) return flash('Rita en rutt först');
+  const pt=(p,n)=>`<wpt lat="${p[0]}" lon="${p[1]}"><name>${n}</name></wpt>`;
+  const x=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Paddla" xmlns="http://www.topografix.com/GPX/1/1">\n${S.park?pt(S.park,'Bilen'):''}${S.nights.map((p,i)=>pt(p,'Nattläger '+(i+1))).join('')}\n<trk><name>${esc(S.name)}</name><trkseg>${S.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')}</trkseg></trk>\n</gpx>`;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'})); a.download=(S.name||'tur').replace(/[^\wåäöÅÄÖ -]/g,'')+'.gpx'; document.body.appendChild(a); a.click(); a.remove();
+};
+
+// --- Simulering ---
+let sim=null, boat=null;
+$('tSim').onclick=()=>{
+  if(sim){ stopSim(); return; }
+  if(S.pts.length<2) return flash('Rita en rutt först');
+  const C=cum(S.pts), tot=C[C.length-1], k=cfg(), dayKm=k.eff*k.hours;
+  const MIN_PER_SEC = 40; // 1 sekund = 40 minuter på vattnet
+  let km=0, last=performance.now(), pause=0;
+  boat=L.marker(S.pts[0],{icon:icon('boat','➤',32),interactive:false}).addTo(map);
+  map.flyTo(S.pts[0],Math.max(map.getZoom(),13),{duration:.8});
+  $('tSim').textContent='■'; $('tSim').classList.add('on'); $('simbar').style.display='block'; $('sheet').classList.add('min');
+  const step=now=>{
+    const dt=(now-last)/1000; last=now;
+    if(pause>0){ pause-=dt; }
+    else{
+      const prev=km; km=Math.min(tot, km + k.eff*(dt*MIN_PER_SEC/60));
+      if(Math.floor(prev/dayKm-1e-9)!==Math.floor(km/dayKm-1e-9) && km<tot){ km=Math.ceil(prev/dayKm)*dayKm; pause=1.6; }
+    }
+    const d=Math.min(Math.floor(km/dayKm-1e-9),9999), inDay=km-d*dayKm, clock=k.start+inDay/k.eff;
+    const p=at(S.pts,C,km); boat.setLatLng(p); map.panTo(p,{animate:false});
+    $('simClock').textContent = pause>0 ? `Natt ${d+1} – hängmattorna upp` : `Dag ${d+1} · ${String(Math.floor(clock)%24).padStart(2,'0')}:${String(Math.floor((clock%1)*60)).padStart(2,'0')}`;
+    $('simKm').textContent = `${fmtKm(km)} av ${fmtKm(tot)}`;
+    if(km>=tot && pause<=0){ $('simClock').textContent='Framme!'; sim=setTimeout(stopSim,2500); return; }
+    sim=requestAnimationFrame(step);
+  };
+  sim=requestAnimationFrame(step);
+};
+function stopSim(){ cancelAnimationFrame(sim); clearTimeout(sim); sim=null; if(boat) map.removeLayer(boat); $('tSim').textContent='▶'; $('tSim').classList.remove('on'); $('simbar').style.display='none'; }
+
+// --- Start ---
+const saved=store.cur(); if(saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny tur'; if(S.pts.length) map.fitBounds(S.pts,{padding:[60,60]}); }
+update(); tripsList();
+}
+</script>
+</body>
+</html>

@@ -347,8 +347,8 @@ async function loadPoi(){
   if(bb===poiKey) return showPoi(); poiKey=bb;
   $('poi').innerHTML='<p class="empty">Letar efter butiker, vatten och rastplatser…</p>';
   const q=`[out:json][timeout:25];(nwr["amenity"~"^(drinking_water|water_point|restaurant|cafe|fast_food|pub|ice_cream|toilets|shelter|bbq)$"](${bb});nwr["shop"~"^(supermarket|convenience|kiosk|general|bakery)$"](${bb});nwr["tourism"~"^(camp_site|picnic_site|camp_pitch|wilderness_hut)$"](${bb});nwr["leisure"="firepit"](${bb});nwr["man_made"="water_tap"](${bb}););out center tags;`;
-  for(const host of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    try{ const j=await (await fetch(host+'?data='+encodeURIComponent(q))).json();
+  for(const host of ['/api/osm?q=','https://overpass-api.de/api/interpreter?data=']){
+    try{ const j=await (await fetch(host+encodeURIComponent(q))).json(); if(!j.elements) throw 0;
       POI=j.elements.map(e=>{ const t=e.tags||{}, c=catOf(t); const p=[e.lat??e.center?.lat, e.lon??e.center?.lon]; return c&&p[0]?{c,p,t,name:t.name||CATS[c].n.split(' ')[0]}:null; }).filter(Boolean);
       return showPoi(); }catch(e){}
   }

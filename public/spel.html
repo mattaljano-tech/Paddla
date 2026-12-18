@@ -250,7 +250,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   try{
     [D] = await Promise.all([loadDEM(), loadVec()]);
   }catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
-  $('msg').textContent='Bygger världen…';
+  $('msg').textContent='Bygger världen…'; $('pi').style.width='100%';
 
   await new Promise(r=>setTimeout(r,30));
   waterD = WATER.getContext('2d').getImageData(0,0,TW,TH).data;

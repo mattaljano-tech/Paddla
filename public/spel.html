@@ -136,8 +136,7 @@ async function loadVec(){
 }
 
 // ---------- Bygg världen ----------
-const renderer = new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+let renderer;
 const scene = new THREE.Scene();
 const SKY = new THREE.Color('#9fd3e6');
 scene.background = SKY; scene.fog = new THREE.Fog(SKY, 2500, 9000);
@@ -245,12 +244,15 @@ function drawMini(p,dir){
   mc.translate(u,v); mc.rotate(Math.atan2(dir.z,dir.x)); mc.fillStyle='#fff'; mc.strokeStyle='#13242e'; mc.lineWidth=2; mc.beginPath(); mc.moveTo(10,0); mc.lineTo(-7,-6); mc.lineTo(-4,0); mc.lineTo(-7,6); mc.closePath(); mc.fill(); mc.stroke(); mc.restore();
 }
 
+const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>40) n++; return n; };
 // ---------- Kör ----------
 (async()=>{
   try{
     [D] = await Promise.all([loadDEM(), loadVec()]);
   }catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
   $('msg').textContent='Bygger världen…';
+  try { renderer = new THREE.WebGLRenderer({canvas:$('c'),antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); }
+  catch(e){ return fail('Din webbläsare kan inte visa 3D (WebGL saknas). Data hämtad: '+(waterPx()|0)+' vattenpixlar.'); }
   await new Promise(r=>setTimeout(r,30));
   waterD = WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   woodD = WOOD.getContext('2d').getImageData(0,0,TW,TH).data;

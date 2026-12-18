@@ -23,7 +23,6 @@ header h1{font-size:24px;font-weight:800;margin:0;letter-spacing:-.5px;line-heig
 header h1 span{color:var(--route)}
 header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:9px 12px;color:#fff;font-size:16px;max-width:52vw}
 
-#search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:70px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:15px;cursor:pointer}#sres small{color:var(--mute);display:block}
 #tools{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;display:flex;flex-direction:column;gap:8px}
 #tools button{width:48px;height:48px;border-radius:50%;border:0;background:var(--land);box-shadow:0 2px 8px rgba(0,0,0,.35);font-weight:800;font-size:13px;line-height:1;cursor:pointer}
 #tools button.on{background:var(--route);color:#fff}
@@ -72,9 +71,10 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 
 <style>
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:1001;background:var(--land);color:var(--ink);border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.35);max-height:62vh;display:flex;flex-direction:column;transition:transform .25s;padding-bottom:env(safe-area-inset-bottom)}
-#sheet.min{transform:translateY(calc(100% - 118px))}
-@media(min-width:900px){#sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:18px;max-height:calc(100vh - 110px)}#sheet.min{transform:none}#grab{display:none}#search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:70px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:15px;cursor:pointer}#sres small{color:var(--mute);display:block}
-#tools{right:432px}}
+#search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:70px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:15px;cursor:pointer}#sres small{color:var(--mute);display:block}
+#sheet.min{transform:translateY(calc(100% - var(--peek,100px)))}
+#sheet.drag{transition:none}#grab,#sum{touch-action:none;cursor:grab}
+@media(min-width:900px){#sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:18px;max-height:calc(100vh - 110px)}#sheet.min{transform:none}#grab{display:none}#tools{right:432px}}
 #grab{border:0;background:none;padding:10px 0 2px;cursor:pointer;width:100%}
 #grab::before{content:"";display:block;margin:auto;width:44px;height:5px;border-radius:3px;background:#c7cabd}
 #sum{display:flex;gap:18px;padding:4px 18px 10px;align-items:baseline;flex-wrap:wrap}
@@ -455,7 +455,17 @@ $('search').onsubmit=async e=>{ e.preventDefault(); const q=$('sq').value.trim()
   $('sres').innerHTML=fs.slice(0,6).map((f,i)=>{ const p=f.properties; return `<button type="button" data-i="${i}"><b>${esc(p.name||q)}</b><small>${TYPES[p.type]||esc(p.type||'')} · ${esc((p.display_name||'').split(',').slice(1,3).join(',').trim())}</small></button>`; }).join(''); };
 $('sres').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; showWater(window._sres[+b.dataset.i]); $('search').hidden=true; $('sres').innerHTML=''; };
 $('sx').onclick=()=>{ $('search').hidden=true; $('sres').innerHTML=''; };
-$('grab').onclick=()=>$('sheet').classList.toggle('min');
+// panelen: dra i handtaget/siffrorna, tryck för att växla, tryck på kartan för att fälla ner
+{ const sh=$('sheet'); const peek=()=>sh.style.setProperty('--peek',($('grab').offsetHeight+$('sum').offsetHeight+4)+'px'); peek(); addEventListener('resize',peek);
+  let d=null;
+  const down=e=>{ if(innerWidth>=900) return; d={y:e.clientY,base:sh.classList.contains('min')? sh.offsetHeight-($('grab').offsetHeight+$('sum').offsetHeight+4) : 0,moved:0}; sh.classList.add('drag'); e.currentTarget.setPointerCapture(e.pointerId); };
+  const move=e=>{ if(!d) return; const dy=e.clientY-d.y; d.moved=Math.max(d.moved,Math.abs(dy)); const y=Math.max(0,Math.min(sh.offsetHeight-60,d.base+dy)); sh.style.transform=`translateY(${y}px)`; };
+  const up=e=>{ if(!d) return; const dy=e.clientY-d.y; sh.classList.remove('drag'); sh.style.transform='';
+    if(d.moved<6) sh.classList.toggle('min'); else if(dy>40) sh.classList.add('min'); else if(dy<-40) sh.classList.remove('min'); d=null; };
+  for(const el of [$('grab'),$('sum')]){ el.addEventListener('pointerdown',down); el.addEventListener('pointermove',move); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); }
+  $('grab').onclick=null;
+  map.on('click dragstart',()=>{ if(innerWidth<900) sh.classList.add('min'); });
+}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,.pane').forEach(x=>x.classList.remove('on'));
   b.classList.add('on'); $(b.dataset.p).classList.add('on'); $('sheet').classList.remove('min'); if(b.dataset.p==='pWx') loadWx(); if(b.dataset.p==='pPoi') loadPoi();

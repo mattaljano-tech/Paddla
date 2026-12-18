@@ -43,14 +43,30 @@ window.Hinder = (() => {
     await Promise.all([...tiles.keys()].map(k=>new Promise(res=>{ const [x,y]=k.split('/'); const im=new Image(); im.crossOrigin='anonymous';
       im.onload=()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0); tiles.set(k,g.getImageData(0,0,256,256).data); res(); };
       im.onerror=()=>res(); im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; })));
+    // vattenmask ur OpenStreetMap-plattor: höjdskillnader räknas bara där rutten går på vatten
+    const WM=new Map();
+    try{
+      const [A,B]=await Promise.all([import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')]);
+      const url=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+      await Promise.all([...tiles.keys()].map(async k=>{ const [x,y]=k.split('/'); try{
+        const vt=new A.VectorTile(new B.default(await (await fetch(url.replace('{z}',z).replace('{x}',x).replace('{y}',y))).arrayBuffer()));
+        const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle=g.strokeStyle='#fff'; g.lineWidth=3; g.lineCap='round';
+        const Lw=vt.layers.water; if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3) continue; g.beginPath(); for(const r of f.loadGeometry()){ r.forEach((p,j)=>{ const X=p.x/Lw.extent*256, Y=p.y/Lw.extent*256; j?g.lineTo(X,Y):g.moveTo(X,Y); }); g.closePath(); } g.fill('evenodd'); }
+        const Ww=vt.layers.waterway; if(Ww) for(let i=0;i<Ww.length;i++){ const f=Ww.feature(i); for(const r of f.loadGeometry()){ g.beginPath(); r.forEach((p,j)=>{ const X=p.x/Ww.extent*256, Y=p.y/Ww.extent*256; j?g.lineTo(X,Y):g.moveTo(X,Y); }); g.stroke(); } }
+        WM.set(k,g.getImageData(0,0,256,256).data); }catch(e){} }));
+    }catch(e){}
+    const isW=(lat,lon)=>{ if(!WM.size) return true; const X=tx(lon), Y=ty(lat), d=WM.get(Math.floor(X)+'/'+Math.floor(Y)); if(!d) return false; const px=Math.floor((X%1)*256), py=Math.floor((Y%1)*256);
+      for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const qx=Math.min(255,Math.max(0,px+a)), qy=Math.min(255,Math.max(0,py+b)); if(d[(qy*256+qx)*4+3]>60) return true; } return false; };
     const H=(lat,lon)=>{ const X=tx(lon), Y=ty(lat), k=Math.floor(X)+'/'+Math.floor(Y), d=tiles.get(k); if(!d) return null; const px=Math.floor((X%1)*256), py=Math.floor((Y%1)*256), i=(py*256+px)*4; return d[i]*256+d[i+1]+d[i+2]/256-32768; };
     // vattnets nivå = lägsta höjd strax runt punkten (stränderna är högre)
     const h=samples.map(s=>{ let m=1e9; for(const [a,b] of [[0,0],[.00015,0],[-.00015,0],[0,.0003],[0,-.0003]]){ const v=H(s.p[0]+a,s.p[1]+b); if(v!=null) m=Math.min(m,v); } return m<1e8?m:null; });
+    const wet=samples.map(s=>isW(s.p[0],s.p[1]));
     // median mot brus
     const med=h.map((_,i)=>{ const w=h.slice(Math.max(0,i-2),i+3).filter(v=>v!=null).sort((a,b)=>a-b); return w.length? w[w.length>>1] : null; });
     const out=[], W=7; // ~200 m fönster
     for(let i=0;i+W<med.length;i++){
       if(med[i]==null||med[i+W]==null) continue;
+      if(!wet[i]||!wet[i+W]||!wet[i+(W>>1)]) continue;
       const dz=med[i]-med[i+W];
       if(Math.abs(dz)>=4){ const mid=samples[i+(W>>1)]; const prev=out[out.length-1];
         if(prev && mid.d-prev.km<.6){ if(Math.abs(dz)>Math.abs(prev.drop)){ prev.drop=dz; prev.km=mid.d; prev.p=mid.p; } }

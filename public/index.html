@@ -438,7 +438,7 @@ async function lakeInfo(ll){
     // visa sjön som en lätt ifylld yta med tunn kant
     gLake.addLayer(L.imageOverlay(res.url,res.bounds,{opacity:1,interactive:false}));
     const km2=res.area, omk=res.perim, name=res.name;
-    let html=`<b>${esc(name||'Namnlös sjö')}</b><br>Yta: ${km2<1?Math.round(km2*100):Math.round(km2*10)/10} ${km2<1?'hektar':'km²'}<br>Strandlinje: ca ${omk<10?omk.toFixed(1).replace('.',','):Math.round(omk)} km<br>Längd: ca ${res.len.toFixed(1).replace('.',',')} km`;
+    let html=`<b>${esc(name||'Namnlös sjö')}</b><br>Yta: ${km2<1?Math.round(km2*100):String(Math.round(km2*10)/10).replace('.',',')} ${km2<1?'hektar':'km²'}<br>Strandlinje: ca ${omk<10?omk.toFixed(1).replace('.',','):Math.round(omk)} km<br>Längd: ca ${res.len.toFixed(1).replace('.',',')} km`;
     html+=`<div id="lakeMore"><small>Letar djup…</small></div>`;
     html+=`<div class="links"><a href="${gearth([ll.lat,ll.lng])}" target="_blank" rel="noopener">Google Earth</a><a href="#" id="lakeDraw">Rita rutt här</a></div>`;
     L.popup({maxWidth:260}).setLatLng(ll).setContent(html).openOn(map);

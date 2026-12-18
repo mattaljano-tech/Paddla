@@ -58,7 +58,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 </form>
 
 <div id="tools">
-  <button id="tDraw" class="on" title="Rita rutt">Rutt</button>
+  <button id="tDraw" title="Rita rutt">Rutt</button>
   <button id="tPark" title="Placera bilen">P</button>
   <button id="tNight" title="Placera nattläger">Natt</button>
   <button id="tUndo" title="Ångra">↶</button>
@@ -66,7 +66,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tSim" title="Simulera turen">▶</button>
   <button id="t3d" title="Paddla i 3D">3D</button>
 </div>
-<div id="hint">Tryck på vattnet för att rita er rutt</div>
+<div id="hint">Tryck på en sjö för att se fakta om den</div>
 <div id="simbar"><b id="simClock">Dag 1 · 09:00</b><span id="simKm">0 km</span></div>
 
 <style>
@@ -194,7 +194,7 @@ const icon = (cls,txt='',s=26) => L.divIcon({className:'',html:`<div class="pin 
 
 // --- State ---
 const blank = () => ({id:Date.now(), name:'Ny tur', pts:[], park:null, nights:[]});
-let S = blank(), mode = 'draw', undo = [];
+let S = blank(), mode = 'look', baseMode='look', undo = [];
 const store = {
   get(){ try{return JSON.parse(localStorage.getItem('paddla.trips')||'[]')}catch(e){return []} },
   set(v){ try{localStorage.setItem('paddla.trips',JSON.stringify(v))}catch(e){} },
@@ -423,8 +423,79 @@ async function showLakes(){
   gLakes.clearLayers();
   for(const rings of lays) for(const r of rings) L.polyline(r,{renderer:lakeR,color:'#7dd3fc',weight:1,opacity:.8,interactive:false}).addTo(gLakes);
 }
-map.on('moveend',()=>{ clearTimeout(lakeT); lakeT=setTimeout(showLakes,350); });
-setTimeout(showLakes,800);
+
+
+// --- Tryck på en sjö: markera den och visa fakta ---
+const gLake=L.layerGroup().addTo(map); let lakeBusy=false;
+async function lakeInfo(ll){
+  if(lakeBusy) return; lakeBusy=true; gLake.clearLayers(); flash('Mäter sjön…');
+  try{
+    if(!VT){ const [a,b]=await Promise.all([import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')]); VT={VectorTile:a.VectorTile,Pbf:b.default}; }
+    if(!TILEURL) TILEURL=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+    let res=null;
+    for(const [z,R] of [[14,2],[12,2],[10,3],[8,3]]){ res=await floodAt(ll,z,R); if(!res) break; if(!res.edge) break; }
+    if(!res||!res.n){ flash('Här finns inget vatten – tryck mitt i en sjö'); return; }
+    // visa sjön som en lätt ifylld yta med tunn kant
+    gLake.addLayer(L.imageOverlay(res.url,res.bounds,{opacity:1,interactive:false}));
+    const km2=res.area, omk=res.perim, name=res.name;
+    let html=`<b>${esc(name||'Namnlös sjö')}</b><br>Yta: ${km2<1?Math.round(km2*100):Math.round(km2*10)/10} ${km2<1?'hektar':'km²'}<br>Strandlinje: ca ${omk<10?omk.toFixed(1).replace('.',','):Math.round(omk)} km<br>Längd: ca ${res.len.toFixed(1).replace('.',',')} km`;
+    html+=`<div id="lakeMore"><small>Letar djup…</small></div>`;
+    html+=`<div class="links"><a href="${gearth([ll.lat,ll.lng])}" target="_blank" rel="noopener">Google Earth</a><a href="#" id="lakeDraw">Rita rutt här</a></div>`;
+    L.popup({maxWidth:260}).setLatLng(ll).setContent(html).openOn(map);
+    setTimeout(()=>{ const d=document.getElementById('lakeDraw'); if(d) d.onclick=ev=>{ ev.preventDefault(); map.closePopup(); setMode('draw'); }; },50);
+    lakeFacts(name,ll).then(t=>{ const m=document.getElementById('lakeMore'); if(m) m.innerHTML=t; });
+  }catch(e){ flash('Kunde inte läsa kartan just nu'); }
+  finally{ lakeBusy=false; }
+}
+async function floodAt(ll,z,Rr){
+  const n=2**z, X=(ll.lng+180)/360*n, r=ll.lat*Math.PI/180, Y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;
+  const cx=Math.floor(X), cy=Math.floor(Y), S=2*Rr+1, T=256, Wd=S*T;
+  const c=document.createElement('canvas'); c.width=c.height=Wd; const g=c.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff';
+  const names=[];
+  await Promise.all(Array.from({length:S*S},(_,k)=>[cx-Rr+k%S, cy-Rr+(k/S|0)]).map(async([x,y])=>{
+    try{ const vt=new VT.VectorTile(new VT.Pbf(await (await fetch(TILEURL.replace('{z}',z).replace('{x}',x).replace('{y}',y))).arrayBuffer()));
+      const ox=(x-cx+Rr)*T, oy=(y-cy+Rr)*T, Lw=vt.layers.water;
+      if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3) continue; g.beginPath(); for(const ring of f.loadGeometry()){ ring.forEach((p,j)=>{ const a=ox+p.x/Lw.extent*T, b=oy+p.y/Lw.extent*T; j?g.lineTo(a,b):g.moveTo(a,b); }); g.closePath(); } g.fill('evenodd'); }
+      const Ln=vt.layers.water_name; if(Ln) for(let i=0;i<Ln.length;i++){ const f=Ln.feature(i), pr=f.properties, gm=f.loadGeometry(); if(!pr.name) continue; for(const ring of gm) for(const p of ring) names.push({name:pr['name:sv']||pr.name, x:ox+p.x/Ln.extent*T, y:oy+p.y/Ln.extent*T}); }
+    }catch(e){} }));
+  const d=g.getImageData(0,0,Wd,Wd).data, px=Math.floor((X-cx+Rr)*T), py=Math.floor((Y-cy+Rr)*T);
+  const wet=i=>d[i*4+3]>120; let start=py*Wd+px;
+  if(!wet(start)){ let found=-1; for(let rr=1;rr<4&&found<0;rr++) for(let a=-rr;a<=rr&&found<0;a++) for(let b=-rr;b<=rr;b++){ const q=(py+b)*Wd+px+a; if(wet(q)){found=q;break;} } if(found<0) return null; start=found; }
+  const seen=new Uint8Array(Wd*Wd), st=[start]; seen[start]=1; let cnt=0, edge=false, per=0, minx=Wd,maxx=0,miny=Wd,maxy=0;
+  while(st.length){ const i=st.pop(), x=i%Wd, y=i/Wd|0; cnt++; if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y;
+    if(x===0||y===0||x===Wd-1||y===Wd-1){ edge=true; continue; }
+    for(const j of [i-1,i+1,i-Wd,i+Wd]){ if(!wet(j)){ per++; continue; } if(!seen[j]){ seen[j]=1; st.push(j); } } }
+  if(edge && z>8) return {edge:true};
+  const mpp=40075016*Math.cos(r)/(n*T), area=cnt*mpp*mpp/1e6, perim=per*mpp*.85/1000;
+  const len=Math.hypot(maxx-minx,maxy-miny)*mpp/1000;
+  // namn: närmaste namn inne i sjön
+  let name='', bd=1e9; for(const q of names){ const i=Math.round(q.y)*Wd+Math.round(q.x); if(q.x>=0&&q.y>=0&&q.x<Wd&&q.y<Wd&&seen[i]){ const dd=Math.hypot(q.x-px,q.y-py); if(dd<bd){bd=dd;name=q.name;} } }
+  // bild av sjön: lätt fyllning + kant
+  const o=document.createElement('canvas'); o.width=o.height=Wd; const og=o.getContext('2d'), im=og.createImageData(Wd,Wd);
+  for(let i=0;i<Wd*Wd;i++) if(seen[i]){ const x=i%Wd; const border=!seen[i-1]||!seen[i+1]||!seen[i-Wd]||!seen[i+Wd]; const k=i*4;
+    if(border){ im.data[k]=125; im.data[k+1]=211; im.data[k+2]=252; im.data[k+3]=255; } else { im.data[k]=56; im.data[k+1]=189; im.data[k+2]=248; im.data[k+3]=40; } }
+  og.putImageData(im,0,0);
+  const t2ll=(tx,ty)=>{ const lon=tx/n*360-180, m=Math.PI-2*Math.PI*ty/n; return [180/Math.PI*Math.atan(Math.sinh(m)),lon]; };
+  const b0=t2ll(cx-Rr,cy-Rr), b1=t2ll(cx+Rr+1,cy+Rr+1);
+  return {n:cnt, edge:false, area, perim, len, name, url:o.toDataURL(), bounds:[[b1[0],b0[1]],[b0[0],b1[1]]]};
+}
+async function lakeFacts(name,ll){
+  // djup och höjd från Wikidata, via sjöns OSM-post (Nominatim)
+  if(!name) return '<small>Djup: finns inte i öppna kartdata för den här sjön.</small>';
+  try{
+    const vb=[ll.lng-.3,ll.lat+.2,ll.lng+.3,ll.lat-.2].join(',');
+    let j=null; for(const u of ['https://nominatim.openstreetmap.org/search?','/api/geo?']){ try{ j=await (await fetch(u+`q=${encodeURIComponent(name)}&format=json&extratags=1&viewbox=${vb}&bounded=1&limit=3`)).json(); if(Array.isArray(j)) break; }catch(e){} }
+    const hit=(j||[]).find(x=>x.extratags&&x.extratags.wikidata) ;
+    const tags=(j||[])[0]?.extratags||{}; let out=[];
+    if(tags.depth) out.push('Djup: '+esc(tags.depth)+' m');
+    if(hit){ const q=hit.extratags.wikidata; const w=await (await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${q}.json`)).json(); const cl=w.entities[q].claims||{};
+      const val=p=>{ const c=cl[p]&&cl[p][0]&&cl[p][0].mainsnak.datavalue; return c? Math.round(+c.value.amount*10)/10 : null; };
+      const maxd=val('P4511'), ele=val('P2044');
+      if(maxd&&!tags.depth) out.push('Största djup: '+String(maxd).replace('.',',')+' m'); if(ele) out.push('Höjd över havet: '+Math.round(ele)+' m');
+      const wp=w.entities[q].sitelinks&&w.entities[q].sitelinks.svwiki; if(wp) out.push(`<a href="https://sv.wikipedia.org/wiki/${encodeURIComponent(wp.title)}" target="_blank" rel="noopener">Läs mer på Wikipedia</a>`); }
+    return out.length? '<small>'+out.join('<br>')+'</small>' : '<small>Djup: finns inte i öppna kartdata för den här sjön.</small>';
+  }catch(e){ return '<small>Djup: kunde inte hämtas just nu.</small>'; }
+}
 
 function showPoi(){
   const r=lastR; gPoi.clearLayers(); if(!r||r.P.length<2) return;
@@ -441,10 +512,10 @@ function showPoi(){
 }
 
 // --- Interaktion ---
-const hints={draw:'Tryck på vattnet för att rita er rutt',park:'Tryck där bilen ska stå',night:'Tryck där ni vill sova'};
-function setMode(m){ mode=m; ['tDraw','tPark','tNight'].forEach(id=>$(id).classList.toggle('on',({tDraw:'draw',tPark:'park',tNight:'night'})[id]===m)); $('hint').textContent=hints[m]||''; }
+const hints={look:'Tryck på en sjö för att se fakta om den',draw:'Rita: tryck längs vattnet. Tryck Rutt igen när du är klar',park:'Tryck där bilen ska stå',night:'Tryck där ni vill sova'};
+function setMode(m){ if(m==='look'||m==='draw') baseMode=m; mode=m; ['tDraw','tPark','tNight'].forEach(id=>$(id).classList.toggle('on',({tDraw:'draw',tPark:'park',tNight:'night'})[id]===m)); $('hint').textContent=hints[m]||''; }
 $('t3d').onclick=()=>{ if(S.pts.length<2) return flash('Rita en rutt först'); store.cur(S); location.href='spel.html'; };
-$('tDraw').onclick=()=>setMode('draw');
+$('tDraw').onclick=()=>setMode(mode==='draw'?'look':'draw');
 $('tPark').onclick=()=>setMode('park');
 $('tNight').onclick=()=>setMode('night');
 $('tUndo').onclick=()=>{ if(undo.length){ S=JSON.parse(undo.pop()); update(); } };
@@ -453,10 +524,12 @@ let ft; function flash(t){ $('hint').textContent=t; clearTimeout(ft); ft=setTime
 
 map.on('click',e=>{
   if(sim) return;
-  const p=[e.latlng.lat,e.latlng.lng]; snap();
+  const p=[e.latlng.lat,e.latlng.lng];
+  if(mode==='look'){ lakeInfo(e.latlng); return; }
+  snap();
   if(mode==='draw') S.pts.push(p);
-  else if(mode==='park'){ S.park=p; setMode('draw'); }
-  else if(mode==='night'){ S.nights.push(p); setMode('draw'); }
+  else if(mode==='park'){ S.park=p; setMode(baseMode); }
+  else if(mode==='night'){ S.nights.push(p); setMode(baseMode); }
   update();
 });
 map.on('popupopen',e=>{

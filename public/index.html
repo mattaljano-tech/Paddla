@@ -398,7 +398,7 @@ $('tSim').onclick=()=>{
 function stopSim(){ cancelAnimationFrame(sim); clearTimeout(sim); sim=null; if(boat) map.removeLayer(boat); $('tSim').textContent='▶'; $('tSim').classList.remove('on'); $('simbar').style.display='none'; }
 
 // --- Start ---
-const saved=store.cur(); if(saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny tur'; if(S.pts.length) map.fitBounds(S.pts,{padding:[60,60]}); }
+const saved=location.hash==='#demo'?{id:1,name:'Demo Båven',pts:[[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]],park:null,nights:[]}:store.cur(); if(saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny tur'; if(S.pts.length) map.fitBounds(S.pts,{padding:[60,60]}); }
 update(); tripsList();
 }
 </script>

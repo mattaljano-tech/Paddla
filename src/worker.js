@@ -22,6 +22,10 @@ export default {
       }
       return new Response('{"error":"overpass unavailable"}', { status: 502, headers: { 'content-type': 'application/json' } });
     }
+    if (url.pathname === '/api/geo') {
+      const r = await fetch('https://nominatim.openstreetmap.org/search' + url.search, { headers: { 'user-agent': 'paddla.mattaljano.workers.dev (paddelplanerare)', 'accept-language': 'sv' } });
+      return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
+    }
     return env.ASSETS.fetch(req);
   }
 };

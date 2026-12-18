@@ -23,6 +23,7 @@ header h1{font-size:24px;font-weight:800;margin:0;letter-spacing:-.5px;line-heig
 header h1 span{color:var(--route)}
 header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:9px 12px;color:#fff;font-size:16px;max-width:52vw}
 
+#search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:70px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:15px;cursor:pointer}#sres small{color:var(--mute);display:block}
 #tools{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;display:flex;flex-direction:column;gap:8px}
 #tools button{width:48px;height:48px;border-radius:50%;border:0;background:var(--land);box-shadow:0 2px 8px rgba(0,0,0,.35);font-weight:800;font-size:13px;line-height:1;cursor:pointer}
 #tools button.on{background:var(--route);color:#fff}
@@ -50,6 +51,12 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
     <option value="">Hoppa till vatten…</option>
   </select>
 </header>
+<form id="search" hidden>
+  <input id="sq" type="search" placeholder="Sök sjö, å eller älv" autocomplete="off" aria-label="Sök vatten">
+  <button class="btn pink" type="submit">Sök</button>
+  <button class="btn alt" type="button" id="sx" aria-label="Stäng sökningen">✕</button>
+  <div id="sres"></div>
+</form>
 
 <div id="tools">
   <button id="tDraw" class="on" title="Rita rutt">Rutt</button>
@@ -66,7 +73,8 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 <style>
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:1001;background:var(--land);color:var(--ink);border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.35);max-height:62vh;display:flex;flex-direction:column;transition:transform .25s;padding-bottom:env(safe-area-inset-bottom)}
 #sheet.min{transform:translateY(calc(100% - 118px))}
-@media(min-width:900px){#sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:18px;max-height:calc(100vh - 110px)}#sheet.min{transform:none}#grab{display:none}#tools{right:432px}}
+@media(min-width:900px){#sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:18px;max-height:calc(100vh - 110px)}#sheet.min{transform:none}#grab{display:none}#search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:70px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:15px;cursor:pointer}#sres small{color:var(--mute);display:block}
+#tools{right:432px}}
 #grab{border:0;background:none;padding:10px 0 2px;cursor:pointer;width:100%}
 #grab::before{content:"";display:block;margin:auto;width:44px;height:5px;border-radius:3px;background:#c7cabd}
 #sum{display:flex;gap:18px;padding:4px 18px 10px;align-items:baseline;flex-wrap:wrap}
@@ -158,16 +166,16 @@ const $ = id => document.getElementById(id);
 
 // --- Vatten att hoppa till (ungefärliga mittpunkter) ---
 const WATERS = [
-  {n:'Båven (paddlat)', c:[59.03,16.90], z:11},
-  {n:'Sommen (paddlat)', c:[58.07,15.20], z:11},
-  {n:'Klarälven (paddlat)', c:[60.30,13.40], z:9},
+  {n:'Båven (paddlat)', q:'Båven', c:[59.03,16.90], z:11},
+  {n:'Sommen (paddlat)', q:'Sommen', c:[58.07,15.20], z:11},
+  {n:'Klarälven (paddlat)', q:'Klarälven', c:[60.30,13.40], z:9},
   {n:'Dalsland – Nordmarken', c:[59.10,12.15], z:9},
   {n:'Glaskogen', c:[59.50,12.40], z:10},
-  {n:'Åsnen', c:[56.63,14.70], z:11},
-  {n:'Stångån', c:[58.30,15.75], z:10},
-  {n:'Emån', c:[57.20,16.10], z:9},
+  {n:'Åsnen', q:'Åsnen', c:[56.63,14.70], z:11},
+  {n:'Stångån', q:'Stångån', c:[58.30,15.75], z:10},
+  {n:'Emån', q:'Emån', c:[57.20,16.10], z:9},
 ];
-$('goto').innerHTML += WATERS.map((w,i)=>`<option value="${i}">${w.n}</option>`).join('');
+$('goto').innerHTML += WATERS.map((w,i)=>`<option value="${i}">${w.n}</option>`).join('') + '<option value="s">Sök annat vatten…</option>';
 
 // --- Karta ---
 const map = L.map('map',{zoomControl:false,attributionControl:true}).setView([59.03,16.90],10);
@@ -340,19 +348,42 @@ const catOf=t=>{ const a=t.amenity, sh=t.shop, to=t.tourism;
 const poiOn=new Set(Object.keys(CATS)); let POI=[], poiKey='', gPoi=L.layerGroup().addTo(map);
 $('poiF').innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="on" data-c="${k}">${v.n}</button>`).join('');
 $('poiF').onclick=e=>{ const c=e.target.dataset.c; if(!c) return; poiOn.has(c)?poiOn.delete(c):poiOn.add(c); e.target.classList.toggle('on'); showPoi(); };
-$('poiMax').onchange=()=>showPoi();
+$('poiMax').onchange=()=>{ poiKey=''; loadPoi(); };
 async function loadPoi(){
   const r=lastR; if(!r||S.pts.length<2){ $('poi').innerHTML='<p class="empty">Rita en rutt först.</p>'; gPoi.clearLayers(); return; }
-  const la=S.pts.map(p=>p[0]), lo=S.pts.map(p=>p[1]), pad=.03, bb=[Math.min(...la)-pad,Math.min(...lo)-pad*1.8,Math.max(...la)+pad,Math.max(...lo)+pad*1.8].map(v=>v.toFixed(4)).join(',');
+  const bb=JSON.stringify(S.pts)+$('poiMax').value;
   if(bb===poiKey) return showPoi(); poiKey=bb;
   $('poi').innerHTML='<p class="empty">Letar efter butiker, vatten och rastplatser…</p>';
-  const q=`[out:json][timeout:25];(nwr["amenity"~"^(drinking_water|water_point|restaurant|cafe|fast_food|pub|ice_cream|toilets|shelter|bbq)$"](${bb});nwr["shop"~"^(supermarket|convenience|kiosk|general|bakery)$"](${bb});nwr["tourism"~"^(camp_site|picnic_site|camp_pitch|wilderness_hut)$"](${bb});nwr["leisure"="firepit"](${bb});nwr["man_made"="water_tap"](${bb}););out center tags;`;
-  for(const host of ['/api/osm?q=','https://overpass-api.de/api/interpreter?data=']){
-    try{ const j=await (await fetch(host+encodeURIComponent(q))).json(); if(!j.elements) throw 0;
-      POI=j.elements.map(e=>{ const t=e.tags||{}, c=catOf(t); const p=[e.lat??e.center?.lat, e.lon??e.center?.lon]; return c&&p[0]?{c,p,t,name:t.name||CATS[c].n.split(' ')[0]}:null; }).filter(Boolean);
-      return showPoi(); }catch(e){}
-  }
+  try{ POI=await poiFromTiles(); return showPoi(); }catch(e){}
   poiKey=''; $('poi').innerHTML='<p class="empty">Kunde inte hämta stopp just nu. Försök igen om en stund.</p>';
+}
+// POI ur OpenStreetMap-vektorplattor (OpenFreeMap), längs en korridor runt rutten
+let VT=null, TILEURL=null;
+const subCat=(cls,sub)=>{ const x=sub||cls||'';
+  if(/supermarket|convenience|general|grocery|bakery|deli|greengrocer/.test(x)||cls==='grocery') return 'shop';
+  if(/kiosk|ice_cream/.test(x)) return 'kiosk';
+  if(/restaurant|cafe|fast_food|pub|bar|biergarten/.test(x)||/restaurant|cafe|fast_food|beer/.test(cls||'')) return 'food';
+  if(/drinking_water|water_point|water_tap/.test(x)) return 'water';
+  if(/shelter|camp_site|wilderness_hut|camp_pitch|caravan_site|alpine_hut/.test(x)||cls==='campsite') return 'sleep';
+  if(/toilets/.test(x)) return 'wc';
+  if(/picnic_site|bbq|firepit/.test(x)) return 'fire';
+  return null; };
+async function poiFromTiles(){
+  if(!VT){ const [a,b]=await Promise.all([import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')]); VT={VectorTile:a.VectorTile,Pbf:b.default}; }
+  if(!TILEURL) TILEURL=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+  const z=14, n=2**z, T=new Map(), reach=Math.max(1,Math.ceil(+$('poiMax').value/1.2));
+  const tx=lon=>Math.floor((lon+180)/360*n), ty=lat=>{ const r=lat*Math.PI/180; return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n); };
+  const P=S.pts, C=cum(P), tot=C[C.length-1];
+  for(let d=0; d<=tot; d+=0.4){ const q=at(P,C,d), x=tx(q[1]), y=ty(q[0]); for(let i=-reach;i<=reach;i++) for(let j=-reach;j<=reach;j++) T.set((x+i)+'/'+(y+j),[x+i,y+j]); }
+  const tiles=[...T.values()].slice(0,400), out=[], seen=new Set(); let done=0;
+  const job=async([x,y])=>{ try{ const r=await fetch(TILEURL.replace('{z}',z).replace('{x}',x).replace('{y}',y)); if(!r.ok) return; const vt=new VT.VectorTile(new VT.Pbf(await r.arrayBuffer())), L2=vt.layers.poi; if(!L2) return;
+      for(let i=0;i<L2.length;i++){ const f=L2.feature(i), pr=f.properties, c=subCat(pr.class,pr.subclass); if(!c) continue;
+        const g=f.loadGeometry()[0][0], lon=(x+g.x/L2.extent)/n*360-180, m=Math.PI-2*Math.PI*(y+g.y/L2.extent)/n, lat=180/Math.PI*Math.atan(Math.sinh(m));
+        const key=c+(pr.name||'')+lat.toFixed(4)+lon.toFixed(4); if(seen.has(key)) continue; seen.add(key);
+        out.push({c,p:[lat,lon],t:{},name:pr['name:sv']||pr.name||CATS[c].n.split(' ')[0]}); } }
+    catch(e){} finally{ done++; if(done%10===0) $('poi').innerHTML=`<p class="empty">Letar efter butiker, vatten och rastplatser… ${Math.round(done/tiles.length*100)} %</p>`; } };
+  for(let i=0;i<tiles.length;i+=12) await Promise.all(tiles.slice(i,i+12).map(job));
+  return out;
 }
 function showPoi(){
   const r=lastR; gPoi.clearLayers(); if(!r||r.P.length<2) return;
@@ -364,7 +395,7 @@ function showPoi(){
   let h='', cur=-1;
   for(const x of list){ const d=Math.min(r.days-1,Math.floor(x.km/dayKm)); if(d!==cur){ cur=d; h+=`<h3>Dag ${d+1}</h3>`; }
     const v=CATS[x.c]; h+=`<div class="row"><div><b><span class="poiDot" style="display:inline-grid;width:20px;height:20px;vertical-align:-4px;margin-right:6px;background:${v.c}">${v.l}</span>${esc(x.name)}</b><small>${v.n} · vid ${fmtKm(x.km)} · ${x.off<.05?'vid rutten':Math.round(x.off*1000)+' m bort'}${x.t.opening_hours?' · '+esc(x.t.opening_hours):''}</small></div><div class="links"><a href="${gmaps(x.p)}" target="_blank" rel="noopener">Maps</a></div></div>`; }
-  h+='<p class="note">Från OpenStreetMap – öppettider kan ha ändrats, dubbelkolla i Google Maps. Avståndet är fågelvägen från rutten.</p>';
+  h+='<p class="note">Från OpenStreetMap – kolla öppettider i Google Maps innan ni räknar med något. Avståndet är fågelvägen från rutten.</p>';
   $('poi').innerHTML=h;
 }
 
@@ -392,7 +423,38 @@ map.on('popupopen',e=>{
   b.onclick=()=>{ snap(); const v=b.dataset.del; if(v==='p') S.park=null; else S.nights.splice(+v.slice(1),1); map.closePopup(); update(); };
 });
 
-$('goto').onchange=e=>{ const w=WATERS[e.target.value]; if(w) map.flyTo(w.c,w.z); e.target.value=''; };
+$('goto').onchange=e=>{ const v=e.target.value; e.target.value='';
+  if(v==='s'){ $('search').hidden=false; $('sq').focus(); return; }
+  const w=WATERS[v]; if(!w) return; map.flyTo(w.c,w.z); if(w.q) findWater(w.q,true); };
+// hela sjön/älven från OpenStreetMap (Nominatim)
+const gWater=L.layerGroup().addTo(map);
+async function geoSearch(q){
+  const qs=`q=${encodeURIComponent(q)}&format=geojson&polygon_geojson=1&polygon_threshold=0.0003&countrycodes=se,no&limit=8&accept-language=sv`;
+  for(const u of ['https://nominatim.openstreetmap.org/search?','/api/geo?']){ try{ const j=await (await fetch(u+qs)).json(); if(j.features) return j.features; }catch(e){} }
+  return null;
+}
+const isWater=f=>{ const p=f.properties||{}; return /water|waterway/.test(p.category||'')||/^(water|lake|river|stream|canal|reservoir|bay|strait)$/.test(p.type||'')||p.addresstype==='water'; };
+const TYPES={lake:'Sjö',water:'Sjö',river:'Älv / å',stream:'Bäck',canal:'Kanal',reservoir:'Damm',bay:'Vik',strait:'Sund'};
+function showWater(f,fit=true){
+  gWater.clearLayers();
+  const lay=L.geoJSON(f,{style:{color:'#38bdf8',weight:4,opacity:.95,fillColor:'#38bdf8',fillOpacity:.12},interactive:false}).addTo(gWater);
+  if(fit) map.flyToBounds(lay.getBounds(),{padding:[40,40],maxZoom:13,duration:1});
+}
+async function findWater(q,auto){
+  flash('Hämtar '+q+'…');
+  const fs=await geoSearch(q); if(!fs){ flash('Kunde inte hämta vattnet just nu'); return []; }
+  const w=fs.filter(isWater).filter(f=>f.geometry&&f.geometry.type!=='Point');
+  if(auto){ if(w[0]) showWater(w[0]); else flash('Hittade inte '+q); }
+  return w.length? w : fs.filter(f=>f.geometry&&f.geometry.type!=='Point');
+}
+$('search').onsubmit=async e=>{ e.preventDefault(); const q=$('sq').value.trim(); if(!q) return;
+  $('sres').innerHTML='<small style="padding:8px 4px">Söker…</small>';
+  const fs=await findWater(q,false);
+  if(!fs.length){ $('sres').innerHTML='<small style="padding:8px 4px">Inga träffar. Prova ett annat namn.</small>'; return; }
+  window._sres=fs;
+  $('sres').innerHTML=fs.slice(0,6).map((f,i)=>{ const p=f.properties; return `<button type="button" data-i="${i}"><b>${esc(p.name||q)}</b><small>${TYPES[p.type]||esc(p.type||'')} · ${esc((p.display_name||'').split(',').slice(1,3).join(',').trim())}</small></button>`; }).join(''); };
+$('sres').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; showWater(window._sres[+b.dataset.i]); $('search').hidden=true; $('sres').innerHTML=''; };
+$('sx').onclick=()=>{ $('search').hidden=true; $('sres').innerHTML=''; };
 $('grab').onclick=()=>$('sheet').classList.toggle('min');
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,.pane').forEach(x=>x.classList.remove('on'));

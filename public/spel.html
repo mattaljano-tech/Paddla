@@ -59,7 +59,7 @@ const fail = t => { $('msg').innerHTML = t; $('prog').style.display='none'; };
 // ---------- Rutten från planeraren ----------
 let S = null;
 try { S = JSON.parse(localStorage.getItem('paddla.cur')||'null'); } catch(e){}
-if(location.hash==='#demo') S={pts:[[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]],nights:[]};
+if(location.hash==='#demo'||location.hash==='#mock') S={pts:[[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]],nights:[]};
 if(!S || !S.pts || S.pts.length<2){ fail('Rita en rutt i <a href="./">planeraren</a> först, så bygger jag den i 3D.'); throw 0; }
 let cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('paddla.cfg')||'{}'); } catch(e){}
@@ -67,7 +67,7 @@ const SPEED = cfg.eff || 5.5, HOURS = cfg.hours || 5, START = cfg.start ?? 9;
 
 // ---------- Geo ----------
 const lats = S.pts.map(p=>p[0]), lons = S.pts.map(p=>p[1]);
-const pad = 0.018;
+const pad = 0.03;
 const B = {s:Math.min(...lats)-pad, n:Math.max(...lats)+pad, w:Math.min(...lons)-pad*1.9, e:Math.max(...lons)+pad*1.9};
 const lat0=(B.s+B.n)/2, lon0=(B.w+B.e)/2, KX=111320*Math.cos(lat0*Math.PI/180), KY=110540;
 const toXZ = (lat,lon) => [(lon-lon0)*KX, -(lat-lat0)*KY];
@@ -110,7 +110,7 @@ async function loadVec(){
   let url;
   try { const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json(); url = tj.tiles[0]; }
   catch(e){ url = null; }
-  if(!url){ done+=NT; return; }
+  if(!url){ done+=NT; if(location.hash==='#mock'){ const w=WATER.getContext('2d'),f=WOOD.getContext('2d'); w.fillStyle=f.fillStyle='#fff'; w.beginPath(); w.ellipse(TW*.5,TH*.5,TW*.38,TH*.2,.5,0,7); w.fill(); w.strokeStyle='#fff'; w.lineWidth=120*sc; w.beginPath(); S.pts.forEach((p,i)=>{const [X,Zm]=toXZ(p[0],p[1]); const u=(X+W/2)*sc,v=(Zm+H/2)*sc; i?w.lineTo(u,v):w.moveTo(u,v);}); w.stroke(); w.globalCompositeOperation='destination-out'; w.beginPath(); w.arc(TW*.45,TH*.48,40,0,7); w.fill(); f.fillRect(0,0,TW,TH*.3); f.beginPath(); f.arc(TW*.45,TH*.48,40,0,7); f.fill(); } return; }
   const zv = Math.min(14, Z+1), m = 2**(zv-Z);
   const wctx=WATER.getContext('2d'), fctx=WOOD.getContext('2d'), gctx=FIELD.getContext('2d');
   [wctx,fctx,gctx].forEach(c=>{c.fillStyle='#fff';c.strokeStyle='#fff';c.lineCap='round';c.lineJoin='round';});
@@ -135,187 +135,327 @@ async function loadVec(){
   await Promise.all(jobs);
 }
 
-// ---------- Bygg världen ----------
+// ---------- Världen ----------
 let renderer;
 const scene = new THREE.Scene();
-const SKY = new THREE.Color('#9fd3e6');
-scene.background = SKY; scene.fog = new THREE.Fog(SKY, 2500, 9000);
-const cam = new THREE.PerspectiveCamera(55,1,5,40000);
-scene.add(new THREE.HemisphereLight('#e6f4ff','#5d7a4a',1.6));
-const sun = new THREE.DirectionalLight('#fff3dd',1.6); sun.position.set(-3000,4000,2000); scene.add(sun);
-const EX = 1.4; // höjdöverdrift
+const HORIZON = new THREE.Color('#d9e8ec'), ZENITH = new THREE.Color('#4f9fcf');
+scene.background = HORIZON;
+scene.fog = new THREE.FogExp2(HORIZON, 0.00022);
+const cam = new THREE.PerspectiveCamera(50,1,1,60000);
+const SUNDIR = new THREE.Vector3(-0.55,0.42,-0.72).normalize();
+const hemi = new THREE.HemisphereLight('#dfefff','#56704a',1.1); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff1d6',2.6); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.6;
+Object.assign(sun.shadow.camera,{left:-260,right:260,top:260,bottom:-260,near:10,far:3000});
+const EX = 1.7; // höjdöverdrift – svensk terräng är flack
 
-let waterD, woodD, fieldD, baseH = 0;
-const maskAt = (d,X,Zm)=>{ const u=Math.round((X+W/2)*sc), v=Math.round((Zm+H/2)*sc); if(u<0||v<0||u>=TW||v>=TH) return 0; return d[(v*TW+u)*4+3]; };
+// enkel sammanslagning av geometrier
+function merge(list){
+  const parts=list.map(g=>{ const c=g.userData.color; const h=g.index?g.toNonIndexed():g; h.userData.color=c; return h; }); let n=0; parts.forEach(g=>n+=g.attributes.position.count);
+  const pos=new Float32Array(n*3), nor=new Float32Array(n*3), col=new Float32Array(n*3); let o=0;
+  for(const g of parts){ pos.set(g.attributes.position.array,o*3); nor.set(g.attributes.normal.array,o*3);
+    const c=g.userData.color||new THREE.Color(1,1,1); for(let i=0;i<g.attributes.position.count;i++){ col[(o+i)*3]=c.r; col[(o+i)*3+1]=c.g; col[(o+i)*3+2]=c.b; } o+=g.attributes.position.count; }
+  const m=new THREE.BufferGeometry(); m.setAttribute('position',new THREE.BufferAttribute(pos,3)); m.setAttribute('normal',new THREE.BufferAttribute(nor,3)); m.setAttribute('color',new THREE.BufferAttribute(col,3)); return m;
+}
+const tint=(g,c)=>{ g.userData.color=new THREE.Color(c); return g; };
 
-// ruttens vattennivå
-const R = S.pts.map(p=>{ const [x,z]=toXZ(p[0],p[1]); return {x,z,lat:p[0],lon:p[1]}; });
-function routeLevel(){
-  // jämnad höjdprofil längs rutten (vattnet ligger lägre än stränderna)
-  const N=400, out=[]; const curve=new THREE.CatmullRomCurve3(R.map(p=>new THREE.Vector3(p.x,0,p.z)),false,'centripetal',.3);
-  for(let i=0;i<=N;i++){ const v=curve.getPointAt(i/N); let mn=1e9; for(let a=0;a<6;a++){ const ang=a/6*Math.PI*2; const [la,lo]=xzLL(v.x+Math.cos(ang)*12,v.z+Math.sin(ang)*12); mn=Math.min(mn,elev(la,lo)); } const [la,lo]=xzLL(v.x,v.z); out.push({v,h:Math.min(mn,elev(la,lo))}); }
-  for(let k=0;k<3;k++) for(let i=1;i<N;i++) out[i].h=(out[i-1].h+out[i].h+out[i+1].h)/3;
-  return {curve,prof:out};
+// himmel
+function buildSky(){
+  const g=new THREE.SphereGeometry(30000,32,16);
+  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{zen:{value:ZENITH},hor:{value:HORIZON},sun:{value:SUNDIR}},
+    vertexShader:`varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w; }`,
+    fragmentShader:`uniform vec3 zen,hor,sun; varying vec3 vD; void main(){ float h=max(vD.y,0.); vec3 c=mix(hor,zen,pow(h,.55)); float s=max(dot(normalize(vD),sun),0.); c+=vec3(1.,.9,.7)*(pow(s,600.)*3.+pow(s,12.)*.25); c=mix(c,hor*.95,smoothstep(0.,-.2,vD.y)); gl_FragColor=vec4(c,1.); }`});
+  const sky=new THREE.Mesh(g,m); sky.frustumCulled=false; return sky;
 }
 
-function buildTerrain(level){
-  const seg = 320, segX = W>H?seg:Math.round(seg*W/H), segZ = W>H?Math.round(seg*H/W):seg;
-  const g = new THREE.PlaneGeometry(W,H,segX,segZ); g.rotateX(-Math.PI/2);
-  const pos=g.attributes.position;
-  const near = (x,z)=>{ let best=1e9,h=0; for(let i=0;i<level.prof.length;i+=2){ const p=level.prof[i]; const d=(p.v.x-x)**2+(p.v.z-z)**2; if(d<best){best=d;h=p.h;} } return [Math.sqrt(best),h]; };
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i), z=pos.getZ(i), [la,lo]=xzLL(x,z);
-    let h=elev(la,lo);
-    if(maskAt(waterD,x,z)>40) h-=3;
-    const [d,lh]=near(x,z); if(d<45) h=Math.min(h, lh-2.5 + Math.max(0,d-25)*0.3);
-    pos.setY(i,(h-baseH)*EX);
+// masker -> texturer
+function maskTextures(){
+  const get=c=>c.getContext('2d').getImageData(0,0,TW,TH).data;
+  const blur=(src,px)=>{ const c=mk(), k=c.getContext('2d'); k.filter=`blur(${px}px)`; k.drawImage(src,0,0); return get(c); };
+  const w=get(WATER), f=get(WOOD), g=get(FIELD), b1=blur(WATER,Math.max(2,10*sc)), b2=blur(WATER,Math.max(6,70*sc));
+  const A=new Uint8Array(TW*TH*4), B=new Uint8Array(TW*TH*4);
+  for(let i=0;i<TW*TH;i++){ const k=i*4+3; A[i*4]=w[k]; A[i*4+1]=f[k]; A[i*4+2]=g[k]; A[i*4+3]=255; B[i*4]=b1[k]; B[i*4+1]=b2[k]; B[i*4+3]=255; }
+  const T=d=>{ const t=new THREE.DataTexture(d,TW,TH); t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.anisotropy=8; t.needsUpdate=true; return t; };
+  return {m1:T(A), m2:T(B), w, f};
+}
+
+const NOISE = `
+float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y); }
+float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p*=2.03; a*=.5; } return s; }
+`;
+
+function terrainMaterial(tex){
+  const mat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
+  mat.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR}});
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW; varying vec3 vWN; varying float vH;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.); vW=wp4.xz; vH=wp4.y; vWN=normalize(mat3(modelMatrix)*objectNormal);');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform vec2 uSize; uniform float uTime; uniform vec3 uSun; varying vec2 vW; varying vec3 vWN; varying float vH; float gWater;'+NOISE)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
+        float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
+        float water=smoothstep(.42,.58,m1.r+ (n2-.5)*.08);
+        float slope=1.-clamp(vWN.y,0.,1.);
+        vec3 meadow=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n);
+        meadow=mix(meadow,vec3(.40,.56,.27),n2*.5);
+        vec3 field=mix(vec3(.80,.78,.46),vec3(.70,.74,.40),n2) * (.94+.06*sin(vW.x*.12+n*20.));
+        vec3 forest=mix(vec3(.18,.32,.17),vec3(.25,.38,.19),n2);
+        vec3 land=mix(meadow,field,smoothstep(.3,.7,m1.b)*(1.-m1.g));
+        land=mix(land,forest,smoothstep(.25,.75,m1.g));
+        land=mix(land,vec3(.52,.50,.46)*(.85+.3*n3),smoothstep(.22,.45,slope));
+        float shore=smoothstep(.08,.5,m2.r)*(1.-water);
+        land=mix(land,mix(vec3(.80,.74,.58),vec3(.62,.60,.50),n3),shore*.85);
+        float deep=smoothstep(.55,.98,m2.g);
+        vec3 wcol=mix(vec3(.16,.40,.45),vec3(.06,.22,.33),deep);
+        wcol=mix(wcol,vec3(.42,.66,.62),(1.-smoothstep(.55,.85,m2.r))*.6);
+        float foam=water*(1.-smoothstep(.5,.66,m2.r))*smoothstep(.35,.75,vnoise(vW*.35+uTime*.6)+.2);
+        wcol=mix(wcol,vec3(.95),foam*.7);
+        gWater=water;
+        diffuseColor.rgb=pow(mix(land,wcol,water),vec3(2.2));`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.14,gWater);')
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        float vd=length(vViewPosition), near=1.-smoothstep(60.,700.,vd);
+        if(gWater>.01){ vec2 q=vW*.09; float t=uTime*.35; float e=.6;
+          float h0=fbm(q+vec2(t,t*.7)), hx=fbm(q+vec2(e*.09,0.)+vec2(t,t*.7)), hz=fbm(q+vec2(0.,e*.09)+vec2(t,t*.7));
+          float g0=vnoise(vW*.6-vec2(t*2.,t)), gx=vnoise((vW+vec2(.4,0.))*.6-vec2(t*2.,t)), gz=vnoise((vW+vec2(0.,.4))*.6-vec2(t*2.,t));
+          vec3 wn=normalize(vec3((-(hx-h0)*3.5-(gx-g0)*.5)*near,1.,(-(hz-h0)*3.5-(gz-g0)*.5)*near));
+          normal=normalize(mix(normal,(viewMatrix*vec4(wn,0.)).xyz,gWater)); }`);
+  };
+  return mat;
+}
+const U={time:{value:0}};
+
+function buildTerrain(level,tex){
+  const seg=420, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
+  const g=new THREE.PlaneGeometry(W,H,segX,segZ); g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position, n=pos.count, hs=new Float32Array(n), isW=new Uint8Array(n);
+  for(let i=0;i<n;i++){ const x=pos.getX(i),z=pos.getZ(i),[la,lo]=xzLL(x,z); hs[i]=elev(la,lo); isW[i]=maskAt(tex.w,x,z)>110?1:0; }
+  // platta till sjöarna: utjämna bland vattenpunkter
+  const cols=segX+1;
+  for(let pass=0;pass<4;pass++) for(let i=0;i<n;i++) if(isW[i]){ let s=hs[i],c=1; for(const j of [i-1,i+1,i-cols,i+cols]) if(j>=0&&j<n&&isW[j]){s+=hs[j];c++;} hs[i]=Math.min(hs[i],s/c); }
+  const near=(x,z)=>{ let best=1e12,h=0; for(let i=0;i<level.prof.length;i+=2){ const p=level.prof[i]; const d=(p.v.x-x)**2+(p.v.z-z)**2; if(d<best){best=d;h=p.h;} } return [Math.sqrt(best),h]; };
+  for(let i=0;i<n;i++){
+    const x=pos.getX(i),z=pos.getZ(i); let h=hs[i];
+    if(isW[i]) h-=1.2;
+    const [d,lh]=near(x,z); if(d<40) h=Math.min(h, lh-1.2 + Math.max(0,d-18)*.35);
+    // kanterna sjunker mjukt bort i diset
+    const ex=Math.min(1,Math.min(W/2-Math.abs(x),H/2-Math.abs(z))/600);
+    pos.setY(i,(h-baseH)*EX*ex - (1-ex)*60);
   }
   g.computeVertexNormals();
-  // textur: vatten, skog, öppen mark, med höjdtoning
-  const t=document.createElement('canvas'); t.width=TW; t.height=TH; const c=t.getContext('2d');
-  c.fillStyle='#8fbf6a'; c.fillRect(0,0,TW,TH);
-  const tint=(src,col,alpha=1)=>{ const k=document.createElement('canvas'); k.width=TW;k.height=TH; const kc=k.getContext('2d'); kc.drawImage(src,0,0); kc.globalCompositeOperation='source-in'; kc.fillStyle=col; kc.fillRect(0,0,TW,TH); c.globalAlpha=alpha; c.drawImage(k,0,0); c.globalAlpha=1; };
-  tint(FIELD,'#c9d98a'); tint(WOOD,'#4f8a45');
-  c.filter='blur(3px)'; tint(WATER,'#7fc4d8'); c.filter='none'; tint(WATER,'#3f9cc4');
-  const tex=new THREE.CanvasTexture(t); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=8;
-  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex}));
-  scene.add(m);
+  const m=new THREE.Mesh(g,terrainMaterial(tex)); m.receiveShadow=true; scene.add(m);
+  // mark utanför kartan
+  const out=new THREE.Mesh(new THREE.PlaneGeometry(200000,200000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#4c6b3c'})); out.position.y=-62; scene.add(out);
   return m;
 }
 
-function buildTrees(){
-  const geo=new THREE.ConeGeometry(4,14,6); geo.translate(0,9,0);
-  const trunk=new THREE.CylinderGeometry(.8,1,3,5); trunk.translate(0,1.5,0);
-  const max=26000, tm=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:'#3d7a3d',flatShading:true}),max);
-  const tt=new THREE.InstancedMesh(trunk,new THREE.MeshLambertMaterial({color:'#6b4a2b'}),max);
-  const o=new THREE.Object3D(), col=new THREE.Color(); let n=0, tries=0;
-  // tätare nära rutten så det ser rikt ut där ni paddlar
-  while(n<max && tries<max*8){ tries++;
-    let x,z;
-    if(Math.random()<.6){ const p=R[Math.floor(Math.random()*R.length)], q=R[Math.min(R.length-1,R.indexOf(p)+1)], t=Math.random(); x=p.x+(q.x-p.x)*t+(Math.random()-.5)*1400; z=p.z+(q.z-p.z)*t+(Math.random()-.5)*1400; }
-    else { x=(Math.random()-.5)*W; z=(Math.random()-.5)*H; }
-    if(Math.abs(x)>W/2||Math.abs(z)>H/2) continue;
-    if(maskAt(woodD,x,z)<100 || maskAt(waterD,x,z)>10) continue;
-    const [la,lo]=xzLL(x,z), y=(elev(la,lo)-baseH)*EX;
-    const s=.7+Math.random()*.8; o.position.set(x,y-1,z); o.scale.set(s,s*(.8+Math.random()*.5),s); o.rotation.y=Math.random()*6; o.updateMatrix();
-    tm.setMatrixAt(n,o.matrix); tt.setMatrixAt(n,o.matrix);
-    col.setHSL(.27+Math.random()*.06,.45,.25+Math.random()*.12); tm.setColorAt(n,col); n++;
+function buildTrees(tex){
+  const spruce=merge([tint(new THREE.CylinderGeometry(.35,.5,3,5).translate(0,1.5,0),'#5a3d26'),
+    tint(new THREE.ConeGeometry(3.4,6,7).translate(0,5,0),'#2d5a2c'),tint(new THREE.ConeGeometry(2.7,5,7).translate(0,8.2,0),'#356a33'),tint(new THREE.ConeGeometry(1.8,4.2,7).translate(0,11,0),'#3f7a3a')]);
+  const pine=merge([tint(new THREE.CylinderGeometry(.3,.45,7,5).translate(0,3.5,0),'#7a4f2e'),
+    tint(new THREE.IcosahedronGeometry(2.6,0).scale(1.3,.8,1.3).translate(0,8.2,0),'#3b6b35'),tint(new THREE.IcosahedronGeometry(1.8,0).scale(1.2,.8,1.2).translate(.8,10,.3),'#4a7d3f')]);
+  const birch=merge([tint(new THREE.CylinderGeometry(.22,.3,4,5).translate(0,2,0),'#e8e4d8'),
+    tint(new THREE.IcosahedronGeometry(2.4,1).scale(1,1.25,1).translate(0,6,0),'#7aa548')]);
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1});
+  const types=[{g:spruce,p:.55,max:30000},{g:pine,p:.3,max:16000},{g:birch,p:.15,max:9000}].map(t=>({...t,mesh:new THREE.InstancedMesh(t.g,mat,t.max),n:0}));
+  const o=new THREE.Object3D(), col=new THREE.Color(); let tries=0;
+  const place=(x,z,near)=>{
+    if(Math.abs(x)>W/2-300||Math.abs(z)>H/2-300) return;
+    const f=maskAt(tex.f,x,z), w=maskAt(tex.w,x,z);
+    if(w>30) return;
+    if(f<120 && Math.random()>.025) return;           // enstaka träd i öppen mark
+    const r=Math.random(); const t=r<.55?types[0]:r<.85?types[1]:types[2]; if(t.n>=t.max) return;
+    const [la,lo]=xzLL(x,z); let h=elev(la,lo); const s=.75+Math.random()*.7;
+    o.position.set(x,(h-baseH)*EX-.6,z); o.rotation.set((Math.random()-.5)*.08,Math.random()*6.3,(Math.random()-.5)*.08); o.scale.set(s,s*(.85+Math.random()*.4),s); o.updateMatrix();
+    t.mesh.setMatrixAt(t.n,o.matrix); col.setHSL(0,0,.78+Math.random()*.35); t.mesh.setColorAt(t.n,col); t.n++;
+  };
+  // tätt längs rutten, glesare längre bort
+  while(tries++<260000){
+    if(Math.random()<.7){ const i=Math.floor(Math.random()*(R.length-1)), p=R[i], q=R[i+1], t=Math.random(), sp=Math.random()<.5?500:1600;
+      place(p.x+(q.x-p.x)*t+(Math.random()-.5)*sp, p.z+(q.z-p.z)*t+(Math.random()-.5)*sp); }
+    else place((Math.random()-.5)*W,(Math.random()-.5)*H);
   }
-  tm.count=tt.count=n; scene.add(tm,tt);
+  types.forEach(t=>{ t.mesh.count=t.n; t.mesh.castShadow=true; t.mesh.receiveShadow=true; scene.add(t.mesh); });
 }
 
+// kajak + paddlare
 function kayak(){
-  const g=new THREE.Group();
-  const hull=new THREE.Mesh(new THREE.CapsuleGeometry(.32,3.6,4,8),new THREE.MeshLambertMaterial({color:'#e8502c',flatShading:true}));
-  hull.rotation.z=Math.PI/2; hull.scale.set(1,1,.55); hull.position.y=.15; g.add(hull);
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.5,3,8),new THREE.MeshLambertMaterial({color:'#2b5c8a'})); body.position.y=.75; g.add(body);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshLambertMaterial({color:'#e9b48c'})); head.position.y=1.25; g.add(head);
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.18,10,6,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:'#f2c230'})); cap.position.y=1.29; g.add(cap);
-  const pad=new THREE.Group(); const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,2.2,5),new THREE.MeshLambertMaterial({color:'#222'})); shaft.rotation.z=Math.PI/2; pad.add(shaft);
-  for(const s of[-1,1]){ const b=new THREE.Mesh(new THREE.BoxGeometry(.4,.02,.16),new THREE.MeshLambertMaterial({color:'#f2c230'})); b.position.x=s*1.1; pad.add(b); }
-  pad.position.y=.95; g.add(pad); g.userData.pad=pad;
-  // kölvatten
-  const wake=new THREE.Mesh(new THREE.PlaneGeometry(1.6,9),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.18,depthWrite:false}));
-  wake.rotation.x=-Math.PI/2; wake.position.set(-5.5,.05,0); wake.rotation.z=Math.PI/2; g.add(wake);
+  const g=new THREE.Group(), L=5.0, segs=36, ring=16;
+  const pos=[], idx=[];
+  for(let i=0;i<=segs;i++){ const x=-L/2+L*i/segs, u=Math.abs(x)/(L/2);
+    const w=.31*Math.pow(Math.max(0,1-Math.pow(u,2.3)),.55), dep=.20*Math.pow(Math.max(0,1-Math.pow(u,3)),.5), deck=.13*Math.pow(Math.max(0,1-u*u),.7)+.03*u;
+    for(let j=0;j<ring;j++){ const a=j/ring*Math.PI*2, c=Math.cos(a), s=Math.sin(a); pos.push(x, s>0? deck*s : dep*s + .04*u*u*u*4, w*c); } }
+  for(let i=0;i<segs;i++) for(let j=0;j<ring;j++){ const a=i*ring+j,b=i*ring+(j+1)%ring,c=(i+1)*ring+j,d=(i+1)*ring+(j+1)%ring; idx.push(a,c,b,b,c,d); }
+  const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); hg.setIndex(idx); hg.computeVertexNormals();
+  const hull=new THREE.Mesh(hg,new THREE.MeshStandardMaterial({color:'#e2552d',roughness:.45})); hull.castShadow=true; g.add(hull);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.3,.022,6,24).scale(1.45,1,1),new THREE.MeshStandardMaterial({color:'#222',roughness:.6})); rim.rotation.x=Math.PI/2; rim.position.set(-.15,.13,0); g.add(rim);
+  const line=new THREE.Mesh(new THREE.BoxGeometry(L*.9,.012,.012),new THREE.MeshStandardMaterial({color:'#f4f1ea'})); line.position.y=.12; g.add(line);
+  // paddlare
+  const P=new THREE.Group(); P.position.set(-.15,.12,0); g.add(P);
+  const vest=new THREE.MeshStandardMaterial({color:'#f2b632',roughness:.7}), shirt=new THREE.MeshStandardMaterial({color:'#2f5d86',roughness:.8}), skin=new THREE.MeshStandardMaterial({color:'#e2b08b',roughness:.8});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.34,4,10).scale(1,1,1.25),vest); torso.position.y=.38; torso.castShadow=true; P.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.12,14,10),skin); head.position.y=.82; P.add(head);
+  const hat=new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,.06,16),new THREE.MeshStandardMaterial({color:'#e9e1cf',roughness:.9})); hat.position.y=.9; P.add(hat);
+  const hatTop=new THREE.Mesh(new THREE.SphereGeometry(.12,12,6,0,Math.PI*2,0,Math.PI/2),hat.material); hatTop.position.y=.91; P.add(hatTop);
+  const pad=new THREE.Group(); pad.position.set(.28,.62,0); P.add(pad);
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,2.2,6),new THREE.MeshStandardMaterial({color:'#1d1d1d',roughness:.4})); shaft.rotation.x=Math.PI/2; pad.add(shaft);
+  for(const s of[-1,1]){ const b=new THREE.Mesh(new THREE.SphereGeometry(.5,12,6).scale(.17,.03,.42),new THREE.MeshStandardMaterial({color:'#f6c232',roughness:.5})); b.position.z=s*1.05; b.rotation.y=s*.3; pad.add(b); }
+  const arms=[-1,1].map(s=>{ const up=new THREE.Mesh(new THREE.CapsuleGeometry(.055,1,3,6),shirt); up.castShadow=true; P.add(up); return {s,up}; });
+  g.userData={pad,P,arms,torso};
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
   return g;
 }
+const _a=new THREE.Vector3(),_b=new THREE.Vector3();
+function animatePaddler(k,t,on){
+  const {pad,P,arms,torso}=k.userData; const ph=on? t*3.2 : 0;
+  pad.rotation.set(Math.sin(ph)*.55, Math.cos(ph)*.35, 0);   // vippa paddeln sida till sida
+  torso.rotation.y=Math.sin(ph)*.25;
+  P.updateMatrixWorld(true);
+  for(const a of arms){
+    const sh=_a.set(.05,.62,a.s*.2); P.localToWorld(sh);
+    const hand=_b.set(0,0,a.s*.42); pad.localToWorld(hand);
+    const l=sh.distanceTo(hand); P.worldToLocal(sh); P.worldToLocal(hand);
+    a.up.position.copy(sh).add(hand).multiplyScalar(.5); a.up.scale.set(1,l/1.11,1);
+    a.up.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),hand.clone().sub(sh).normalize());
+  }
+}
 
-function marker(x,z,y,color,label){
-  const g=new THREE.Group();
-  const c=document.createElement('canvas'); c.width=c.height=128; const k=c.getContext('2d'); k.fillStyle=color; k.beginPath(); k.arc(64,64,60,0,7); k.fill(); k.fillStyle='#fff'; k.font='800 64px Overpass,sans-serif'; k.textAlign='center'; k.textBaseline='middle'; k.fillText(label,64,70);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false})); sp.scale.set(18,18,1); sp.position.y=30; sp.material.sizeAttenuation=true; g.add(sp);
-  g.position.set(x,y,z); scene.add(g);
+function wakeMesh(){
+  const c=document.createElement('canvas'); c.width=128; c.height=256; const k=c.getContext('2d');
+  const gr=k.createLinearGradient(0,0,0,256); gr.addColorStop(0,'rgba(255,255,255,.0)'); gr.addColorStop(.15,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  k.strokeStyle=gr; k.lineWidth=7; k.filter='blur(2px)';
+  k.beginPath(); k.moveTo(64,10); k.lineTo(6,256); k.moveTo(64,10); k.lineTo(122,256); k.stroke();
+  const t=new THREE.CanvasTexture(c);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(6,16),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:true}));
+  m.rotation.x=-Math.PI/2; m.rotation.z=-Math.PI/2; m.position.set(-9,.06,0); return m;
+}
+
+function ribbon(points,width,color,opacity){
+  const pos=[],idx=[];
+  for(let i=0;i<points.length;i++){ const p=points[i], q=points[Math.min(points.length-1,i+1)], r=points[Math.max(0,i-1)];
+    const d=new THREE.Vector3().subVectors(q,r).setY(0).normalize(), nx=-d.z*width/2, nz=d.x*width/2;
+    pos.push(p.x+nx,p.y,p.z+nz, p.x-nx,p.y,p.z-nz); if(i) idx.push(2*i-2,2*i-1,2*i, 2*i-1,2*i+1,2*i); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx);
+  return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide}));
+}
+
+function pin(x,z,y,color,label){
+  const c=document.createElement('canvas'); c.width=128; c.height=170; const k=c.getContext('2d');
+  k.fillStyle='rgba(0,0,0,.18)'; k.beginPath(); k.ellipse(64,162,22,6,0,0,7); k.fill();
+  k.fillStyle=color; k.beginPath(); k.arc(64,58,52,Math.PI*.82,Math.PI*.18); k.lineTo(64,158); k.closePath(); k.fill();
+  k.lineWidth=6; k.strokeStyle='#fff'; k.stroke();
+  k.fillStyle='#fff'; k.font='800 60px Overpass,sans-serif'; k.textAlign='center'; k.textBaseline='middle'; k.fillText(label,64,62);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,sizeAttenuation:false}));
+  sp.scale.set(.05,.066,1); sp.center.set(.5,0); sp.position.set(x,y+2,z); sp.renderOrder=10; scene.add(sp);
+}
+
+function tent(x,z,y){
+  const t=new THREE.Mesh(new THREE.ConeGeometry(1.6,1.6,4).rotateY(Math.PI/4).scale(1,1,1.4),new THREE.MeshStandardMaterial({color:'#e27a2b',roughness:.8,flatShading:true}));
+  t.position.set(x,y+.8,z); t.castShadow=true; scene.add(t);
 }
 
 // ---------- Minikarta ----------
 const mini=$('mini'), mc=mini.getContext('2d'); let miniBg;
 function drawMiniBg(){
   miniBg=document.createElement('canvas'); miniBg.width=miniBg.height=240; const c=miniBg.getContext('2d');
-  c.fillStyle='#bfe0b0'; c.fillRect(0,0,240,240);
+  c.fillStyle='#cfe3bd'; c.fillRect(0,0,240,240);
   const s=230/Math.max(TW,TH); c.save(); c.translate(120-TW*s/2,120-TH*s/2); c.scale(s,s);
-  const k=document.createElement('canvas'); k.width=TW;k.height=TH; const kc=k.getContext('2d'); kc.drawImage(WATER,0,0); kc.globalCompositeOperation='source-in'; kc.fillStyle='#3f9cc4'; kc.fillRect(0,0,TW,TH); c.drawImage(k,0,0);
-  c.strokeStyle='#d6127e'; c.lineWidth=4/s; c.beginPath(); R.forEach((p,i)=>{const u=(p.x+W/2)*sc,v=(p.z+H/2)*sc; i?c.lineTo(u,v):c.moveTo(u,v);}); c.stroke(); c.restore();
+  const k=document.createElement('canvas'); k.width=TW;k.height=TH; const kc=k.getContext('2d'); kc.drawImage(WATER,0,0); kc.globalCompositeOperation='source-in'; kc.fillStyle='#4a9cc0'; kc.fillRect(0,0,TW,TH); c.drawImage(k,0,0);
+  c.strokeStyle='#d6127e'; c.lineWidth=4/s; c.lineJoin='round'; c.beginPath(); R.forEach((p,i)=>{const u=(p.x+W/2)*sc,v=(p.z+H/2)*sc; i?c.lineTo(u,v):c.moveTo(u,v);}); c.stroke(); c.restore();
   miniBg.s=s;
 }
 function drawMini(p,dir){
   mc.clearRect(0,0,240,240); mc.save(); mc.beginPath(); mc.arc(120,120,118,0,7); mc.clip(); mc.drawImage(miniBg,0,0);
   const s=miniBg.s,u=120-TW*s/2+(p.x+W/2)*sc*s, v=120-TH*s/2+(p.z+H/2)*sc*s;
-  mc.translate(u,v); mc.rotate(Math.atan2(dir.z,dir.x)); mc.fillStyle='#fff'; mc.strokeStyle='#13242e'; mc.lineWidth=2; mc.beginPath(); mc.moveTo(10,0); mc.lineTo(-7,-6); mc.lineTo(-4,0); mc.lineTo(-7,6); mc.closePath(); mc.fill(); mc.stroke(); mc.restore();
+  mc.translate(u,v); mc.rotate(Math.atan2(dir.z,dir.x)); mc.fillStyle='#fff'; mc.strokeStyle='#13242e'; mc.lineWidth=2.5; mc.beginPath(); mc.moveTo(11,0); mc.lineTo(-8,-7); mc.lineTo(-4,0); mc.lineTo(-8,7); mc.closePath(); mc.fill(); mc.stroke(); mc.restore();
 }
 
+const R = S.pts.map(p=>{ const [x,z]=toXZ(p[0],p[1]); return {x,z,lat:p[0],lon:p[1]}; });
+let baseH=0;
+const maskAt=(d,X,Zm)=>{ const u=Math.round((X+W/2)*sc), v=Math.round((Zm+H/2)*sc); if(u<0||v<0||u>=TW||v>=TH) return 0; return d[(v*TW+u)*4+3]; };
+function routeLevel(){
+  const N=400, out=[]; const curve=new THREE.CatmullRomCurve3(R.map(p=>new THREE.Vector3(p.x,0,p.z)),false,'centripetal',.3);
+  for(let i=0;i<=N;i++){ const v=curve.getPointAt(i/N); let mn=1e9; for(let a=0;a<6;a++){ const ang=a/6*Math.PI*2; const [la,lo]=xzLL(v.x+Math.cos(ang)*12,v.z+Math.sin(ang)*12); mn=Math.min(mn,elev(la,lo)); } const [la,lo]=xzLL(v.x,v.z); out.push({v,h:Math.min(mn,elev(la,lo))}); }
+  for(let k=0;k<6;k++) for(let i=1;i<N;i++) out[i].h=Math.min(out[i].h,(out[i-1].h+out[i].h+out[i+1].h)/3);
+  return {curve,prof:out};
+}
 const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>40) n++; return n; };
+
 // ---------- Kör ----------
 (async()=>{
-  try{
-    [D] = await Promise.all([loadDEM(), loadVec()]);
-  }catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
+  try{ [D] = await Promise.all([loadDEM(), loadVec()]); }
+  catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
   $('msg').textContent='Bygger världen…'; $('pi').style.width='100%';
-
   await new Promise(r=>setTimeout(r,30));
-  waterD = WATER.getContext('2d').getImageData(0,0,TW,TH).data;
-  woodD = WOOD.getContext('2d').getImageData(0,0,TW,TH).data;
-  baseH = Math.min(...R.map(p=>elev(p.lat,p.lon)));
-  const level = routeLevel();
-  buildTerrain(level); buildTrees(); drawMiniBg();
-  const yAt = t => { const i=Math.min(level.prof.length-1,Math.round(t*(level.prof.length-1))); return (level.prof[i].h-2.5-baseH)*EX+.1; };
+  const tex=maskTextures();
+  baseH=Math.min(...R.map(p=>elev(p.lat,p.lon)));
+  const level=routeLevel();
+  const yAt=t=>{ const f=t*(level.prof.length-1), i=Math.floor(f), j=Math.min(level.prof.length-1,i+1); const h=level.prof[i].h+(level.prof[j].h-level.prof[i].h)*(f-i); return (h-1.2-baseH)*EX+.02; };
+  buildTerrain(level,tex); buildTrees(tex); drawMiniBg(); scene.add(buildSky());
 
-  // markörer
-  const markAt=(lat,lon,c,l)=>{ const [x,z]=toXZ(lat,lon); marker(x,z,(elev(lat,lon)-baseH)*EX,c,l); };
+  const markAt=(lat,lon,c,l,tnt)=>{ const [x,z]=toXZ(lat,lon); const y=Math.max((elev(lat,lon)-baseH)*EX,0); pin(x,z,y,c,l); if(tnt) tent(x+4,z+3,y); };
   markAt(S.pts[0][0],S.pts[0][1],'#1f8a4c','S');
   markAt(S.pts.at(-1)[0],S.pts.at(-1)[1],'#13242e','M');
   if(S.park) markAt(S.park[0],S.park[1],'#1d5fd6','P');
-  (S.nights||[]).forEach(p=>markAt(p[0],p[1],'#a8551b','Z'));
+  (S.nights||[]).forEach(p=>markAt(p[0],p[1],'#a8551b','Z',true));
 
-  // ruttlinje på vattnet
-  const pts=[]; for(let i=0;i<=600;i++){ const t=i/600, v=level.curve.getPoint(t); pts.push(new THREE.Vector3(v.x,yAt(t)+.4,v.z)); }
-  const rl=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:'#d6127e',dashSize:14,gapSize:10,transparent:true,opacity:.85}));
-  rl.computeLineDistances(); scene.add(rl);
+  const pts=[]; for(let i=0;i<=800;i++){ const t=i/800, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,yAt(t)+.08,v.z)); }
+  const rib=ribbon(pts,.35,'#ff2f97',.35); scene.add(rib); const ribFar=ribbon(pts.map(v=>v.clone().setY(v.y+.5)),28,'#ff2f97',.7); ribFar.visible=false; scene.add(ribFar);
 
-  const boat=kayak(); scene.add(boat);
-  const totM = level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
+  const boat=kayak(); scene.add(boat); boat.add(wakeMesh());
+  const totM=level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
 
-  // kontroller
   let playing=true, speedI=0, overview=false; const SPEEDS=[1,20,120,600];
   $('bPlay').onclick=()=>{ playing=!playing; $('bPlay').textContent=playing?'❚❚ Paus':'▶ Spela'; $('bPlay').classList.toggle('on',playing); };
   $('bSpeed').onclick=()=>{ speedI=(speedI+1)%SPEEDS.length; $('bSpeed').textContent='Fart '+SPEEDS[speedI]+'×'; };
   $('bView').onclick=()=>{ overview=!overview; $('bView').classList.toggle('on',overview); };
-  let yaw=0, dist=26, drag=null, pinch=null;
-  addEventListener('pointerdown',e=>{ if(e.target.id!=='c') return; drag={x:e.clientX,y:e.clientY,yaw}; });
+  let yaw=.35, dist=14, drag=null, pinch=null;
+  addEventListener('pointerdown',e=>{ if(e.target.id!=='c') return; drag={x:e.clientX,yaw}; });
   addEventListener('pointermove',e=>{ if(drag && !pinch) yaw=drag.yaw-(e.clientX-drag.x)*.008; });
   addEventListener('pointerup',()=>drag=null);
-  addEventListener('touchmove',e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); if(pinch) dist=Math.max(8,Math.min(900,dist*pinch/d)); pinch=d; } },{passive:true});
+  addEventListener('touchmove',e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); if(pinch) dist=Math.max(5,Math.min(1500,dist*pinch/d)); pinch=d; } },{passive:true});
   addEventListener('touchend',()=>pinch=null);
-  addEventListener('wheel',e=>{ dist=Math.max(8,Math.min(900,dist*(1+e.deltaY*.001))); },{passive:true});
+  addEventListener('wheel',e=>{ dist=Math.max(5,Math.min(1500,dist*(1+e.deltaY*.001))); },{passive:true});
   setTimeout(()=>$('tip').style.opacity=0,4000);
 
-  try { renderer = new THREE.WebGLRenderer({canvas:$('c'),antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); }
-  catch(e){ return fail('Din webbläsare kan inte visa 3D (WebGL saknas). Världen byggdes: '+(waterPx()|0)+' vattenpixlar, '+Math.round(totKm*10)/10+' km rutt.'); }
+  try{
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+    renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    // himmelsreflektioner i vattnet
+    const env=new THREE.Scene(); env.add(buildSky()); const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(env,0,1,40000).texture; scene.environmentIntensity=.6;
+  }catch(e){ return fail('Din webbläsare kan inte visa 3D (WebGL saknas). Världen byggdes: '+(waterPx()|0)+' vattenpixlar, '+Math.round(totKm*10)/10+' km rutt.'); }
   const resize=()=>{ renderer.setSize(innerWidth,innerHeight,false); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); };
   addEventListener('resize',resize); resize();
   $('load').style.display='none';
 
-  let km=0, last=performance.now(), camPos=new THREE.Vector3(), camLook=new THREE.Vector3(), first=true, tt=0;
+  let km=0,last=performance.now(),camOff=new THREE.Vector3(),camLookOff=new THREE.Vector3(),first=true,tt=0;
   const loop=now=>{
-    const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt;
-    if(playing && km<totKm) km=Math.min(totKm, km + SPEED/3600*dt*SPEEDS[speedI]);
+    const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt; U.time.value=tt;
+    const moving=playing&&km<totKm;
+    if(moving) km=Math.min(totKm,km+SPEED/3600*dt*SPEEDS[speedI]);
     const t=Math.max(0,Math.min(1,km/totKm)), p=level.curve.getPointAt(t), tan=level.curve.getTangentAt(t);
-    boat.position.set(p.x,yAt(t)+Math.sin(tt*2)*.05,p.z);
-    boat.rotation.y=Math.atan2(-tan.z,tan.x);
-    boat.userData.pad.rotation.x=Math.sin(tt*(playing?5:0))*.5; boat.userData.pad.rotation.z=Math.sin(tt*(playing?5:0)+1)*.25;
-    // kamera
-    let want, look;
-    if(overview){ const r=Math.max(W,H); want=new THREE.Vector3(Math.sin(yaw)*r*.35, r*.75, Math.cos(yaw)*r*.6); look=new THREE.Vector3(0,0,0); }
-    else{ const back=new THREE.Vector3(-tan.x,0,-tan.z).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw); want=boat.position.clone().add(back.clone().multiplyScalar(dist)).add(new THREE.Vector3(0,dist*.3+3,0)); look=boat.position.clone().add(back.multiplyScalar(-dist*.4)).add(new THREE.Vector3(0,1,0)); }
-    // följ båten stelt, jämna bara ut kameravinkeln (relativt båten)
-    want.sub(boat.position); look.sub(boat.position);
-    if(first){ camPos.copy(want); camLook.copy(look); first=false; }
-    const k=1-Math.pow(.03,dt); camPos.lerp(want,k); camLook.lerp(look,k);
-    cam.position.copy(camPos).add(boat.position); cam.lookAt(camLook.clone().add(boat.position));
-    scene.fog.far = overview? 60000 : 9000;
-    // HUD
-    const d=Math.min(Math.floor(km/dayKm-1e-9),999), inDay=km-Math.max(0,d)*dayKm, clock=START+inDay/SPEED;
-    $('hClock').textContent = km>=totKm ? 'Framme!' : `Dag ${Math.max(0,d)+1} · ${String(Math.floor(clock)%24).padStart(2,'0')}:${String(Math.floor((clock%1)*60)).padStart(2,'0')}`;
-    $('hKm').textContent = `${km.toFixed(1).replace('.',',')} av ${totKm.toFixed(1).replace('.',',')} km`;
+    boat.position.set(p.x,yAt(t)+Math.sin(tt*1.7)*.025,p.z);
+    const heading=Math.atan2(-tan.z,tan.x); boat.rotation.set(Math.sin(tt*1.3)*.02,heading,Math.sin(tt*2.1)*.03+(moving?Math.sin(tt*3.2)*.04:0));
+    animatePaddler(boat,tt,moving);
+    let want,look;
+    if(overview){ const r=Math.max(W,H); want=new THREE.Vector3(Math.sin(yaw)*r*.45,r*.55,Math.cos(yaw)*r*.45).sub(boat.position); look=new THREE.Vector3(0,0,0).sub(boat.position); }
+    else{ const back=new THREE.Vector3(-tan.x,0,-tan.z).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+      want=back.clone().multiplyScalar(dist).add(new THREE.Vector3(0,dist*.32+1.6,0)); look=back.multiplyScalar(-dist*.6).add(new THREE.Vector3(0,.9,0)); }
+    if(first){ camOff.copy(want); camLookOff.copy(look); first=false; }
+    const k=1-Math.pow(.03,dt); camOff.lerp(want,k); camLookOff.lerp(look,k);
+    cam.position.copy(boat.position).add(camOff); cam.lookAt(_a.copy(boat.position).add(camLookOff));
+    // håll kameran ovanför marken
+    { const [la,lo]=xzLL(cam.position.x,cam.position.z); const gy=(elev(la,lo)-baseH)*EX+2; if(cam.position.y<gy) cam.position.y=gy; }
+    rib.visible=!overview&&dist<120; ribFar.visible=!rib.visible;
+    scene.fog.density=overview?0.00004:Math.min(.00028,.00028*60/Math.max(60,dist));
+    sun.position.copy(boat.position).addScaledVector(SUNDIR,1200); sun.target.position.copy(boat.position);
+    sun.shadow.camera.left=sun.shadow.camera.bottom=-Math.max(260,dist*3); sun.shadow.camera.right=sun.shadow.camera.top=Math.max(260,dist*3); sun.shadow.camera.updateProjectionMatrix();
+    const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm, clock=START+inDay/SPEED;
+    $('hClock').textContent=km>=totKm?'Framme!':`Dag ${d+1} · ${String(Math.floor(clock)%24).padStart(2,'0')}:${String(Math.floor((clock%1)*60)).padStart(2,'0')}`;
+    $('hKm').textContent=`${km.toFixed(1).replace('.',',')} av ${totKm.toFixed(1).replace('.',',')} km`;
     drawMini(p,tan);
     renderer.render(scene,cam);
     requestAnimationFrame(loop);

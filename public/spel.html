@@ -251,8 +251,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     [D] = await Promise.all([loadDEM(), loadVec()]);
   }catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
   $('msg').textContent='Bygger världen…';
-  try { renderer = new THREE.WebGLRenderer({canvas:$('c'),antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); }
-  catch(e){ return fail('Din webbläsare kan inte visa 3D (WebGL saknas). Data hämtad: '+(waterPx()|0)+' vattenpixlar.'); }
+
   await new Promise(r=>setTimeout(r,30));
   waterD = WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   woodD = WOOD.getContext('2d').getImageData(0,0,TW,TH).data;
@@ -290,6 +289,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   addEventListener('wheel',e=>{ dist=Math.max(8,Math.min(900,dist*(1+e.deltaY*.001))); },{passive:true});
   setTimeout(()=>$('tip').style.opacity=0,4000);
 
+  try { renderer = new THREE.WebGLRenderer({canvas:$('c'),antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); }
+  catch(e){ return fail('Din webbläsare kan inte visa 3D (WebGL saknas). Världen byggdes: '+(waterPx()|0)+' vattenpixlar, '+Math.round(totKm*10)/10+' km rutt.'); }
   const resize=()=>{ renderer.setSize(innerWidth,innerHeight,false); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); };
   addEventListener('resize',resize); resize();
   $('load').style.display='none';

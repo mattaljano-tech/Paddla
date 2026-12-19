@@ -45,12 +45,13 @@ body.camp #top #hud b{font-size:22px}
 #load a{color:var(--route);font-weight:700}
 #tip{position:fixed;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);background:rgba(19,36,46,.85);color:#fff;padding:7px 14px;border-radius:18px;font-size:14px;transition:opacity .6s;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.hdate{position:relative;display:inline-block;margin-top:6px;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px;pointer-events:auto}.hdate input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="load"><div><h1>Padd<span>la</span> 3D</h1><p id="msg">Hämtar terräng och vatten…</p><div id="prog"><i id="pi"></i></div></div></div>
-<div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
+<div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><label id="hDate" class="hdate"><span id="hDateT">Välj dag</span><input id="hDateI" type="date" aria-label="Avresedag"></label><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
 <div id="stick"><i></i></div>
 <div id="campTop"><div id="fotoRow"><button id="fPrev" aria-label="Föregående bild">‹</button><span id="fName"></span><button id="fNext" aria-label="Nästa bild">›</button><button id="f3d">3D</button></div><div id="sunInfo"></div></div><div id="campUI"><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>
 <div id="tip">Dra för att vrida kameran · nyp för att zooma</div>
@@ -832,9 +833,19 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
 
   // väder
   let WX=null;
-  { const mid=level.curve.getPointAt(.5), [la,lo]=xzLL(mid.x,mid.z), days=Math.max(1,Math.ceil(totKm/dayKm-1e-9));
-    const start=cfg.date? new Date(cfg.date+'T12:00') : new Date();
-    Vader.get(la,lo,start,days+1).then(w=>{ WX=w; }).catch(()=>{}); }
+  const loadWX=()=>{ const mid=level.curve.getPointAt(.5), [la,lo]=xzLL(mid.x,mid.z), days=Math.max(1,Math.ceil(totKm/dayKm-1e-9));
+    const start=cfg.date? new Date(cfg.date+'T12:00') : new Date(); WX=null;
+    Vader.get(la,lo,start,days+1).then(w=>{ WX=w; }).catch(()=>{}); };
+  loadWX();
+  const showHDate=()=>{ const d=cfg.date? new Date(cfg.date+'T12:00') : new Date(); $('hDateI').value=cfg.date||'';
+    $('hDateT').textContent='📅 '+d.toLocaleDateString('sv-SE',{day:'numeric',month:'short'})+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''); };
+  showHDate();
+  $('hDateI').addEventListener('pointerdown',e=>e.stopPropagation());
+  $('hDateI').addEventListener('change',()=>{ const v=$('hDateI').value; if(!v) return; cfg.date=v;
+    try{ localStorage.setItem('paddla.cfg',JSON.stringify(cfg)); const st=JSON.parse(localStorage.getItem('paddla.set')||'{}'); st.date=v; localStorage.setItem('paddla.set',JSON.stringify(st)); }catch(e){}
+    setBaseDate(); loadWX(); showHDate();
+    if(CAMP){ CAMP.sun=Sol.times(campDate(CAMP.d,12),CAMP.la,CAMP.lo); const st=CAMP.sun; if(st.set){ CAMP.rel=((st.setBearing-CAMP.vb+540)%360)-180; } CAMP.infoSet=false; if(FOTO && fotoOn) fotoShow(...fotoPick()); }
+    toast('Datum ändrat – sol och väder följer med'); });
 
   // läge och kontroller
   let mode='boat', playing=true, speedI=0, overview=false, landHour=20.5; const SPEEDS=[1,20,120,600];
@@ -889,7 +900,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const rel=CAMP.rel??180, a=Math.abs(rel);
     if(wx0 && wx0.p>.3) return [ix('regn'),false]; return a<25? [ix('fram'),rel>8] : a<110? [ix('sida'),rel>0] : [ix('bakom'),false]; }
   function fotoMode(on){ fotoOn=on; document.body.classList.toggle('foto',on); $('f3d').textContent=on?'3D':'Foto'; $('fPrev').hidden=$('fNext').hidden=true; $('fName').hidden=!on; if(FX.cup) FX.cup.visible=!on&&mode==='camp'; } const YAWH=window.YAWH??.08;
-  const baseDate=(()=>{ const d=cfg.date? new Date(cfg.date+'T00:00') : new Date(); d.setHours(0,0,0,0); return d; })();
+  let baseDate; const setBaseDate=()=>{ const d=cfg.date? new Date(cfg.date+'T00:00') : new Date(); d.setHours(0,0,0,0); baseDate=d; }; setBaseDate();
   function campDate(day,hour){ const d=new Date(baseDate.getTime()+day*864e5); d.setHours(0,0,0,0); return new Date(d.getTime()+hour*36e5); }
   function campHour(){ const v=+$('tSlider').value/1000, st=CAMP&&CAMP.sun; if(st&&st.set){ const sh=st.set.getHours()+st.set.getMinutes()/60; return sh-2.5+v*4.2; } return 19+v*7; }
   function ensureCampFX(){

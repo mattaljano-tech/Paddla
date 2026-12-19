@@ -162,6 +162,56 @@ async function loadVec(){
   await Promise.all(jobs);
 }
 
+// ---------- Omvärlden: grov terräng runt om, så översikten kan visa hela sjön ----------
+let OUTER=null, outerBusy=false;
+async function buildOuter(){
+  if(OUTER||outerBusy) return; outerBusy=true;
+  const OW=Math.max(W*3.2,36000), OH=Math.max(H*3.2,36000);
+  const ob={s:lat0-OH/2/KY, n:lat0+OH/2/KY, w:lon0-OW/2/KX, e:lon0+OW/2/KX};
+  let z=12; while(z>7 && (Math.floor(tx(ob.e,z))-Math.floor(tx(ob.w,z))+1)*(Math.floor(ty(ob.s,z))-Math.floor(ty(ob.n,z))+1) > 16) z--;
+  const x0=Math.floor(tx(ob.w,z)), x1=Math.floor(tx(ob.e,z)), y0=Math.floor(ty(ob.n,z)), y1=Math.floor(ty(ob.s,z)), nx=x1-x0+1, ny=y1-y0+1;
+  const dem=document.createElement('canvas'); dem.width=nx*256; dem.height=ny*256; const dc=dem.getContext('2d',{willReadFrequently:true});
+  const MW=1024, MH=Math.round(1024*OH/OW), msk=document.createElement('canvas'); msk.width=MW; msk.height=MH; const mc=msk.getContext('2d');
+  mc.fillStyle='#000'; mc.fillRect(0,0,MW,MH);
+  const toM=(lat,lon)=>{ const [X,Zm]=toXZ(lat,lon); return [(X+OW/2)/OW*MW,(Zm+OH/2)/OH*MH]; };
+  let url=null; try{ url=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0]; }catch(e){}
+  const jobs=[];
+  for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++){
+    jobs.push(img(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`).then(i=>{ if(i) dc.drawImage(i,(x-x0)*256,(y-y0)*256); }));
+    if(url) jobs.push(fetch(url.replace('{z}',z).replace('{x}',x).replace('{y}',y)).then(r=>r.ok?r.arrayBuffer():null).then(buf=>{ if(!buf) return; const vt=new VectorTile(new Pbf(buf)), L=vt.layers;
+      const ll=(p,ext)=>{ const lon=(x+p.x/ext)/2**z*360-180, n=Math.PI-2*Math.PI*(y+p.y/ext)/2**z; return toM(180/Math.PI*Math.atan(Math.sinh(n)),lon); };
+      const poly=(f,ext,col)=>{ mc.fillStyle=col; mc.beginPath(); for(const ring of f.loadGeometry()){ ring.forEach((p,i)=>{ const [a,b]=ll(p,ext); i?mc.lineTo(a,b):mc.moveTo(a,b); }); mc.closePath(); } mc.fill('evenodd'); };
+      mc.globalCompositeOperation='lighter';
+      if(L.landcover) for(let i=0;i<L.landcover.length;i++){ const f=L.landcover.feature(i); if(f.type===3 && f.properties.class==='wood') poly(f,L.landcover.extent,'#00ff00'); }
+      if(L.water) for(let i=0;i<L.water.length;i++){ const f=L.water.feature(i); if(f.type===3) poly(f,L.water.extent,'#ff0000'); }
+      mc.globalCompositeOperation='source-over'; }).catch(()=>{}));
+  }
+  await Promise.all(jobs);
+  const dd=dc.getImageData(0,0,dem.width,dem.height).data, md=mc.getImageData(0,0,MW,MH).data;
+  const oel=(lat,lon)=>{ const px=Math.max(0,Math.min(dem.width-1,(tx(lon,z)-x0)*256|0)), py=Math.max(0,Math.min(dem.height-1,(ty(lat,z)-y0)*256|0)), k=(py*dem.width+px)*4; return dd[k]*256+dd[k+1]+dd[k+2]/256-32768; };
+  const SG=220, g=new THREE.PlaneGeometry(OW,OH,SG,Math.round(SG*OH/OW)); g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position, n=pos.count, hs=new Float32Array(n), wet=new Uint8Array(n), cols=SG+1;
+  for(let i=0;i<n;i++){ const x=pos.getX(i), zz=pos.getZ(i), [la,lo]=xzLL(x,zz); hs[i]=oel(la,lo);
+    const mx=Math.max(0,Math.min(MW-1,(x+OW/2)/OW*MW|0)), my=Math.max(0,Math.min(MH-1,(zz+OH/2)/OH*MH|0)); wet[i]=md[(my*MW+mx)*4]>100?1:0; }
+  for(let pass=0;pass<4;pass++) for(let i=0;i<n;i++) if(wet[i]){ let m=hs[i]; for(const j of [i-1,i+1,i-cols,i+cols]) if(j>=0&&j<n&&wet[j]) m=Math.min(m,hs[j]); hs[i]=m; }
+  for(let i=0;i<n;i++) pos.setY(i,(hs[i]-baseH)*EX - (wet[i]?2.2:1.5));
+  g.computeVertexNormals();
+  const mt=new THREE.CanvasTexture(msk); mt.colorSpace=THREE.NoColorSpace;
+  const m=new THREE.MeshLambertMaterial({color:'#fff'});
+  m.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,{uMk:{value:mt},uO:{value:new THREE.Vector2(OW,OH)},uIn:{value:new THREE.Vector2(W/2-650,H/2-650)}});
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vO;').replace('#include <begin_vertex>','#include <begin_vertex>\nvO=(modelMatrix*vec4(transformed,1.)).xz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uMk; uniform vec2 uO,uIn; varying vec2 vO;'+NOISE)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        if(abs(vO.x)<uIn.x && abs(vO.y)<uIn.y) discard;
+        vec4 k=texture2D(uMk,(vO+uO*.5)/uO); float n=fbm(vO*.003), n2=vnoise(vO*.05);
+        vec3 land=mix(vec3(.47,.62,.30),vec3(.60,.68,.36),n); land=mix(land,mix(vec3(.16,.29,.15),vec3(.24,.36,.18),n2),smoothstep(.3,.7,k.g));
+        vec3 wat=mix(vec3(.09,.27,.37),vec3(.05,.19,.30),n);
+        diffuseColor.rgb=pow(mix(land,wat,smoothstep(.4,.6,k.r)),vec3(2.2));`);
+  };
+  OUTER=new THREE.Mesh(g,m); scene.add(OUTER); outerBusy=false;
+}
+
 // ---------- Världen ----------
 let renderer;
 const scene = new THREE.Scene();
@@ -853,7 +903,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const wk={x:0,z:0,dir:0,v:0,phase:0};
   $('bPlay').onclick=()=>{ playing=!playing; $('bPlay').textContent=playing?'❚❚ Paus':'▶ Spela'; $('bPlay').classList.toggle('on',playing); };
   $('bSpeed').onclick=()=>{ speedI=(speedI+1)%SPEEDS.length; $('bSpeed').textContent='Fart '+SPEEDS[speedI]+'×'; };
-  $('bView').onclick=()=>{ overview=!overview; $('bView').classList.toggle('on',overview); if(overview){ ovC.set(boat.position.x,boat.position.z); ovZ=.35; toast('Dra för att flytta, nyp för att zooma, vrid med två fingrar'); } };
+  $('bView').onclick=()=>{ overview=!overview; $('bView').classList.toggle('on',overview); if(overview){ ovC.set(boat.position.x,boat.position.z); ovZ=.35; buildOuter(); toast('Dra för att flytta, nyp för att zooma, vrid med två fingrar'); } };
   const TIMES=[[20.5,'Kväll'],[23.3,'Natt'],[5.5,'Morgon'],[13,'Dag']];
   $('bTime').onclick=()=>{ const i=(TIMES.findIndex(t=>t[0]===landHour)+1)%TIMES.length; landHour=TIMES[i][0]; $('bTime').textContent=TIMES[i][1]; };
   const setMode=m=>{ mode=m; document.body.classList.toggle('walk',m==='walk'); document.body.classList.toggle('camp',m==='camp');
@@ -930,7 +980,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   addEventListener('pointerdown',e=>{ if(e.target.id!=='c') return; drag={x:e.clientX,y:e.clientY,yaw,pitch}; downAt={x:e.clientX,y:e.clientY,t:performance.now()}; });
   addEventListener('pointermove',e=>{ if(drag && !pinch && mode==='camp' && fotoOn && FOTO){ FOTO.pan(-(e.clientX-(drag.px??drag.x))/innerWidth*1.2); drag.px=e.clientX; return; } if(drag && !pinch && overview){ const dx=e.clientX-(drag.px??drag.x), dy=e.clientY-(drag.py??drag.y); drag.px=e.clientX; drag.py=e.clientY;
       const k=Math.max(W,H)*ovZ*1.1/innerHeight, c=Math.cos(yaw), sn=Math.sin(yaw);
-      ovC.x=Math.max(-W/2,Math.min(W/2,ovC.x+(-c*dx-sn*dy)*k)); ovC.y=Math.max(-H/2,Math.min(H/2,ovC.y+(sn*dx-c*dy)*k)); return; }
+      ovC.x=Math.max(-W*1.5,Math.min(W*1.5,ovC.x+(-c*dx-sn*dy)*k)); ovC.y=Math.max(-H*1.5,Math.min(H*1.5,ovC.y+(sn*dx-c*dy)*k)); return; }
     if(drag && !pinch){ yaw=drag.yaw-(e.clientX-drag.x)*(mode==='camp'?.005:.008); if(mode==='camp') pitch=Math.max(-.5,Math.min(.35,drag.pitch-(e.clientY-drag.y)*.004)); } });
   addEventListener('pointerup',e=>{ drag=null;
     // tryck på land i översikten = gå i land där
@@ -938,7 +988,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);
       const hit=ray.intersectObject(terrain)[0]; if(hit){ if(maskAt(tex.w,hit.point.x,hit.point.z)<15){ const d=[boat.position.x-hit.point.x,boat.position.z-hit.point.z], l=Math.hypot(...d)||1; goAshore(hit.point.x,hit.point.z); } else toast('Tryck på land för att gå i land där'); } }
     downAt=null; });
-  const OVMIN=.08, OVMAX=1.8;
+  const OVMIN=.08, OVMAX=4.5;
   addEventListener('touchmove',e=>{ if(e.touches.length===2){ const a=e.touches[0], b=e.touches[1], d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY), ang=Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX);
     if(pinch){ if(overview) ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*pinch/d)); else dist=Math.max(3,Math.min(1500,dist*pinch/d)); }
     if(overview && twist!==null){ let da=ang-twist; if(da>Math.PI) da-=2*Math.PI; if(da<-Math.PI) da+=2*Math.PI; yaw-=da; }
@@ -1031,7 +1081,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
 
     rib.visible=mode==='boat'&&!overview&&dist<120; ribFar.visible=mode==='boat'&&!rib.visible;
     const wxFog = wx? (1+Math.min(3,wx.p*1.2)+wx.c*.4) : 1;
-    scene.fog.density=(overview?0.00004:mode==='camp'?.00007:mode==='walk'?.00012:Math.min(.00028,.00028*60/Math.max(60,dist)))*wxFog;
+    scene.fog.density=(overview?0.00004/Math.max(1,ovZ*.8):mode==='camp'?.00007:mode==='walk'?.00012:Math.min(.00028,.00028*60/Math.max(60,dist)))*wxFog;
     sun.position.copy(focus).addScaledVector(SUNDIR,1200); sun.target.position.copy(focus);
     const sh=mode==='walk'?70:Math.max(260,dist*3); sun.shadow.camera.left=sun.shadow.camera.bottom=-sh; sun.shadow.camera.right=sun.shadow.camera.top=sh; sun.shadow.camera.updateProjectionMatrix();
     if(campFire){ const night=1-THREE.MathUtils.smoothstep(Math.max(0,SUNDIR.y),.02,.3); FIREB.value=1.1+night*.6; campFire.intensity=(mode==='walk'||mode==='camp'?1:0)*(.2+night*9)*(1+.25*Math.sin(tt*13)+.15*Math.sin(tt*7.3)); }

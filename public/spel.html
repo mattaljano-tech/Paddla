@@ -853,7 +853,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const wk={x:0,z:0,dir:0,v:0,phase:0};
   $('bPlay').onclick=()=>{ playing=!playing; $('bPlay').textContent=playing?'❚❚ Paus':'▶ Spela'; $('bPlay').classList.toggle('on',playing); };
   $('bSpeed').onclick=()=>{ speedI=(speedI+1)%SPEEDS.length; $('bSpeed').textContent='Fart '+SPEEDS[speedI]+'×'; };
-  $('bView').onclick=()=>{ overview=!overview; $('bView').classList.toggle('on',overview); };
+  $('bView').onclick=()=>{ overview=!overview; $('bView').classList.toggle('on',overview); if(overview){ ovC.set(boat.position.x,boat.position.z); ovZ=.35; toast('Dra för att flytta, nyp för att zooma, vrid med två fingrar'); } };
   const TIMES=[[20.5,'Kväll'],[23.3,'Natt'],[5.5,'Morgon'],[13,'Dag']];
   $('bTime').onclick=()=>{ const i=(TIMES.findIndex(t=>t[0]===landHour)+1)%TIMES.length; landHour=TIMES[i][0]; $('bTime').textContent=TIMES[i][1]; };
   const setMode=m=>{ mode=m; document.body.classList.toggle('walk',m==='walk'); document.body.classList.toggle('camp',m==='camp');
@@ -920,7 +920,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   $('bBoat').onclick=()=>setMode('boat');
   let toastT; function toast(t){ const e=$('tip'); e.textContent=t; e.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>e.style.opacity=0,3500); }
 
-  let yaw=.35, dist=14, drag=null, pinch=null, downAt=null;
+  let yaw=.35, dist=14, drag=null, pinch=null, downAt=null, ovZ=1, ovC=new THREE.Vector2(0,0), twist=null;
   const stick={on:false,x:0,y:0,id:null}, sEl=$('stick');
   sEl.addEventListener('pointerdown',e=>{ stick.on=true; stick.id=e.pointerId; sEl.setPointerCapture(e.pointerId); moveStick(e); e.stopPropagation(); });
   sEl.addEventListener('pointermove',e=>{ if(stick.on&&e.pointerId===stick.id) moveStick(e); });
@@ -928,16 +928,23 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   sEl.addEventListener('pointerup',endStick); sEl.addEventListener('pointercancel',endStick);
   function moveStick(e){ const r=sEl.getBoundingClientRect(); let x=(e.clientX-r.left-r.width/2)/(r.width/2), y=(e.clientY-r.top-r.height/2)/(r.height/2); const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} stick.x=x; stick.y=y; sEl.firstChild.style.transform=`translate(${x*40}px,${y*40}px)`; }
   addEventListener('pointerdown',e=>{ if(e.target.id!=='c') return; drag={x:e.clientX,y:e.clientY,yaw,pitch}; downAt={x:e.clientX,y:e.clientY,t:performance.now()}; });
-  addEventListener('pointermove',e=>{ if(drag && !pinch && mode==='camp' && fotoOn && FOTO){ FOTO.pan(-(e.clientX-(drag.px??drag.x))/innerWidth*1.2); drag.px=e.clientX; return; } if(drag && !pinch){ yaw=drag.yaw-(e.clientX-drag.x)*(mode==='camp'?.005:.008); if(mode==='camp') pitch=Math.max(-.5,Math.min(.35,drag.pitch-(e.clientY-drag.y)*.004)); } });
+  addEventListener('pointermove',e=>{ if(drag && !pinch && mode==='camp' && fotoOn && FOTO){ FOTO.pan(-(e.clientX-(drag.px??drag.x))/innerWidth*1.2); drag.px=e.clientX; return; } if(drag && !pinch && overview){ const dx=e.clientX-(drag.px??drag.x), dy=e.clientY-(drag.py??drag.y); drag.px=e.clientX; drag.py=e.clientY;
+      const k=Math.max(W,H)*ovZ*1.1/innerHeight, c=Math.cos(yaw), sn=Math.sin(yaw);
+      ovC.x=Math.max(-W/2,Math.min(W/2,ovC.x+(-c*dx-sn*dy)*k)); ovC.y=Math.max(-H/2,Math.min(H/2,ovC.y+(sn*dx-c*dy)*k)); return; }
+    if(drag && !pinch){ yaw=drag.yaw-(e.clientX-drag.x)*(mode==='camp'?.005:.008); if(mode==='camp') pitch=Math.max(-.5,Math.min(.35,drag.pitch-(e.clientY-drag.y)*.004)); } });
   addEventListener('pointerup',e=>{ drag=null;
     // tryck på land i översikten = gå i land där
     if(overview && downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8 && performance.now()-downAt.t<400){
       const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);
       const hit=ray.intersectObject(terrain)[0]; if(hit){ if(maskAt(tex.w,hit.point.x,hit.point.z)<15){ const d=[boat.position.x-hit.point.x,boat.position.z-hit.point.z], l=Math.hypot(...d)||1; goAshore(hit.point.x,hit.point.z); } else toast('Tryck på land för att gå i land där'); } }
     downAt=null; });
-  addEventListener('touchmove',e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); if(pinch) dist=Math.max(3,Math.min(1500,dist*pinch/d)); pinch=d; } },{passive:true});
-  addEventListener('touchend',()=>pinch=null);
-  addEventListener('wheel',e=>{ dist=Math.max(3,Math.min(1500,dist*(1+e.deltaY*.001))); },{passive:true});
+  const OVMIN=.08, OVMAX=1.8;
+  addEventListener('touchmove',e=>{ if(e.touches.length===2){ const a=e.touches[0], b=e.touches[1], d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY), ang=Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX);
+    if(pinch){ if(overview) ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*pinch/d)); else dist=Math.max(3,Math.min(1500,dist*pinch/d)); }
+    if(overview && twist!==null){ let da=ang-twist; if(da>Math.PI) da-=2*Math.PI; if(da<-Math.PI) da+=2*Math.PI; yaw-=da; }
+    pinch=d; twist=ang; drag=null; } },{passive:true});
+  addEventListener('touchend',()=>{ pinch=null; twist=null; });
+  addEventListener('wheel',e=>{ if(overview) ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*(1+e.deltaY*.001))); else dist=Math.max(3,Math.min(1500,dist*(1+e.deltaY*.001))); },{passive:true});
   const keys={}; addEventListener('keydown',e=>keys[e.key]=1); addEventListener('keyup',e=>keys[e.key]=0);
   setTimeout(()=>$('tip').style.opacity=0,4000);
 
@@ -1005,7 +1012,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       cam.lookAt(S.x+dx*10,y+Math.tan(pitch)*10,S.z+dz*10);
       focus.copy(cam.position);
     } else {
-    if(overview){ const r=Math.max(W,H); want=new THREE.Vector3(Math.sin(yaw)*r*.45,r*.55,Math.cos(yaw)*r*.45).sub(focus); look=new THREE.Vector3(0,0,0).sub(focus); }
+    if(overview){ const r=Math.max(W,H)*ovZ, gy=terrainY(ovC.x,ovC.y); want=new THREE.Vector3(ovC.x+Math.sin(yaw)*r*.45,gy+r*.55,ovC.y+Math.cos(yaw)*r*.45).sub(focus); look=new THREE.Vector3(ovC.x,gy,ovC.y).sub(focus); }
     else{ const base = mode==='walk' ? new THREE.Vector3(-Math.cos(wk.dir),0,-Math.sin(wk.dir)) : new THREE.Vector3(-tan.x,0,-tan.z).normalize();
       const back=base.applyAxisAngle(new THREE.Vector3(0,1,0),yaw), D=mode==='walk'?Math.min(dist,40):dist;
       want=back.clone().multiplyScalar(D).add(new THREE.Vector3(0,D*(mode==='walk'?.38:.32)+1.6,0)); look=back.multiplyScalar(-D*.6).add(new THREE.Vector3(0,mode==='walk'?1.4:.9,0)); }

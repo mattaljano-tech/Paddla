@@ -39,6 +39,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 .vx{background:var(--route);width:14px;height:14px;border-width:2px}
 .st{background:#1f8a4c}.en{background:var(--ink)}.pk{background:#1d5fd6}.nt{background:var(--brown)}.sg{background:rgba(168,85,27,.55);border-style:dashed}
 .boat{background:#fff;color:var(--route);border-color:var(--route);font-size:16px}
+.sol{margin:8px 0 2px;font-size:13px;line-height:1.45;background:#fff4e6;border-radius:10px;padding:7px 9px}.sol small{color:#7a5a2a}
 </style>
 </head>
 <body>
@@ -160,6 +161,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vader.js"></script>
+<script src="sol.js"></script>
 <script src="hinder.js"></script>
 <script>
 {
@@ -249,15 +251,20 @@ function draw(){
     m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.pts[i]=[q.lat,q.lng];update();});
     m.on('click',()=>{ if(mode==='draw'){snap();S.pts.splice(i,1);update();} });
   });
+  // sol vid lägret: när och åt vilket håll den går ner/upp
+  const solTxt=(q,dIdx)=>{ const base=$('date').value? new Date($('date').value+'T12:00') : new Date(); base.setHours(12,0,0,0);
+    const t=Sol.times(new Date(base.getTime()+dIdx*864e5),q[0],q[1]);
+    if(t.midnightSun) return '<div class="sol">☀ Midnattssol – ljust hela natten</div>';
+    return `<div class="sol">🌇 Solnedgång <b>${t.set?Sol.hm(t.set):'–'}</b> i ${t.set?Sol.compassLong(t.setBearing):'–'} (${t.set?Math.round(t.setBearing)+'°':''})<br>🌅 Soluppgång <b>${t.rise?Sol.hm(t.rise):'–'}</b> i ${t.rise?Sol.compassLong(t.riseBearing):'–'}<br><small>För kvällssol över vattnet: välj en strand där vattnet ligger åt ${t.set?Sol.compassLong(t.setBearing):'väster'}.</small></div>`; };
   // förslag på nattläger
   const dayKm = k.eff*k.hours, days = tot>0? Math.ceil(tot/dayKm - 1e-9):0;
   for(let d=1; d<days; d++){
     const q = at(P,C,d*dayKm);
-    L.marker(q,{icon:icon('sg',d,24),interactive:true}).bindPopup(`<b>Förslag: natt ${d}</b><br>${fmtKm(d*dayKm)} in i turen.<br>Leta efter en ö eller udde med träd för hängmattorna i närheten.<div class="links"><a href="${gearth(q)}" target="_blank" rel="noopener">Google Earth</a><a href="${gmaps(q)}" target="_blank" rel="noopener">Google Maps</a></div>`).addTo(gMarks);
+    L.marker(q,{icon:icon('sg',d,24),interactive:true}).bindPopup(`<b>Förslag: natt ${d}</b><br>${fmtKm(d*dayKm)} in i turen.<br>Leta efter en ö eller udde med träd för hängmattorna i närheten.${solTxt(q,d-1)}<div class="links"><a href="${gearth(q)}" target="_blank" rel="noopener">Google Earth</a><a href="${gmaps(q)}" target="_blank" rel="noopener">Google Maps</a></div>`).addTo(gMarks);
   }
   S.nights.forEach((p,i)=>{
     const m=L.marker(p,{draggable:true,icon:icon('nt','Z',28)}).addTo(gMarks);
-    m.bindPopup(()=>`<b>Nattläger ${i+1}</b><div class="links"><a href="${gearth(p)}" target="_blank" rel="noopener">Google Earth</a><a href="${gmaps(p)}" target="_blank" rel="noopener">Google Maps</a></div><button class="btn alt" style="margin-top:8px" data-del="n${i}">Ta bort</button>`);
+    m.bindPopup(()=>{ const nk=nearestKm(P,C,p).km; return `<b>Nattläger ${i+1}</b>${solTxt(p,Math.max(0,Math.ceil(nk/dayKm-1e-9)-1))}<div class="links"><a href="${gearth(p)}" target="_blank" rel="noopener">Google Earth</a><a href="${gmaps(p)}" target="_blank" rel="noopener">Google Maps</a></div><button class="btn alt" style="margin-top:8px" data-del="n${i}">Ta bort</button>`; });
     m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.nights[i]=[q.lat,q.lng];update();});
   });
   if(S.park){
@@ -285,7 +292,7 @@ function panels({P,C,tot,k,dayKm,days}){
       const hin=HIN.filter(x=>x.km>a-1e-6&&x.km<=b+1e-6);
       const nights = S.nights.map((p,i)=>({i,...nearestKm(P,C,p)})).filter(n=>n.km>a&&n.km<=b+0.5);
       const dl = date? new Date(date.getTime()+d*864e5).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'short'})+' · ':'';
-      h+=`<div class="day"><i>${d+1}</i><div><b>${fmtKm(len)}</b> <small>${dl}${when}</small><small>${fmtH(t)} paddling + ${fmtH(dtot-t)} pauser${leave<5?' – tidig start, överväg att dela etappen':''}</small><div class="meter" style="width:${Math.max(6,len/dayKm*100)}%"></div>${hin.map(x=>`<small style="color:#c81e1e;font-weight:700">Bär runt vid ${fmtKm(x.km)}: ${esc(x.label)}</small>`).join('')}${nights.map(n=>`<small>Ert nattläger ${n.i+1} ligger vid ${fmtKm(n.km)}${n.off>0.3?' ('+fmtKm(n.off)+' från rutten)':''}</small>`).join('')}</div><div class="links"><a href="${gearth(end)}" target="_blank" rel="noopener">Earth</a></div></div>`;
+      h+=`<div class="day"><i>${d+1}</i><div><b>${fmtKm(len)}</b> <small>${dl}${when}</small><small>${fmtH(t)} paddling + ${fmtH(dtot-t)} pauser${leave<5?' – tidig start, överväg att dela etappen':''}</small><div class="meter" style="width:${Math.max(6,len/dayKm*100)}%"></div>${hin.map(x=>`<small style="color:#c81e1e;font-weight:700">Bär runt vid ${fmtKm(x.km)}: ${esc(x.label)}</small>`).join('')}${nights.map(n=>`<small>Ert nattläger ${n.i+1} ligger vid ${fmtKm(n.km)}${n.off>0.3?' ('+fmtKm(n.off)+' från rutten)':''}</small>`).join('')}${d<days-1||nights.length?(()=>{ const q=nights.length?S.nights[nights[0].i]:end, base=date||new Date(), t=Sol.times(new Date(base.getTime()+d*864e5),q[0],q[1]); return t.set?`<small>🌇 Solen går ner ${Sol.hm(t.set)} i ${Sol.compassLong(t.setBearing)} · upp ${t.rise?Sol.hm(t.rise):'–'}</small>`:t.midnightSun?'<small>☀ Midnattssol</small>':''; })():''}</div><div class="links"><a href="${gearth(end)}" target="_blank" rel="noopener">Earth</a></div></div>`;
     }
     h+=`<div class="bar"><button class="btn alt" id="clr">Rensa rutten</button></div><p class="note">Pauserna räknas i proportion till hur lång dagens etapp är. Etapperna bygger på ${fmtH(k.hours)} paddling per dag i ${String(k.eff.toFixed(1)).replace('.',',')} km/h. Lägg in pauser och blåst med lite marginal. Tryck på de streckade ringarna på kartan för att kolla platsen i Google Earth.</p>`;
     $('days').innerHTML = h;

@@ -31,6 +31,8 @@ body.camp #campUI{display:block}
 #sunInfo{font-size:15px;line-height:1.35;margin-bottom:10px;max-width:560px}
 #sunInfo b{font-size:17px}
 #sunInfo .more{display:none;font-size:14px;opacity:.9} #sunInfo.open .more{display:inline} #sunInfo .tap{opacity:.7;margin-left:4px} #sunInfo{cursor:pointer;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#campTop{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 74px);padding:0 18px;display:none;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}body.camp #campTop{display:block}
+#fotoRow{display:flex;align-items:center;gap:8px;margin-bottom:8px}#fotoRow button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:999px;height:34px;min-width:34px;font-size:20px;font-weight:700;backdrop-filter:blur(6px);padding:0 10px}#f3d{font-size:13px!important;margin-left:auto}#fName{font-size:14px;font-weight:700;opacity:.92}
 #tRow{display:flex;align-items:center;gap:12px}#tLabel{font-weight:800;font-size:20px;min-width:3.2em}
 #tSlider{flex:1;accent-color:#ffb35c;height:28px}
 body.camp #top #hud b{font-size:22px}
@@ -50,7 +52,7 @@ body.camp #top #hud b{font-size:22px}
 <div id="load"><div><h1>Padd<span>la</span> 3D</h1><p id="msg">Hämtar terräng och vatten…</p><div id="prog"><i id="pi"></i></div></div></div>
 <div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
 <div id="stick"><i></i></div>
-<div id="campUI"><div id="sunInfo"></div><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>
+<div id="campTop"><div id="fotoRow"><button id="fPrev" aria-label="Föregående bild">‹</button><span id="fName"></span><button id="fNext" aria-label="Nästa bild">›</button><button id="f3d">3D</button></div><div id="sunInfo"></div></div><div id="campUI"><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>
 <div id="tip">Dra för att vrida kameran · nyp för att zooma</div>
 <canvas id="mini" width="240" height="240"></canvas>
 <div id="bar">
@@ -818,7 +820,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     ['bPlay','bSpeed','bView','bLand'].forEach(id=>$(id).hidden=m!=='boat'); $('bBoat').hidden=m==='boat'; $('bTime').hidden=true;
     $('bWalk').hidden=m!=='camp'; $('bCamp').hidden=m!=='walk'; $('bSound').hidden=m==='boat';
     walker.visible=m==='walk'; overview=false; $('bView').classList.remove('on');
-    if(FX.cup) FX.cup.visible=m==='camp'; cam.near=m==='camp'?.04:1; cam.fov=m==='camp'?72:FOV0; cam.far=m==='camp'?16000:60000; cam.updateProjectionMatrix();
+    if(FX.cup) FX.cup.visible=m==='camp'&&!fotoOn; document.body.classList.toggle('foto',m==='camp'&&fotoOn); $('fotoRow').hidden=m!=='camp'; cam.near=m==='camp'?.04:1; cam.fov=m==='camp'?72:FOV0; cam.far=m==='camp'?16000:60000; cam.updateProjectionMatrix();
     if(m==='camp'){ ensureCampFX(); yaw=CAMP? CAMP.yaw0:0; pitch=-.13; }
     if(MP){ if(m==='camp'){ walker.add(MP.root); MP.paddles(null); MP.play('idle',.1); } else if(m==='walk'){ walker.add(MP.root); MP.root.position.set(0,0,0); MP.root.rotation.set(0,Math.PI/2,0); MP.paddles(null); MP.play('idle',.1); }
       else { boat.userData.inner.add(MP.root); MP.root.rotation.set(0,0,0); if(CRAFT==='sup') MP.root.position.set(0,.15,-.25); else MP.root.position.set(0,-1.01,-.36); MP.paddles(CRAFT); MP.play(CRAFT==='sup'?'sup':'kajak',.1);
@@ -845,10 +847,17 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     $('tSlider').value=st.set? 380 : 300;
     makeFire(info.fire.clone().setY(terrainY(info.fire.x,info.fire.z)));
     if(location.hash.includes('mock')) window.__dbg=()=>{ const o={}; ['tall_T1','tall_T2','tall_T3','tall_T4','tall_T5','tall_T6','Cylinder','Cylinder.001','Cylinder.002','hm','hm.001','brasa','sittstock','stock2'].forEach(n=>{ const ob=info.L.getObjectByName(n); if(!ob) return; const v=new THREE.Vector3(); ob.getWorldPosition(v); v.project(cam); o[n]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(3)]; }); return o; };
+    fotoInit().then(()=>{ fotoShow(fotoPick()); fotoMode(true); });
     setMode('camp'); toast(st.set?`Solen går ner ${Sol.hm(st.set)} i ${Sol.compassLong(st.setBearing)}`:'Midnattssol – solen går inte ner i natt');
   }
   const r0=v=>v && (v[0]||v[1]);
-  let CAMP=null, pitch=-.13; const YAWH=window.YAWH??.08;
+  let CAMP=null, pitch=-.13;
+  let FOTO=null, fotoOn=true, fotoI=0;
+  async function fotoInit(){ if(FOTO) return FOTO; const M=await import('./fotolager.js'); FOTO=M.makeFotoLager(renderer); return FOTO; }
+  async function fotoShow(i){ const F=await fotoInit(); fotoI=(i+F.FOTON.length)%F.FOTON.length; F.load(fotoI); $('fName').textContent=F.FOTON[fotoI].namn; }
+  function fotoPick(){ const F=FOTO.FOTON, ix=id=>F.findIndex(f=>f.id===id), wx0=WX? Vader.now(WX,CAMP.d,20):null;
+    if(wx0 && wx0.p>.3) return ix(6); const a=Math.abs(CAMP.rel??180); return a<30? ix(2) : a<75? ix(3) : ix(4); }
+  function fotoMode(on){ fotoOn=on; document.body.classList.toggle('foto',on); $('f3d').textContent=on?'3D':'Foto'; $('fPrev').hidden=$('fNext').hidden=$('fName').hidden=!on; if(FX.cup) FX.cup.visible=!on&&mode==='camp'; } const YAWH=window.YAWH??.08;
   const baseDate=(()=>{ const d=cfg.date? new Date(cfg.date+'T00:00') : new Date(); d.setHours(0,0,0,0); return d; })();
   function campDate(day,hour){ const d=new Date(baseDate.getTime()+day*864e5); d.setHours(0,0,0,0); return new Date(d.getTime()+hour*36e5); }
   function campHour(){ const v=+$('tSlider').value/1000, st=CAMP&&CAMP.sun; if(st&&st.set){ const sh=st.set.getHours()+st.set.getMinutes()/60; return sh-2.5+v*4.2; } return 19+v*7; }
@@ -861,6 +870,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   $('bLand').onclick=()=>goAshore(boat.position.x,boat.position.z);
   $('bWalk').onclick=()=>{ wk.x=CAMP.info.seat.x+CAMP.dx*1.2; wk.z=CAMP.info.seat.z+CAMP.dz*1.2; wk.dir=Math.atan2(-CAMP.dz,-CAMP.dx); yaw=0; dist=9; first=true; setMode('walk'); };
   $('bCamp').onclick=()=>setMode('camp');
+  $('fPrev').onclick=()=>fotoShow(fotoI-1); $('fNext').onclick=()=>fotoShow(fotoI+1); $('f3d').onclick=()=>fotoMode(!fotoOn);
   $('bSound').onclick=()=>{ const on=soundToggle(); $('bSound').textContent=on?'Ljud av':'Ljud på'; };
   $('bSound').textContent='Ljud på';
   $('bBoat').onclick=()=>setMode('boat');
@@ -874,7 +884,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   sEl.addEventListener('pointerup',endStick); sEl.addEventListener('pointercancel',endStick);
   function moveStick(e){ const r=sEl.getBoundingClientRect(); let x=(e.clientX-r.left-r.width/2)/(r.width/2), y=(e.clientY-r.top-r.height/2)/(r.height/2); const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} stick.x=x; stick.y=y; sEl.firstChild.style.transform=`translate(${x*40}px,${y*40}px)`; }
   addEventListener('pointerdown',e=>{ if(e.target.id!=='c') return; drag={x:e.clientX,y:e.clientY,yaw,pitch}; downAt={x:e.clientX,y:e.clientY,t:performance.now()}; });
-  addEventListener('pointermove',e=>{ if(drag && !pinch){ yaw=drag.yaw-(e.clientX-drag.x)*(mode==='camp'?.005:.008); if(mode==='camp') pitch=Math.max(-.5,Math.min(.35,drag.pitch-(e.clientY-drag.y)*.004)); } });
+  addEventListener('pointermove',e=>{ if(drag && !pinch && mode==='camp' && fotoOn && FOTO){ FOTO.pan(-(e.clientX-(drag.px??drag.x))/innerWidth*1.2); drag.px=e.clientX; return; } if(drag && !pinch){ yaw=drag.yaw-(e.clientX-drag.x)*(mode==='camp'?.005:.008); if(mode==='camp') pitch=Math.max(-.5,Math.min(.35,drag.pitch-(e.clientY-drag.y)*.004)); } });
   addEventListener('pointerup',e=>{ drag=null;
     // tryck på land i översikten = gå i land där
     if(overview && downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8 && performance.now()-downAt.t<400){
@@ -994,7 +1004,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       $('hKm').textContent=`${km.toFixed(1).replace('.',',')} av ${totKm.toFixed(1).replace('.',',')} km`; }
     if(wx){ const txt=`${Math.round(wx.t)}° · ${Vader.r1(wx.w)} m/s ${Vader.compass(wx.dir)}${wx.p>0.05?' · regn':''}`; if(txt!==lastWxTxt){ $('hWx').textContent=txt+' · Open-Meteo'; $('hWx').classList.toggle('warn',wx.w>=8||wx.g>=12); lastWxTxt=txt; } }
     if(mode==='boat') drawMini(p,tan);
-    if(campLook && FX.comp) FX.comp.render(); else renderer.render(scene,cam);
+    if(campLook && fotoOn && FOTO && FOTO.ready){ const sh=CAMP.sun&&CAMP.sun.set? CAMP.sun.set.getHours()+CAMP.sun.set.getMinutes()/60 : 22;
+      const base={dag:-.2,kväll:0,skymning:.15,regn:.1}[FOTO.cur.mood]||0;
+      FOTO.render(dt,{eve:Math.max(0,Math.min(1,(hour-sh+.6)/2.4+base)), rain: (FOTO.cur.mood==='regn'||(wx&&wx.p>.3))?1:0, wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); }
+    else if(campLook && FX.comp) FX.comp.render(); else renderer.render(scene,cam);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

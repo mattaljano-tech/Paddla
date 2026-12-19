@@ -2,20 +2,20 @@
 import * as THREE from 'three';
 
 // x,y i bildens andelar från övre vänstra hörnet. fire: brasans mitt vid marken och bredd (andel av bildbredden).
+// Scener renderade i Blender. Vilken som visas beror på var solen går ner sett från lägret.
+// guld = strax före solnedgång, bla = blå timmen efteråt. fire/hor/sun fylls i från render-info.
 export const FOTON = [
-  { id:2, namn:'Solnedgång från hängmattan', mood:'kväll', fire:[.515,.80,.085], sun:[.485,.43], hor:.49, pan:.5 },
-  { id:4, namn:'Hängmattorna vid älven',    mood:'skymning', fire:[.36,.84,.085], sun:[.55,.40], hor:.50, pan:.45 },
-  { id:5, namn:'Kvällsljus över vattnet',   mood:'skymning', fire:[.52,.80,.2], sun:null, hor:.44, pan:.5 },
-  { id:3, namn:'Genom myggnätet',           mood:'kväll', fire:[.63,.79,.065], sun:[.58,.40], hor:.49, pan:.6 },
-  { id:1, namn:'Tallskogen vid sjön',       mood:'dag', fire:[.47,.77,.065], sun:null, hor:.40, pan:.5 },
-  { id:6, namn:'Regnig morgon på klippan',  mood:'regn', fire:[.45,.76,.07], sun:null, hor:.36, pan:.45 },
+  { id:'fram',  namn:'Solnedgång rakt över vattnet', mood:'kväll' },
+  { id:'sida',  namn:'Solnedgång snett åt sidan',    mood:'kväll' },
+  { id:'bakom', namn:'Kvällsljus bakom er',          mood:'kväll' },
+  { id:'regn',  namn:'Mulen och regnig kväll',       mood:'regn' },
 ];
 
 const VS=`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const FS=`
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tPhoto, tMask, tPit;
+uniform sampler2D tPhoto, tPhoto2, tMask, tPit; uniform float uFlip, uHasPit;
 uniform vec2 uView, uImg; uniform float uPan, uT, uEve, uRain, uHor, uWind;
 uniform vec3 uFire; uniform float uToon; uniform vec2 uSun; uniform float uSunOn, uPitA;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -26,6 +26,7 @@ void main(){
   // bilden täcker skärmen, man kan panorera i sidled
   float va=uView.x/uView.y, ia=uImg.x/uImg.y; vec2 uv=vUv;
   if(va<ia){ float w=va/ia; uv.x=(1.-w)*uPan+uv.x*w; } else { float h=ia/va; uv.y=(1.-h)*.5+uv.y*h; }
+  if(uFlip>.5) uv.x=1.-uv.x;
   vec2 iy=vec2(uv.x,1.-uv.y);                       // bildkoordinater, y nedåt
   vec4 m=texture2D(tMask,uv);
   float t=uT;
@@ -40,9 +41,7 @@ void main(){
   d+=m.g*hi*uWind*gust*vec2(sin(t*1.7+iy.y*40.+n2(iy*9.)*6.)*.0014, cos(t*1.3+iy.x*30.)*.0007);
   // hängmattor, duk och kläder gungar sakta
   d+=m.b*uWind*vec2(sin(t*.9)*.0022+sin(t*2.3+iy.x*20.)*.0006, sin(t*.9+1.3)*.0009);
-  vec3 c=texture2D(tPhoto,uv+d).rgb;
-  // molnen driver sakta (bara där det är himmel både här och där vi hämtar)
-  if(m.a>.5 && uToon>0.){ vec2 cu=uv+vec2(-t*.0016,0.); vec4 mc=texture2D(tMask,cu); if(mc.a>.5 && mc.b<.1){ c=mix(c,texture2D(tPhoto,cu).rgb,smoothstep(.5,.9,min(m.a,mc.a))); } }
+  float tw=smoothstep(.05,.75,uEve); vec3 c=mix(texture2D(tPhoto,uv+d).rgb, texture2D(tPhoto2,uv+d).rgb, tw);
   // glitter i solgatan
   if(uSunOn>0.){ float lum=dot(c,vec3(.3,.59,.11)); float sp=pow(n2(vec2(iy.x*900.,iy.y*2600.)+vec2(0.,t*4.)),14.);
     float lane=exp(-pow((iy.x-uSun.x)*9.,2.)); c+=m.r*sp*smoothstep(.55,.9,lum)*lane*vec3(2.,1.7,1.2)*(1.-uEve*.8); }
@@ -72,7 +71,7 @@ void main(){
   }
   // kvällen går: mörkare, blåare, mindre färg
   float L=dot(c,vec3(.3,.59,.11));
-  c=mix(c,vec3(L),uEve*.35); c*=mix(1.,.34,uEve); c=mix(c,c*vec3(.75,.85,1.25),uEve);
+  float late=smoothstep(.75,1.,uEve); c=mix(c,vec3(L),late*.3); c*=mix(1.,.55,late); c=mix(c,c*vec3(.8,.88,1.2),late);
   // himlen djupnar och några stjärnor
   float sky=m.a*(1.-m.b);
   c=mix(c, c*vec3(.55,.6,.95), sky*uEve*.5);
@@ -88,7 +87,7 @@ void main(){
   { vec2 sh=(iy-fp)/vec2(fw*.62,fw*ia*.16); c*=1.-.45*exp(-dot(sh,sh)); }
   // själva brasan (renderad i Blender)
   vec2 pu=vec2((iy.x-fp.x)/fw+.5, (fp.y-iy.y)/(fw*uPitA*ia)+.12);
-  if(pu.x>0.&&pu.x<1.&&pu.y>0.&&pu.y<1.){ vec4 p=texture2D(tPit,vec2(pu.x,pu.y));
+  if(uHasPit>.5&&pu.x>0.&&pu.x<1.&&pu.y>0.&&pu.y<1.){ vec4 p=texture2D(tPit,vec2(pu.x,pu.y));
     vec3 pc=p.rgb*mix(1.,.55,uEve)*(1.+.25*(fl-1.)); pc+=p.rgb*vec3(.6,.25,.05)*fl*uEve; c=mix(c,pc,p.a); }
   // lågor: tungor med skarpa kanter, vit kärna, röd kant
   vec2 f=vec2((iy.x-fp.x)/fw*2.4, (fp.y-fw*uPitA*ia*.38-iy.y)/(fw*ia*1.05));
@@ -121,22 +120,23 @@ export function makeFotoLager(renderer){
   const TL=new THREE.TextureLoader(), scene=new THREE.Scene(), cam=new THREE.Camera();
   const U={ tPhoto:{value:null}, tMask:{value:null}, tPit:{value:null}, uView:{value:new THREE.Vector2(1,1)}, uImg:{value:new THREE.Vector2(16,9)},
     uPan:{value:.5}, uT:{value:0}, uEve:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
-    uSun:{value:new THREE.Vector2(.5,.4)}, uToon:{value:1}, uSunOn:{value:0}, uPitA:{value:395/611} };
+    uSun:{value:new THREE.Vector2(.5,.4)}, uToon:{value:1}, tPhoto2:{value:null}, uFlip:{value:0}, uHasPit:{value:0}, uSunOn:{value:0}, uPitA:{value:395/611} };
   const mat=new THREE.ShaderMaterial({ vertexShader:VS, fragmentShader:FS, uniforms:U, depthTest:false, depthWrite:false });
   const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat); q.frustumCulled=false; scene.add(q);
-  TL.load('foto/brasa_t.png',t=>{ t.colorSpace=THREE.SRGBColorSpace; U.tPit.value=t; });
+  
   const cache={}; let cur=null, ready=false;
-  function load(i){ const F=FOTON[i]; cur=F; ready=false;
-    const go=(ph,mk)=>{ if(cur!==F) return; U.tPhoto.value=ph; U.tMask.value=mk; U.uImg.value.set(ph.image.width,ph.image.height);
-      U.uFire.value.set(...F.fire); U.uHor.value=F.hor; U.uSunOn.value=F.sun?1:0; if(F.sun) U.uSun.value.set(...F.sun);
-      U.uPan.value=F.pan; { const s=renderer.getSize(new THREE.Vector2()), va=s.x/s.y, ia=ph.image.width/ph.image.height; if(va<ia){ const w=va/ia; U.uPan.value=Math.min(1,Math.max(0,(F.fire[0]-.42*w)/(1-w))); } } ready=true; };
-    if(cache[F.id]) return go(...cache[F.id]);
-    let ph,mk,n=0; const done=()=>{ if(++n===2){ cache[F.id]=[ph,mk]; go(ph,mk); } };
-    ph=TL.load(`foto/teckn${F.id}.jpg`,t=>{ t.colorSpace=THREE.SRGBColorSpace; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; done(); });
-    mk=TL.load(`foto/mask${F.id}.png`,t=>{ t.colorSpace=THREE.NoColorSpace; done(); });
+  let INFO=null; const infoP=fetch('foto/kv/info.json').then(r=>r.json()).then(j=>INFO=j).catch(()=>INFO={});
+  function load(i,flip=false){ const F=FOTON[i]; cur=F; ready=false; U.uFlip.value=flip?1:0;
+    const go=(a,b,mk)=>{ if(cur!==F) return; const I=(INFO&&INFO[F.id])||{fire:[.4,.6,.25],hor:.43,sun:null};
+      U.tPhoto.value=a; U.tPhoto2.value=b; U.tMask.value=mk; U.uImg.value.set(a.image.width,a.image.height);
+      U.uFire.value.set(...I.fire); U.uHor.value=I.hor; U.uSunOn.value=I.sun&&F.id!=='regn'?1:0; if(I.sun) U.uSun.value.set(...I.sun); U.uPan.value=.5; ready=true; };
+    const key=F.id; if(cache[key]) return go(...cache[key]);
+    const t=[], n={c:0}; const done=()=>{ if(++n.c===3) infoP.then(()=>{ cache[key]=t; go(...t); }); };
+    const ld=(u,k,srgb)=>TL.load(u,x=>{ x.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; x.minFilter=THREE.LinearFilter; x.generateMipmaps=false; t[k]=x; done(); });
+    ld(`foto/kv/${key}_guld.jpg`,0,true); ld(`foto/kv/${key}_bla.jpg`,1,true); ld(`foto/kv/mask_${key}.png`,2,false);
   }
   return {
-    FOTON, load, get cur(){return cur;}, get ready(){return ready;}, U,
+    FOTON, load, get info(){return INFO;}, get cur(){return cur;}, get ready(){return ready;}, U,
     render(dt,{eve=0,rain=0,wind=1}={}){ U.uT.value+=dt; U.uEve.value+=(eve-U.uEve.value)*Math.min(1,dt*3); U.uRain.value=rain; U.uWind.value=wind;
       const s=renderer.getSize(new THREE.Vector2()); U.uView.value.copy(s); renderer.render(scene,cam); },
     pan(dx){ U.uPan.value=Math.min(1,Math.max(0,U.uPan.value+dx)); }

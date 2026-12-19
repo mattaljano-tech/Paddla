@@ -28,13 +28,13 @@ void main(){
   if(va<ia){ float w=va/ia; uv.x=(1.-w)*uPan+uv.x*w; } else { float h=ia/va; uv.y=(1.-h)*.5+uv.y*h; }
   if(uFlip>.5) uv.x=1.-uv.x;
   vec2 iy=vec2(uv.x,1.-uv.y);                       // bildkoordinater, y nedåt
-  vec4 m=texture2D(tMask,uv);
+  vec4 m=texture2D(tMask,uv); float wat=smoothstep(.7,.92,m.r), farL=smoothstep(.3,.42,m.r)*(1.-wat);
   float t=uT;
   vec2 d=vec2(0);
   // vatten: små vågor som blir finare längre bort
   float far=clamp((iy.y-uHor)/.35,0.,1.); float wa=mix(.25,1.,far);
   vec2 wp=vec2(iy.x*mix(60.,18.,far)*ia, iy.y*mix(260.,70.,far));
-  d+=m.r*vec2((n2(wp+vec2(t*.6,t*.9))-.5)*.0016, (n2(wp*1.3-vec2(t*.4,t*1.4))-.5)*.0038)*wa;
+  d+=wat*vec2((n2(wp+vec2(t*.6,t*.9))-.5)*.0016, (n2(wp*1.3-vec2(t*.4,t*1.4))-.5)*.0038)*wa;
   // löv och toppar i vinden, mer högt upp
   float hi=clamp((uHor-iy.y)/max(uHor,.01),0.,1.);
   float gust=.55+.45*sin(t*.37+iy.x*2.)*sin(t*.23+1.7);
@@ -44,18 +44,18 @@ void main(){
   float tw=smoothstep(.05,.75,uEve); vec3 c=mix(texture2D(tPhoto,uv+d).rgb, texture2D(tPhoto2,uv+d).rgb, tw);
   // glitter i solgatan
   if(uSunOn>0.){ float lum=dot(c,vec3(.3,.59,.11)); float sp=pow(n2(vec2(iy.x*900.,iy.y*2600.)+vec2(0.,t*4.)),14.);
-    float lane=exp(-pow((iy.x-uSun.x)*9.,2.)); c+=m.r*sp*smoothstep(.55,.9,lum)*lane*vec3(2.,1.7,1.2)*(1.-uEve*.8); }
+    float lane=exp(-pow((iy.x-uSun.x)*9.,2.)); c+=wat*sp*smoothstep(.55,.9,lum)*lane*vec3(2.,1.7,1.2)*(1.-uEve*.8); }
   if(uToon>0.){
     // ringar på vattnet när fisken vaker
     for(int i=0;i<4;i++){ float fi=float(i), per=7.+fi*2.3, ph=fract(t/per+h21(vec2(fi,9.)));
       float cyc=floor(t/per+h21(vec2(fi,9.)));
       vec2 rc=vec2(h21(vec2(fi,cyc))*.9+.05, uHor+.03+h21(vec2(cyc,fi))*.2);
-      vec4 rm=texture2D(tMask,vec2(rc.x,1.-rc.y)); if(rm.r>.5){
+      vec4 rm=texture2D(tMask,vec2(rc.x,1.-rc.y)); if(rm.r>.9){
         float persp=.25+(rc.y-uHor)*2.5; vec2 dd=(iy-rc)*vec2(ia,1.)/vec2(persp,persp*.22);
         float rr=length(dd)*40., R=ph*3.;
-        c+=vec3(.9,.92,1.)*smoothstep(.25,0.,abs(rr-R))*(1.-ph)*.35*m.r; c-=vec3(.08)*smoothstep(.25,0.,abs(rr-R+.45))*(1.-ph)*m.r; } }
+        c+=vec3(.9,.92,1.)*smoothstep(.25,0.,abs(rr-R))*(1.-ph)*.35*wat; c-=vec3(.08)*smoothstep(.25,0.,abs(rr-R+.45))*(1.-ph)*wat; } }
     // dimma som ligger över vattnet i skymningen
-    float mist=smoothstep(.035,.0,abs(iy.y-uHor-.012))*fbm(vec2(iy.x*6.*ia-t*.03,t*.02))*smoothstep(.3,1.,uEve);
+    float mist=(farL+wat*smoothstep(.06,.0,iy.y-uHor))*smoothstep(.07,.0,abs(iy.y-uHor-.004))*fbm(vec2(iy.x*6.*ia-t*.03,t*.02))*smoothstep(.3,1.,uEve);
     c=mix(c,vec3(.8,.82,.88)*mix(1.,.5,uEve),mist*.35);
     // fåglar som flyger över himlen
     for(int i=0;i<3;i++){ float fi=float(i), per=26.+fi*9., ph=fract(t/per+fi*.37);

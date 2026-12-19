@@ -295,21 +295,50 @@ function buildTerrain(level,tex){
 }
 
 function buildTrees(tex){
+  buildCanopy(tex);
   if(GL.gran_sprite && GL.tall_sprite) return buildSpriteTrees(tex);
   return buildTreesOld(tex);
 }
+// Skogstak: ett billigt grönt 'tak' över skogen på avstånd, så skogen ser tät ut utan hundratusentals träd.
+function buildCanopy(tex){
+  const seg=260, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
+  const g=new THREE.PlaneGeometry(W,H,segX,segZ); g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position, n=pos.count, cf=new Float32Array(n);
+  for(let i=0;i<n;i++){ const x=pos.getX(i), z=pos.getZ(i); let f=0, w=0;
+    for(let k=0;k<5;k++){ const ox=k? Math.cos(k*1.57)*22:0, oz=k? Math.sin(k*1.57)*22:0; f+=maskAt(tex.f,x+ox,z+oz)/255; w=Math.max(w,maskAt(tex.w,x+ox*1.6,z+oz*1.6)/255); }
+    f=f/5*(1-w); cf[i]=f; pos.setY(i,terrainY(x,z)+13*Math.min(1,Math.max(0,(f-.3)/.45))); }
+  g.setAttribute('cf',new THREE.BufferAttribute(cf,1)); g.computeVertexNormals();
+  const m=new THREE.MeshLambertMaterial({color:'#ffffff'});
+  m.onBeforeCompile=sh=>{
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float cf; varying float vCf; varying vec2 vW2;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvCf=cf; vW2=(modelMatrix*vec4(transformed,1.)).xz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vCf; varying vec2 vW2;'+NOISE)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float vd=length(vViewPosition);
+        if(vCf<.42) discard;
+        float dith=hash(gl_FragCoord.xy); if(smoothstep(180.,420.,vd)<dith) discard;   // nära: riktiga träd tar över
+        float crowns=mix(vnoise(vW2*.2),vnoise(vW2*.07),smoothstep(250.,1500.,vd)), big=fbm(vW2*.012);
+        vec3 c=mix(vec3(.15,.25,.13),vec3(.24,.35,.18),big); c=mix(c*.62,c*1.12,smoothstep(.25,.75,crowns));
+        diffuseColor.rgb=pow(c,vec3(2.2));`);
+  };
+  const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=true; scene.add(mesh); CANOPY=mesh;
+}
+let CANOPY=null;
 function buildSpriteTrees(tex){
   const mk=(t,h)=>{ const w=h*.5, a=new THREE.PlaneGeometry(w,h).translate(0,h/2-.4,0), b=a.clone().rotateY(Math.PI/2);
     const g=new THREE.BufferGeometry(); const pa=[...a.attributes.position.array,...b.attributes.position.array], na=[...a.attributes.normal.array,...b.attributes.normal.array], ua=[...a.attributes.uv.array,...b.attributes.uv.array];
     g.setAttribute('position',new THREE.Float32BufferAttribute(pa,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(na.map((v,i)=>i%3===1?.6:v*.6),3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(ua,2)); g.setIndex([0,2,1,2,3,1,4,6,5,6,7,5]);
     return {g, m:new THREE.MeshLambertMaterial({map:t,alphaTest:.45,side:THREE.DoubleSide})}; };
-  const defs=[{...mk(GL.gran_sprite,18.5),p:.5,max:22000},{...mk(GL.tall_sprite,18.5),p:.3,max:14000},{...mk(GL.tall_sprite2||GL.tall_sprite,16.5),p:.2,max:9000}];
+  const LOW=matchMedia('(pointer:coarse)').matches, K=LOW?1:1.6;
+  const defs=[{...mk(GL.gran_sprite,18.5),p:.5,max:36000*K|0},{...mk(GL.tall_sprite,18.5),p:.3,max:22000*K|0},{...mk(GL.tall_sprite2||GL.tall_sprite,16.5),p:.2,max:14000*K|0}];
   const types=defs.map(d=>({mesh:new THREE.InstancedMesh(d.g,d.m,d.max),n:0,max:d.max}));
   const o=new THREE.Object3D(), col=new THREE.Color(); let tries=0;
+  const nearW=(x,z,r)=>{ for(let k=0;k<6;k++) if(maskAt(tex.w,x+Math.cos(k*1.047)*r,z+Math.sin(k*1.047)*r)>100) return true; return false; };
   const place=(x,z)=>{ if(Math.abs(x)>W/2-300||Math.abs(z)>H/2-300) return; const f=maskAt(tex.f,x,z), w=maskAt(tex.w,x,z); if(w>30) return; if(f<120 && Math.random()>.03) return;
+    if(f>=120 && !nearW(x,z,90) && Math.random()>.35) return;   // inne i skogen räcker taket – flest träd längs stränderna
     const r=Math.random(), t=r<.5?types[0]:r<.8?types[1]:types[2]; if(t.n>=t.max) return; const s=.75+Math.random()*.55;
     o.position.set(x,terrainY(x,z),z); o.rotation.set(0,Math.random()*6.3,0); o.scale.set(s*(.85+Math.random()*.3),s,s); o.updateMatrix(); t.mesh.setMatrixAt(t.n,o.matrix); col.setHSL(0,0,.8+Math.random()*.35); t.mesh.setColorAt(t.n,col); t.n++; };
-  while(tries++<300000){ if(Math.random()<.7){ const i=Math.floor(Math.random()*(R.length-1)), p=R[i], q=R[i+1], t=Math.random(), sp=Math.random()<.5?600:2000; place(p.x+(q.x-p.x)*t+(Math.random()-.5)*sp, p.z+(q.z-p.z)*t+(Math.random()-.5)*sp); } else place((Math.random()-.5)*W,(Math.random()-.5)*H); }
+  while(tries++<900000){ if(Math.random()<.8){ const i=Math.floor(Math.random()*(R.length-1)), p=R[i], q=R[i+1], t=Math.random(), sp=Math.random()<.55?700:2200; place(p.x+(q.x-p.x)*t+(Math.random()-.5)*sp, p.z+(q.z-p.z)*t+(Math.random()-.5)*sp); } else place((Math.random()-.5)*W,(Math.random()-.5)*H); }
   TREES=types; types.forEach(t=>{ t.mesh.count=t.n; t.mesh.receiveShadow=true; scene.add(t.mesh); });
 }
 function buildTreesOld(tex){

@@ -71,7 +71,7 @@ void main(){
   }
   // kvällen går: mörkare, blåare, mindre färg
   float L=dot(c,vec3(.3,.59,.11));
-  float late=smoothstep(.75,1.,uEve); c=mix(c,vec3(L),late*.3); c*=mix(1.,.55,late); c=mix(c,c*vec3(.8,.88,1.2),late);
+  float late=smoothstep(.75,1.,uEve); c*=mix(1.,.62,late); c=mix(c,c*vec3(.78,.86,1.22),late);
   // himlen djupnar och några stjärnor
   float sky=m.a*(1.-m.b);
   c=mix(c, c*vec3(.55,.6,.95), sky*uEve*.5);
@@ -91,13 +91,13 @@ void main(){
     vec3 pc=p.rgb*mix(1.,.55,uEve)*(1.+.25*(fl-1.)); pc+=p.rgb*vec3(.6,.25,.05)*fl*uEve; c=mix(c,pc,p.a); }
   // lågor: tungor med skarpa kanter, vit kärna, röd kant
   vec2 f=vec2((iy.x-fp.x)/fw*2.4, (fp.y-fw*uPitA*ia*.38-iy.y)/(fw*ia*1.05));
-  if(f.y>-.12&&f.y<1.25&&abs(f.x)<1.2){
+  if(f.y>-.12&&f.y<1.6&&abs(f.x)<1.6){
     float n=fbm(vec2(f.x*2.2, f.y*2.4-t*3.4)), n2_=fbm(vec2(f.x*4.5+7., f.y*4.-t*5.1));
     float sway=(n-.5)*.9*f.y + sin(t*2.1+f.y*4.)*.06*f.y;
     float v=(1.-f.y)*.5 - abs(f.x+sway)*.85 - (n2_-.4)*.8*f.y - max(0.,sin(f.x*9.+n*5.-t*1.3))*.12*f.y;
     float a=smoothstep(0.,.07,v)*smoothstep(-.12,.04,f.y);
     vec3 fc=mix(vec3(.95,.18,.02),vec3(1.,.55,.08),smoothstep(.03,.18,v)); fc=mix(fc,vec3(1.,.86,.45),smoothstep(.16,.33,v)); fc=mix(fc,vec3(1.,.98,.9),smoothstep(.32,.5,v));
-    c=mix(c,c*.5+fc*1.25,a*smoothstep(.0,.2,v+.05)*.85); c+=fc*a*.35; c+=vec3(1.,.4,.08)*smoothstep(.0,-.12,v)*smoothstep(-.25,-.1,v)*.12*step(0.,f.y); }
+    c=mix(c,c*.5+fc*1.25,a*smoothstep(.0,.2,v+.05)*.85); c+=fc*a*.35; }
   // gnistor
   for(int i=0;i<14;i++){ float fi=float(i), ph=fract(t*.32+h21(vec2(fi,3.)));
     vec2 sp=fp+vec2((h21(vec2(fi,1.))-.5)*fw*.5+sin(ph*6.+fi)*fw*.12, -fw*ia*(.25+ph*2.4));
@@ -109,7 +109,7 @@ void main(){
   // regn
   if(uRain>0.){ vec2 r=vec2(iy.x*ia*90.+iy.y*14., iy.y*9.+t*7.); float col=h21(vec2(floor(r.x),3.));
     float drop=smoothstep(.97,1.,fract(r.y+col*13.))*step(.55,col)*smoothstep(.0,.6,fract(r.x)-.2)*smoothstep(1.,.6,fract(r.x)+.2);
-    c=mix(c,vec3(.85,.88,.92),drop*.35*uRain); c=mix(c,vec3(.7,.72,.75),.08*uRain); }
+    c+=(c*.6+vec3(.05,.055,.06))*drop*.5*uRain; c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),.18*uRain); }
   // vinjett
   vec2 vv=vUv-.5; c*=1.-dot(vv,vv)*.55;
   gl_FragColor=vec4(c,1.);

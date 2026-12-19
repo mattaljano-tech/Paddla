@@ -46,6 +46,7 @@ body.camp #top #hud b{font-size:22px}
 #tip{position:fixed;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);background:rgba(19,36,46,.85);color:#fff;padding:7px 14px;border-radius:18px;font-size:14px;transition:opacity .6s;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .hdate{position:relative;display:inline-block;margin-top:6px;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px;pointer-events:auto}.hdate input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
+#pinCard{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 190px);z-index:50;background:#fff;color:#13242e;border-radius:18px;padding:14px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3)}#pinCard b{font-size:17px}#pinCard p{margin:6px 0 10px;font-size:14px;line-height:1.4}#pinX{position:absolute;right:8px;top:6px;border:0;background:none;font-size:24px;color:#556}#pinGo{border:0;background:#d81b7a;color:#fff;font-weight:800;border-radius:999px;padding:9px 16px;font-size:14px}#pinCard[hidden],#pinGo[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -54,6 +55,7 @@ body.camp #top #hud b{font-size:22px}
 <div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><label id="hDate" class="hdate"><span id="hDateT">Välj dag</span><input id="hDateI" type="date" aria-label="Avresedag"></label><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
 <div id="stick"><i></i></div>
 <div id="campTop"><div id="fotoRow"><button id="fPrev" aria-label="Föregående bild">‹</button><span id="fName"></span><button id="fNext" aria-label="Nästa bild">›</button><button id="f3d">3D</button></div><div id="sunInfo"></div></div><div id="campUI"><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>
+<div id="pinCard" hidden><button id="pinX" aria-label="Stäng">×</button><b id="pinT"></b><p id="pinD"></p><button id="pinGo">Slå läger här</button></div>
 <div id="tip">Dra för att vrida kameran · nyp för att zooma</div>
 <canvas id="mini" width="240" height="240"></canvas>
 <div id="bar">
@@ -516,8 +518,9 @@ function pin(x,z,y,color,label){
   k.lineWidth=6; k.strokeStyle='#fff'; k.stroke();
   k.fillStyle='#fff'; k.font='800 60px Overpass,sans-serif'; k.textAlign='center'; k.textBaseline='middle'; k.fillText(label,64,62);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,sizeAttenuation:false}));
-  sp.scale.set(.05,.066,1); sp.center.set(.5,0); sp.position.set(x,y+2,z); sp.renderOrder=10; scene.add(sp);
+  sp.scale.set(.05,.066,1); sp.center.set(.5,0); sp.position.set(x,y+2,z); sp.renderOrder=10; scene.add(sp); PINS.push(sp); return sp;
 }
+const PINS=[];
 
 function tent(x,z,y){
   const t=new THREE.Mesh(new THREE.ConeGeometry(1.6,1.6,4).rotateY(Math.PI/4).scale(1,1,1.4),new THREE.MeshStandardMaterial({color:'#e27a2b',roughness:.8,flatShading:true}));
@@ -864,12 +867,12 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const skyMesh=buildSky(); skyMat=skyMesh.material; scene.add(skyMesh);
   const rain=rainMesh(), cloudList=clouds();
 
-  const markAt=(lat,lon,c,l,tnt)=>{ const [x,z]=toXZ(lat,lon); const y=Math.max(terrainY(x,z),0); pin(x,z,y,c,l); if(tnt) tent(x+4,z+3,y); };
-  markAt(S.pts[0][0],S.pts[0][1],'#1f8a4c','S');
-  markAt(S.pts.at(-1)[0],S.pts.at(-1)[1],'#13242e','M');
-  if(S.park) markAt(S.park[0],S.park[1],'#1d5fd6','P');
-  (S.nights||[]).forEach(p=>markAt(p[0],p[1],'#a8551b','Z',true));
-  HIN.forEach(x=>markAt(x.p[0],x.p[1],'#c81e1e','!'));
+  const markAt=(lat,lon,c,l,tnt,info)=>{ const [x,z]=toXZ(lat,lon); const y=Math.max(terrainY(x,z),0); const sp=pin(x,z,y,c,l); sp.userData={...(info||{}),x,z,lat,lon}; if(tnt) tent(x+4,z+3,y); };
+  markAt(S.pts[0][0],S.pts[0][1],'#1f8a4c','S',false,{t:'Start',d:'Här börjar ni paddla.'});
+  markAt(S.pts.at(-1)[0],S.pts.at(-1)[1],'#13242e','M',false,{t:'Mål',d:'Här slutar rutten.'});
+  if(S.park) markAt(S.park[0],S.park[1],'#1d5fd6','P',false,{t:'Parkering',d:'Här står bilen.'});
+  (S.nights||[]).forEach((p,i)=>markAt(p[0],p[1],'#a8551b','⛺',true,{t:'Nattläger '+(i+1),d:'Ett nattläger du har lagt ut i planeraren.',camp:true}));
+  HIN.forEach(x=>markAt(x.p[0],x.p[1],'#c81e1e','!',false,{t:x.label||'Hinder',d:x.advice||'Kliv i land och bär runt.'}));
   const hinDone=new Set();
 
   const pts=[]; for(let i=0;i<=800;i++){ const t=i/800, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,terrainY(v.x,v.z)+.1,v.z)); }
@@ -968,6 +971,12 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   $('bSound').onclick=()=>{ const on=soundToggle(); $('bSound').textContent=on?'Ljud av':'Ljud på'; };
   $('bSound').textContent='Ljud på';
   $('bBoat').onclick=()=>setMode('boat');
+  if(location.hash.includes('mock')) window.__pin=i=>{ const v=PINS[i].position.clone().project(cam); return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]; };
+  function showPin(u){ let d=u.d;
+    if(u.camp){ const st=Sol.times(campDate(0,12),u.lat,u.lon); if(st.set) d+=` Solen går ner ${Sol.hm(st.set)} i ${Sol.compassLong(st.setBearing)}.`; }
+    $('pinT').textContent=u.t; $('pinD').textContent=d; $('pinGo').hidden=!u.camp; $('pinCard').hidden=false;
+    $('pinGo').onclick=()=>{ $('pinCard').hidden=true; overview=false; $('bView').classList.remove('on'); goAshore(u.x,u.z); }; }
+  $('pinX').onclick=()=>$('pinCard').hidden=true;
   let toastT; function toast(t){ const e=$('tip'); e.textContent=t; e.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>e.style.opacity=0,3500); }
 
   let yaw=.35, dist=14, drag=null, pinch=null, downAt=null, ovZ=1, ovC=new THREE.Vector2(0,0), twist=null;
@@ -983,6 +992,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       ovC.x=Math.max(-W*1.5,Math.min(W*1.5,ovC.x+(-c*dx-sn*dy)*k)); ovC.y=Math.max(-H*1.5,Math.min(H*1.5,ovC.y+(sn*dx-c*dy)*k)); return; }
     if(drag && !pinch){ yaw=drag.yaw-(e.clientX-drag.x)*(mode==='camp'?.005:.008); if(mode==='camp') pitch=Math.max(-.5,Math.min(.35,drag.pitch-(e.clientY-drag.y)*.004)); } });
   addEventListener('pointerup',e=>{ drag=null;
+    // tryck på en nål = visa vad den är
+    if(mode!=='camp' && downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8 && performance.now()-downAt.t<400){
+      const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);
+      const hp=ray.intersectObjects(PINS)[0]; if(hp){ showPin(hp.object.userData); downAt=null; return; } }
     // tryck på land i översikten = gå i land där
     if(overview && downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8 && performance.now()-downAt.t<400){
       const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);

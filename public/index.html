@@ -631,9 +631,9 @@ $('tSim').onclick=()=>{
     if(pause>0){ pause-=dt; }
     else{
       const prev=km; km=Math.min(tot, km + k.eff*(dt*MIN_PER_SEC/60));
-      if(Math.floor(prev/dayKm-1e-9)!==Math.floor(km/dayKm-1e-9) && km<tot){ km=Math.ceil(prev/dayKm)*dayKm; pause=1.6; }
+      if(Math.floor(km/dayKm)>Math.floor(prev/dayKm) && km<tot){ km=Math.floor(km/dayKm)*dayKm; pause=1.6; }
     }
-    const d=Math.min(Math.floor(km/dayKm-1e-9),9999), inDay=km-d*dayKm, clock=k.start+inDay/k.eff;
+    const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),9999)), inDay=km-d*dayKm, clock=k.start+inDay/k.eff;
     const p=at(S.pts,C,km); boat.setLatLng(p); map.panTo(p,{animate:false});
     $('simClock').textContent = pause>0 ? `Natt ${d+1} – hängmattorna upp` : `Dag ${d+1} · ${String(Math.floor(clock)%24).padStart(2,'0')}:${String(Math.floor((clock%1)*60)).padStart(2,'0')}`;
     $('simKm').textContent = `${fmtKm(km)} av ${fmtKm(tot)}`;

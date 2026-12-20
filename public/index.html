@@ -531,6 +531,7 @@ async function findPassages2(){
   await Promise.all([...Array(NX*NY).keys()].map(async k=>{ const x=x0+k%NX, y=y0+Math.floor(k/NX), ck=z+'/'+x+'/'+y;
     let vt=passCache.get(ck); if(!vt){ try{ vt=new VT.VectorTile(new VT.Pbf(await (await fetch(TILEURL.replace('{z}',z).replace('{x}',x).replace('{y}',y))).arrayBuffer())); passCache.set(ck,vt); }catch(e){ return; } }
     const ox=(x-x0)*T, oy=(y-y0)*T, Lw=vt.layers.water, Lr=vt.layers.waterway;
+    if(DBG&&vt.layers.transportation){ const Lt=vt.layers.transportation; for(let i=0;i<Lt.length;i++){ const c=Lt.feature(i).properties.class; window.__tc=window.__tc||{}; window.__tc[c]=(window.__tc[c]||0)+1; } }
     if(Lw){ gw.save(); gw.beginPath(); gw.rect(ox,oy,T,T); gw.clip();
       for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3) continue; gw.beginPath(); for(const ring of f.loadGeometry()) ring.forEach((p,j)=>{ const a=ox+p.x/Lw.extent*T, c=oy+p.y/Lw.extent*T; j?gw.lineTo(a,c):gw.moveTo(a,c); }); gw.fill('evenodd'); } gw.restore(); }
     if(Lr){ gs.save(); gs.beginPath(); gs.rect(ox,oy,T,T); gs.clip();
@@ -592,7 +593,7 @@ async function findPassages2(){
           L.marker(ll[Math.floor(ll.length/2)],{icon:L.divIcon({className:'passlbl',html:'⇄',iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(tip).addTo(gPass); } } run=[]; };
     const ds2=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
     for(let i=0;i<pts.length;i++){ const w=width(i); if(w===-1? run.length>0 : w<70) run.push(pts[i]); else flush(); } flush(); }
-  dbg(`smala ${nn}, bitar ${pieces.length} [${[...new Set(pieces.map(p=>p.c))].join(',')}], komp ${nc}, bra ${good.filter(x=>x).length}, passager ${nd}`);
+  dbg(`T:${JSON.stringify(window.__tc||{})} smala ${nn}, bitar ${pieces.length} [${[...new Set(pieces.map(p=>p.c))].join(',')}], komp ${nc}, bra ${good.filter(x=>x).length}, passager ${nd}`);
 }
 map.on('moveend',()=>{ clearTimeout(passT); passT=setTimeout(findPassages,400); });
 setTimeout(findPassages,1500);

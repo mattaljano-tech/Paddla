@@ -784,6 +784,7 @@ function prep(root){
 function person(name){
   const g=GL[name]; if(!g) return null; const root=g.scene, mixer=new THREE.AnimationMixer(root), acts={};
   for(const c of g.animations) acts[c.name]=mixer.clipAction(c);
+  if(acts.kajak) acts.kajak.timeScale=-1;   // paddeltaget spelas åt rätt håll: bladet i vid fötterna och drar bakåt
   const pad={sup:root.getObjectByName('PaddelSUP'), kajak:root.getObjectByName('PaddelKajak')};
   let cur=null;
   const P={root,mixer,acts,pad,play(n,fade=.25){ const a=acts[n]; if(!a||cur===a) return; a.reset().play(); if(cur) cur.crossFadeTo(a,fade,false); cur=a; P.cur=n; },

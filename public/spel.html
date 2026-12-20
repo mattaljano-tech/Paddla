@@ -801,7 +801,7 @@ function glBoat(kind,who,color){
   const P=person(who), C=craftModel(kind,color); if(!P||!C) return null;
   const g=new THREE.Group(), inner=new THREE.Group(); inner.rotation.y=Math.PI/2; g.add(inner); inner.add(C);
   if(kind==='sup'){ inner.position.y=-.07; P.root.position.set(0,.15,-.25); }
-  else { inner.position.y=-.02; C.rotation.y=Math.PI; P.root.position.set(0,-1.01,.36); }  // skrovet vänt så fören pekar framåt
+  else { inner.position.y=-.02; P.root.position.set(0,-1.01,-.36); }  // sittbrunnen en bit bakom mitten: den långa delen är fören
   inner.add(P.root); P.paddles(kind); P.play(kind==='sup'?'sup':'kajak',0);
   g.userData={gl:true,P:P.root,person:P,inner,kind};
   return g;

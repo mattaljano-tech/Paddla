@@ -184,7 +184,8 @@ async function buildOuter(){
       const ll=(p,ext)=>{ const lon=(x+p.x/ext)/2**z*360-180, n=Math.PI-2*Math.PI*(y+p.y/ext)/2**z; return toM(180/Math.PI*Math.atan(Math.sinh(n)),lon); };
       const poly=(f,ext,col)=>{ mc.fillStyle=col; mc.beginPath(); for(const ring of f.loadGeometry()){ ring.forEach((p,i)=>{ const [a,b]=ll(p,ext); i?mc.lineTo(a,b):mc.moveTo(a,b); }); mc.closePath(); } mc.fill('evenodd'); };
       mc.globalCompositeOperation='lighter';
-      if(L.landcover) for(let i=0;i<L.landcover.length;i++){ const f=L.landcover.feature(i); if(f.type===3 && f.properties.class==='wood') poly(f,L.landcover.extent,'#00ff00'); }
+      if(L.landcover) for(let i=0;i<L.landcover.length;i++){ const f=L.landcover.feature(i), c=f.properties.class; if(f.type!==3) continue; if(c==='wood') poly(f,L.landcover.extent,'#00ff00'); else if(c==='farmland'||c==='grass') poly(f,L.landcover.extent,'#0000ff'); }
+      if(L.landuse) for(let i=0;i<L.landuse.length;i++){ const f=L.landuse.feature(i); if(f.type===3 && /residential|farm/.test(f.properties.class||'')) poly(f,L.landuse.extent,'#0000ff'); }
       if(L.water) for(let i=0;i<L.water.length;i++){ const f=L.water.feature(i); if(f.type===3) poly(f,L.water.extent,'#ff0000'); }
       mc.globalCompositeOperation='source-over'; }).catch(()=>{}));
   }
@@ -207,7 +208,9 @@ async function buildOuter(){
       .replace('#include <color_fragment>',`#include <color_fragment>
         if(abs(vO.x)<uIn.x && abs(vO.y)<uIn.y) discard;
         vec4 k=texture2D(uMk,(vO+uO*.5)/uO); float n=fbm(vO*.003), n2=vnoise(vO*.05);
-        vec3 land=mix(vec3(.47,.62,.30),vec3(.60,.68,.36),n); land=mix(land,mix(vec3(.16,.29,.15),vec3(.24,.36,.18),n2),smoothstep(.3,.7,k.g));
+        float n3=fbm(vO*.03); vec3 land=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n); land=mix(land,vec3(.40,.56,.27),n3*.5);
+        vec3 field=mix(vec3(.80,.78,.46),vec3(.70,.74,.40),n3); land=mix(land,field,smoothstep(.3,.7,k.b)*(1.-smoothstep(.3,.7,k.g)));
+        land=mix(land,mix(vec3(.15,.25,.13),vec3(.24,.35,.18),n2),smoothstep(.3,.7,k.g));
         vec3 wat=mix(vec3(.09,.27,.37),vec3(.05,.19,.30),n);
         diffuseColor.rgb=pow(mix(land,wat,smoothstep(.4,.6,k.r)),vec3(2.2));`);
   };

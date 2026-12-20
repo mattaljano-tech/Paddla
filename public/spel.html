@@ -165,7 +165,7 @@ async function loadVec(){
 }
 
 // ---------- Omvärlden: grov terräng runt om, så översikten kan visa hela sjön ----------
-let OUTER=null, outerBusy=false;
+let OUTER=null, outerBusy=false; const OUTERON={value:0};
 async function buildOuter(){
   if(OUTER||outerBusy) return; outerBusy=true;
   const OW=Math.max(W*3.2,36000), OH=Math.max(H*3.2,36000);
@@ -200,9 +200,9 @@ async function buildOuter(){
   for(let i=0;i<n;i++) pos.setY(i,(hs[i]-baseH)*EX - (wet[i]?2.2:1.5));
   g.computeVertexNormals();
   const mt=new THREE.CanvasTexture(msk); mt.colorSpace=THREE.NoColorSpace;
-  const m=new THREE.MeshLambertMaterial({color:'#fff'});
+  const m=new THREE.MeshStandardMaterial({color:'#fff',roughness:.95,metalness:0});
   m.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{uMk:{value:mt},uO:{value:new THREE.Vector2(OW,OH)},uIn:{value:new THREE.Vector2(W/2-650,H/2-650)}});
+    Object.assign(sh.uniforms,{uMk:{value:mt},uO:{value:new THREE.Vector2(OW,OH)},uIn:{value:new THREE.Vector2(W/2-700,H/2-700)}});
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vO;').replace('#include <begin_vertex>','#include <begin_vertex>\nvO=(modelMatrix*vec4(transformed,1.)).xz;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uMk; uniform vec2 uO,uIn; varying vec2 vO;'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
@@ -214,7 +214,7 @@ async function buildOuter(){
         vec3 wat=mix(vec3(.09,.27,.37),vec3(.05,.19,.30),n);
         diffuseColor.rgb=pow(mix(land,wat,smoothstep(.4,.6,k.r)),vec3(2.2));`);
   };
-  OUTER=new THREE.Mesh(g,m); scene.add(OUTER); outerBusy=false;
+  OUTER=new THREE.Mesh(g,m); scene.add(OUTER); OUTERON.value=1; outerBusy=false;
 }
 
 // ---------- Världen ----------
@@ -270,11 +270,12 @@ float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p*=2.0
 function terrainMaterial(tex){
   const mat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR},uWind:uWind});
+    Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR},uWind:uWind,uOuter:OUTERON});
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW; varying vec3 vWN; varying float vH; attribute float wlev; varying float vWL;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.); vW=wp4.xz; vH=wp4.y; vWL=wlev; vWN=normalize(mat3(modelMatrix)*objectNormal);');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform vec2 uSize; uniform float uTime, uWind; uniform vec3 uSun; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE)
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform float uOuter; uniform vec2 uSize; uniform float uTime, uWind; uniform vec3 uSun; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
+        if(uOuter>.5){ float ed=min(uSize.x*.5-abs(vW.x),uSize.y*.5-abs(vW.y)); if(hash(floor(gl_FragCoord.xy))>smoothstep(80.,700.,ed)) discard; }
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
         float water=smoothstep(.42,.58,m1.r+ (n2-.5)*.08)*(1.-smoothstep(.15,.9,vH-vWL));

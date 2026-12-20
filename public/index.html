@@ -504,14 +504,14 @@ async function findPassages(){
     if(!VT){ const [a,b]=await Promise.all([import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')]); VT={VectorTile:a.VectorTile,Pbf:b.default}; }
     if(!TILEURL) TILEURL=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
   }catch(e){ return; }
-  const z=14, n=2**z, b=map.getBounds().pad(.15);
+  const z=Math.max(13,Math.min(14,Math.floor(zm))), n=2**z, b=map.getBounds().pad(.15);
   const tx=lon=>Math.floor((lon+180)/360*n), ty=lat=>{ const r=lat*Math.PI/180; return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n); };
   const x0=tx(b.getWest()), x1=tx(b.getEast()), y0=ty(b.getNorth()), y1=ty(b.getSouth());
   dbg('tiles '+(x1-x0+1)*(y1-y0+1)); if((x1-x0+1)*(y1-y0+1)>40) return;
-  const key=[x0,x1,y0,y1].join(); if(key===passKey) return; passKey=key;
+  const key=[z,x0,x1,y0,y1].join(); if(key===passKey) return; passKey=key;
   const T=128, Wd=(x1-x0+1)*T, Hd=(y1-y0+1)*T, cv=document.createElement('canvas'); cv.width=Wd; cv.height=Hd; const g=cv.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff';
   const lines=[];
-  await Promise.all([...Array((x1-x0+1)*(y1-y0+1)).keys()].map(async k=>{ const x=x0+k%(x1-x0+1), y=y0+Math.floor(k/(x1-x0+1)), key=x+'/'+y;
+  await Promise.all([...Array((x1-x0+1)*(y1-y0+1)).keys()].map(async k=>{ const x=x0+k%(x1-x0+1), y=y0+Math.floor(k/(x1-x0+1)), key=z+'/'+x+'/'+y;
     let vt=passCache.get(key); if(!vt){ try{ vt=new VT.VectorTile(new VT.Pbf(await (await fetch(TILEURL.replace('{z}',z).replace('{x}',x).replace('{y}',y))).arrayBuffer())); passCache.set(key,vt); }catch(e){ return; } }
     const ox=(x-x0)*T, oy=(y-y0)*T, Lw=vt.layers.water, Lr=vt.layers.waterway;
     if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3) continue; g.beginPath(); for(const ring of f.loadGeometry()) ring.forEach((p,j)=>{ const a=ox+p.x/Lw.extent*T, c=oy+p.y/Lw.extent*T; j?g.lineTo(a,c):g.moveTo(a,c); }); g.fill('evenodd'); }

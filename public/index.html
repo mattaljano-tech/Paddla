@@ -547,7 +547,11 @@ async function findPassages2(){
     const pts=[]; for(let i=0;i<pc.pts.length;i++){ if(i){ const [ax,ay]=pc.pts[i-1],[bx,by]=pc.pts[i], L2=Math.hypot(bx-ax,by-ay), st=Math.max(1,Math.ceil(L2/2)); for(let k=1;k<st;k++) pts.push([ax+(bx-ax)*k/st, ay+(by-ay)*k/st]); } pts.push(pc.pts[i]); }
     for(const p of pts){ const c=compAt(p[0],p[1]); if(c>=0&&(rc<0||c===rc)){ run.push(p); rc=c; } else { flush(); rc=-1; if(c>=0){ run=[p]; rc=c; } } } flush(); }
   let nd=0;
-  for(const [c,o] of byComp){ const m=good[c]*mpp/2.2; const narrow=o.c==='stream'; if(m<20||m>(narrow?3500:8000)) continue; nd++;
+  for(const [c,o] of byComp){ const m=good[c]*mpp/2.2; const narrow=o.c==='stream'; if(m<20||m>(narrow?3500:8000)) continue;
+    if(narrow){ // raka bäckar är nästan alltid grävda diken eller grovt inritade – en naturlig bäck slingrar sig
+      let path=0, chord=0; for(const r of o.runs){ for(let i=1;i<r.length;i++) path+=map.distance(r[i-1],r[i]); chord+=map.distance(r[0],r.at(-1)); }
+      if(m>150 && path/Math.max(1,chord)<1.12) continue; }
+    nd++;
     const typ={canal:'Kanal',river:'Å eller älv',stream:'Smal bäck'}[o.c]||'Vattendrag', L_=m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
     const tip= narrow
       ? `<b>Smal bäck${o.name?' – '+esc(o.name):''}</b><br>Förbinder två sjöar · ca ${L_}<br><small>I kartan räknas den som bäck (smal), men en del bäckar mellan sjöar går fint att paddla, särskilt vår och försommar. Zooma in i satellitbilden: syns öppet vatten mellan träden är det ett gott tecken. Räkna med grunda partier, stenar eller ett träd att dra över.</small>`

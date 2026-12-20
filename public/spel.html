@@ -279,7 +279,7 @@ function terrainMaterial(tex){
         if(uOuter>.5){ float ed=min(uSize.x*.5-abs(vW.x),uSize.y*.5-abs(vW.y)); if(hash(floor(gl_FragCoord.xy))>smoothstep(80.,700.,ed)) discard; }
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
-        float water=smoothstep(.42,.58,m1.r+ (n2-.5)*.08)*(1.-smoothstep(.15,.9,vH-vWL));
+        float water=smoothstep(.44,.56,m1.r+(n2-.5)*.06+(n3-.5)*.03)*(1.-smoothstep(2.5,8.,vH-vWL));   // strandlinjen följer kartan, inte rutnätet
         float slope=1.-clamp(vWN.y,0.,1.);
         vec3 meadow=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n);
         meadow=mix(meadow,vec3(.40,.56,.27),n2*.5);

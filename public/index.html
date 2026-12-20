@@ -623,7 +623,8 @@ async function expOpen(){
   EXP.on=true; $('tExp').classList.add('on'); $('expBar').hidden=false; gWater.clearLayers();
   if(!EXP.feats){ try{ EXP.feats=(await (await fetch('lan.geojson')).json()).features; }catch(e){ EXP.feats=[]; } }
   EXP.g.clearLayers().addTo(map);
-  const lanOf=w=>{ const f=EXP.feats.find(f=>inFeat(wPos(w),f)); return f?f.properties.name:null; };
+  const dist2=(pt,f)=>{ const g=f.geometry, polys=g.type==='Polygon'?[g.coordinates]:g.coordinates; let m=1e9; polys.forEach(p=>p[0].forEach(([x,y])=>{ const d=(y-pt[0])**2+((x-pt[1])*.5)**2; if(d<m) m=d; })); return m; };
+  const lanOf=w=>{ const pt=wPos(w); let f=EXP.feats.find(f=>inFeat(pt,f)); if(!f) f=EXP.feats.reduce((b,f)=>dist2(pt,f)<dist2(pt,b)?f:b); return f?f.properties.name:null; };
   WATERS.forEach(w=>w.lan=w.lan||lanOf(w));
   EXP.feats.forEach(f=>{ const n=f.properties.name, cnt=WATERS.filter(w=>w.lan===n).length;
     const lay=L.geoJSON(f,{style:{color:'#fff',weight:1.2,opacity:.8,fillColor:'#13242e',fillOpacity:cnt?.12:.3}}).addTo(EXP.g);

@@ -7,8 +7,8 @@ import * as THREE from 'three';
 export const FOTON = [
   { id:'fram',  namn:'Solnedgång rakt över vattnet', mood:'kväll' },
   { id:'sida',  namn:'Solnedgång snett åt sidan',    mood:'kväll' },
-  { id:'bakom', namn:'Kvällsljus bakom er',          mood:'kväll' },
-  { id:'regn',  namn:'Mulen och regnig kväll',       mood:'regn' },
+  { id:'bakom', namn:'Solen bakom er',          mood:'kväll' },
+  { id:'regn',  namn:'Mulet och regnigt',       mood:'regn' },
 ];
 
 const VS=`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
@@ -16,7 +16,7 @@ const FS=`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tPhoto, tPhoto2, tMask, tPit; uniform float uFlip, uHasPit;
-uniform vec2 uView, uImg; uniform float uPan, uT, uEve, uRain, uHor, uWind;
+uniform vec2 uView, uImg; uniform float uPan, uT, uEve, uRain, uHor, uWind, uMix, uLate;
 uniform vec3 uFire; uniform float uToon; uniform vec2 uSun; uniform float uSunOn, uPitA;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -41,7 +41,7 @@ void main(){
   d+=m.g*hi*uWind*gust*vec2(sin(t*1.7+iy.y*40.+n2(iy*9.)*6.)*.0014, cos(t*1.3+iy.x*30.)*.0007);
   // hängmattor, duk och kläder gungar sakta
   d+=m.b*uWind*vec2(sin(t*.9)*.0022+sin(t*2.3+iy.x*20.)*.0006, sin(t*.9+1.3)*.0009);
-  float tw=smoothstep(.05,.75,uEve); vec3 c=mix(texture2D(tPhoto,uv+d).rgb, texture2D(tPhoto2,uv+d).rgb, tw);
+  vec3 c=mix(texture2D(tPhoto,uv+d).rgb, texture2D(tPhoto2,uv+d).rgb, uMix);
   // glitter i solgatan
   if(uSunOn>0.){ float lum=dot(c,vec3(.3,.59,.11)); float sp=pow(n2(vec2(iy.x*900.,iy.y*2600.)+vec2(0.,t*4.)),14.);
     float lane=exp(-pow((iy.x-uSun.x)*9.,2.)); c+=wat*sp*smoothstep(.55,.9,lum)*lane*vec3(2.,1.7,1.2)*(1.-uEve*.8); }
@@ -71,7 +71,7 @@ void main(){
   }
   // kvällen går: mörkare, blåare, mindre färg
   float L=dot(c,vec3(.3,.59,.11));
-  float late=smoothstep(.75,1.,uEve); c*=mix(1.,.62,late); c=mix(c,c*vec3(.78,.86,1.22),late);
+  float late=uLate; c*=mix(1.,.62,late); c=mix(c,c*vec3(.78,.86,1.22),late);
   // himlen djupnar och några stjärnor
   float sky=m.a*(1.-m.b);
   c=mix(c, c*vec3(.55,.6,.95), sky*uEve*.5);
@@ -97,7 +97,7 @@ void main(){
     float v=(1.-f.y)*.5 - abs(f.x+sway)*.85 - (n2_-.4)*.8*f.y - max(0.,sin(f.x*9.+n*5.-t*1.3))*.12*f.y;
     float a=smoothstep(0.,.07,v)*smoothstep(-.12,.04,f.y);
     vec3 fc=mix(vec3(.95,.18,.02),vec3(1.,.55,.08),smoothstep(.03,.18,v)); fc=mix(fc,vec3(1.,.86,.45),smoothstep(.16,.33,v)); fc=mix(fc,vec3(1.,.98,.9),smoothstep(.32,.5,v));
-    c=mix(c,c*.5+fc*1.25,a*smoothstep(.0,.2,v+.05)*.85); c+=fc*a*.35; }
+    float dayK=.5+.5*uEve; c=mix(c,c*.5+fc*1.25,a*smoothstep(.0,.2,v+.05)*.85*dayK); c+=fc*a*.35*dayK*dayK; }
   // gnistor
   for(int i=0;i<14;i++){ float fi=float(i), ph=fract(t*.32+h21(vec2(fi,3.)));
     vec2 sp=fp+vec2((h21(vec2(fi,1.))-.5)*fw*.5+sin(ph*6.+fi)*fw*.12, -fw*ia*(.25+ph*2.4));
@@ -119,25 +119,29 @@ void main(){
 export function makeFotoLager(renderer){
   const TL=new THREE.TextureLoader(), scene=new THREE.Scene(), cam=new THREE.Camera();
   const U={ tPhoto:{value:null}, tMask:{value:null}, tPit:{value:null}, uView:{value:new THREE.Vector2(1,1)}, uImg:{value:new THREE.Vector2(16,9)},
-    uPan:{value:.5}, uT:{value:0}, uEve:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
+    uPan:{value:.5}, uT:{value:0}, uEve:{value:0}, uMix:{value:0}, uLate:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
     uSun:{value:new THREE.Vector2(.5,.4)}, uToon:{value:1}, tPhoto2:{value:null}, uFlip:{value:0}, uHasPit:{value:0}, uSunOn:{value:0}, uPitA:{value:395/611} };
   const mat=new THREE.ShaderMaterial({ vertexShader:VS, fragmentShader:FS, uniforms:U, depthTest:false, depthWrite:false });
   const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat); q.frustumCulled=false; scene.add(q);
   
   const cache={}; let cur=null, ready=false;
   let INFO=null; const infoP=fetch('foto/kv/info.json').then(r=>r.json()).then(j=>INFO=j).catch(()=>INFO={});
+  const TIDER=['morgon','dag','guld','bla'];
   function load(i,flip=false){ const F=FOTON[i]; cur=F; ready=false; U.uFlip.value=flip?1:0;
-    const go=(a,b,mk)=>{ if(cur!==F) return; const I=(INFO&&INFO[F.id])||{fire:[.4,.6,.25],hor:.43,sun:null};
-      U.tPhoto.value=a; U.tPhoto2.value=b; U.tMask.value=mk; U.uImg.value.set(a.image.width,a.image.height);
+    const key=F.id; if(!cache[key]) cache[key]={tex:{},mask:null};
+    const C=cache[key];
+    const go=()=>{ if(cur!==F||!C.mask||!C.tex.guld||!C.tex.bla) return; const I=(INFO&&INFO[F.id])||{fire:[.4,.6,.25],hor:.43,sun:null};
+      U.tMask.value=C.mask; U.uImg.value.set(C.tex.guld.image.width,C.tex.guld.image.height);
       U.uFire.value.set(...I.fire); U.uHor.value=I.hor; U.uSunOn.value=I.sun&&F.id!=='regn'?1:0; if(I.sun) U.uSun.value.set(...I.sun); U.uPan.value=.5; ready=true; };
-    const key=F.id; if(cache[key]) return go(...cache[key]);
-    const t=[], n={c:0}; const done=()=>{ if(++n.c===3) infoP.then(()=>{ cache[key]=t; go(...t); }); };
-    const ld=(u,k,srgb)=>TL.load(u,x=>{ x.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; x.minFilter=THREE.LinearFilter; x.generateMipmaps=false; t[k]=x; done(); });
-    ld(`foto/kv/${key}_guld.jpg`,0,true); ld(`foto/kv/${key}_bla.jpg`,1,true); ld(`foto/kv/mask_${key}.png`,2,false);
+    const ld=(u,cb,srgb)=>TL.load(u,x=>{ x.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; x.minFilter=THREE.LinearFilter; x.generateMipmaps=false; cb(x); infoP.then(go); });
+    if(!C.mask) ld(`foto/kv/mask_${key}.png`,x=>C.mask=x,false);
+    TIDER.forEach(t=>{ if(!C.tex[t]) ld(`foto/kv/${key}_${t}.jpg`,x=>C.tex[t]=x,true); });
+    go();
   }
   return {
     FOTON, load, get info(){return INFO;}, get cur(){return cur;}, get ready(){return ready;}, U,
-    render(dt,{eve=0,rain=0,wind=1}={}){ U.uT.value+=dt; U.uEve.value+=(eve-U.uEve.value)*Math.min(1,dt*3); U.uRain.value=rain; U.uWind.value=wind;
+    render(dt,{eve=0,rain=0,wind=1,a='guld',b='bla',mix=0,late=0}={}){ const C=cur&&cache[cur.id]; if(C){ const A=C.tex[a]||C.tex.guld, B=C.tex[b]||C.tex.bla||A; U.tPhoto.value=A; U.tPhoto2.value=B; }
+      U.uMix.value=mix; U.uLate.value+=(late-U.uLate.value)*Math.min(1,dt*3); U.uT.value+=dt; U.uEve.value+=(eve-U.uEve.value)*Math.min(1,dt*3); U.uRain.value=rain; U.uWind.value=wind;
       const s=renderer.getSize(new THREE.Vector2()); U.uView.value.copy(s); renderer.render(scene,cam); },
     pan(dx){ U.uPan.value=Math.min(1,Math.max(0,U.uPan.value+dx)); }
   };

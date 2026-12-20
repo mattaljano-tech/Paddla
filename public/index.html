@@ -490,7 +490,7 @@ async function showLakes(){
         if(cur.length>1) rings.push(cur); } }
       lakeCache.set(k,rings); return rings; }catch(e){ return []; } }));
   gLakes.clearLayers();
-  for(const rings of lays) for(const r of rings) L.polyline(r,{renderer:lakeR,color:'#7dd3fc',weight:1,opacity:.8,interactive:false}).addTo(gLakes);
+  for(const rings of lays) for(const r of rings) L.polyline(r,{renderer:lakeR,color:OC(),weight:1,opacity:.8,interactive:false}).addTo(gLakes);
 }
 
 
@@ -506,7 +506,7 @@ async function lakeInfo(ll){
     if(!res||!res.n){ flash('Här finns inget vatten – tryck mitt i en sjö'); return; }
     // visa sjön som en lätt ifylld yta med tunn kant
     gLake.addLayer(L.imageOverlay(res.url,res.bounds,{opacity:1,interactive:false}));
-    gLake.addLayer(L.polyline(res.segs,{color:'#7dd3fc',weight:1.6,opacity:.95,interactive:false,renderer:L.canvas()}));
+    gLake.addLayer(L.polyline(res.segs,{color:OC(),weight:li===0?1.6:2.2,opacity:.95,interactive:false,renderer:L.canvas()}));
     const km2=res.area, omk=res.perim, name=res.name;
     let html=`<b>${esc(name||'Namnlös sjö')}</b><br>Yta: ${km2<1?Math.round(km2*100):String(Math.round(km2*10)/10).replace('.',',')} ${km2<1?'hektar':'km²'}<br>Strandlinje: ca ${omk<10?omk.toFixed(1).replace('.',','):Math.round(omk)} km<br>Längd: ca ${res.len.toFixed(1).replace('.',',')} km`;
     html+=`<div id="lakeMore"><small>Letar djup…</small></div>`;
@@ -597,7 +597,10 @@ $('tDraw').onclick=()=>setMode(mode==='draw'?'look':'draw');
 $('tPark').onclick=()=>setMode('park');
 $('tNight').onclick=()=>setMode('night');
 $('tUndo').onclick=()=>{ if(undo.length){ S=JSON.parse(undo.pop()); update(); } };
-$('tLayer').onclick=()=>{ map.removeLayer(LAYERS[li].l); li=(li+1)%LAYERS.length; LAYERS[li].l.addTo(map); flash(LAYERS[li].name); };
+// kanten runt sjöar: ljusblå på satellit, mörkblå på de ljusa kartorna där vattnet redan är ljusblått
+const OC=()=>li===0?'#7dd3fc':'#0b3a8c';
+function recolorOutlines(){ [gWater,gLake,gLakes].forEach(g=>g&&g.eachLayer(function st(l){ if(l.eachLayer) l.eachLayer(st); else if(l.setStyle) l.setStyle({color:OC(),weight:li===0?1.6:2.2}); })); }
+$('tLayer').onclick=()=>{ map.removeLayer(LAYERS[li].l); li=(li+1)%LAYERS.length; LAYERS[li].l.addTo(map); flash(LAYERS[li].name); recolorOutlines(); };
 let ft; function flash(t){ $('hint').textContent=t; clearTimeout(ft); ft=setTimeout(()=>$('hint').textContent=hints[mode]||'',1600); }
 
 map.on('click',e=>{
@@ -664,7 +667,7 @@ const isWater=f=>{ const p=f.properties||{}; return /water|waterway/.test(p.cate
 const TYPES={lake:'Sjö',water:'Sjö',river:'Älv / å',stream:'Bäck',canal:'Kanal',reservoir:'Damm',bay:'Vik',strait:'Sund'};
 function showWater(f,fit=true){
   gWater.clearLayers();
-  const lay=L.geoJSON(f,{style:{color:'#7dd3fc',weight:1.5,opacity:.95,fillColor:'#38bdf8',fillOpacity:.06},interactive:false}).addTo(gWater);
+  const lay=L.geoJSON(f,{style:{color:OC(),weight:li===0?1.5:2.2,opacity:.95,fillColor:'#38bdf8',fillOpacity:.06},interactive:false}).addTo(gWater);
   if(fit) map.flyToBounds(lay.getBounds(),{padding:[40,40],maxZoom:13,duration:1});
 }
 async function findWater(q,auto,fit=true){

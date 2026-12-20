@@ -561,7 +561,7 @@ async function findPassages2(){
       else { L.polyline(r,{color:'#fff',weight:8,opacity:.9,interactive:false}).addTo(gPass); L.polyline(r,{color:'#ff8a00',weight:4.5,opacity:1,dashArray:'8 6',bubblingMouseEvents:false}).bindPopup(tip).addTo(gPass); } }
     const longest=o.runs.reduce((a,r)=>r.length>a.length?r:a,[]), mid=longest[Math.floor(longest.length/2)];
     if(mid && !narrow) L.marker(mid,{icon:L.divIcon({className:'passlbl',html:'⇄',iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(tip).addTo(gPass); }
-  dbg(`bitar ${pieces.length}, komponenter ${nc}, passager ${nd}`);
+  dbg(`bitar ${pieces.length} [${[...new Set(pieces.map(p=>p.c))].join(',')}], komp ${nc}, bra ${good.filter(x=>x).length}, passager ${nd}`);
 }
 map.on('moveend',()=>{ clearTimeout(passT); passT=setTimeout(findPassages,400); });
 setTimeout(findPassages,1500);
@@ -646,6 +646,7 @@ async function lakeFacts(name,ll){
   }catch(e){ return '<small>Djup: kunde inte hämtas just nu.</small>'; }
 }
 
+if(/^#at=/.test(location.hash)){ const [a,b,z]=location.hash.slice(4).split(',').map(Number); setTimeout(()=>map.setView([a,b],z||14),1800); }
 if(/^#lake=/.test(location.hash)){ const [a,b]=location.hash.slice(6).split(',').map(Number); setTimeout(()=>{ map.setView([a,b],11); lakeInfo(L.latLng(a,b)); },1500); }
 function showPoi(){
   const r=lastR; gPoi.clearLayers(); if(!r||r.P.length<2) return;

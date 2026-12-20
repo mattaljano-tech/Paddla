@@ -47,6 +47,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 #expList button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
 .lanlbl{background:none;border:0;box-shadow:none;color:#fff;font-weight:800;font-size:12px;text-shadow:0 1px 3px #000,0 0 6px #000}
 .passlbl{background:#ff8a00;color:#fff;border:2px solid #fff;border-radius:50%;font:800 13px/18px system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35),0 1px 4px rgba(0,0,0,.4)}#tMe{font-size:22px}#tMe.on{background:#1a73e8;color:#fff}
 </style>
 </head>
 <body>
@@ -72,6 +73,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tUndo" title="Ångra">↶</button>
   <button id="tLayer" title="Byt kartlager">Lager</button>
   <button id="tExp" title="Utforska paddelvatten per län">Län</button>
+  <button id="tMe" title="Visa var jag är" aria-label="Visa var jag är">◎</button>
   <button id="tSim" title="Simulera turen">▶</button>
   <button id="t3d" title="Paddla i 3D">3D</button>
 </div>
@@ -495,6 +497,20 @@ async function showLakes(){
 }
 
 
+// --- Min position, som i Google Maps ---
+let meWatch=null, meDot=null, meAcc=null, meFollow=false;
+$('tMe').onclick=()=>{
+  if(!navigator.geolocation){ flash('Telefonen ger ingen position'); return; }
+  if(meWatch!==null && meDot){ meFollow=true; map.flyTo(meDot.getLatLng(),Math.max(map.getZoom(),14)); return; }
+  flash('Letar din position…'); meFollow=true;
+  meWatch=navigator.geolocation.watchPosition(p=>{ const ll=[p.coords.latitude,p.coords.longitude], acc=p.coords.accuracy;
+    if(!meDot){ meAcc=L.circle(ll,{radius:acc,color:'#1a73e8',weight:1,fillColor:'#1a73e8',fillOpacity:.12,interactive:false}).addTo(map);
+      meDot=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="medot"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:2000}).bindPopup(()=>`<b>Du är här</b><br>±${Math.round(acc)} m`).addTo(map); }
+    else { meDot.setLatLng(ll); meAcc.setLatLng(ll).setRadius(acc); }
+    $('tMe').classList.add('on'); if(meFollow){ map.flyTo(ll,Math.max(map.getZoom(),14),{duration:.8}); meFollow=false; } },
+  e=>{ flash(e.code===1?'Tillåt platsåtkomst för sidan i webbläsaren':'Kunde inte hitta din position'); navigator.geolocation.clearWatch(meWatch); meWatch=null; },
+  {enableHighAccuracy:true,maximumAge:5000,timeout:20000}); };
+
 // --- Passager: bäckar, kanaler och smala sund som förbinder två vatten ---
 const gPass=L.layerGroup().addTo(map), passCache=new Map(); let passT=null, passKey='';
 async function findPassages(){ try{ await findPassages2(); }catch(e){ if(location.search.includes('dbg')) $('hint').textContent='FEL: '+e.message; } }
@@ -561,7 +577,22 @@ async function findPassages2(){
       else { L.polyline(r,{color:'#fff',weight:8,opacity:.9,interactive:false}).addTo(gPass); L.polyline(r,{color:'#ff8a00',weight:4.5,opacity:1,dashArray:'8 6',bubblingMouseEvents:false}).bindPopup(tip).addTo(gPass); } }
     const longest=o.runs.reduce((a,r)=>r.length>a.length?r:a,[]), mid=longest[Math.floor(longest.length/2)];
     if(mid && !narrow) L.marker(mid,{icon:L.divIcon({className:'passlbl',html:'⇄',iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(tip).addTo(gPass); }
-  dbg(`bitar ${pieces.length} [${[...new Set(pieces.map(p=>p.c))].join(',')}], komp ${nc}, bra ${good.filter(x=>x).length}, passager ${nd}`);
+  // smala sund: där en å/kanal går genom vatten som bara är några tiotal meter brett
+  let nn=0;
+  for(const pc of pieces){ if(!/river|canal/.test(pc.c)) continue;
+    const pts=[]; for(let i=0;i<pc.pts.length;i++){ if(i){ const [ax,ay]=pc.pts[i-1],[bx,by]=pc.pts[i], L2=Math.hypot(bx-ax,by-ay), st=Math.max(1,Math.ceil(L2/2)); for(let k=1;k<st;k++) pts.push([ax+(bx-ax)*k/st, ay+(by-ay)*k/st]); } pts.push(pc.pts[i]); }
+    const width=i=>{ const a=pts[Math.max(0,i-2)], b=pts[Math.min(pts.length-1,i+2)]; let dx=b[0]-a[0], dy=b[1]-a[1]; const l=Math.hypot(dx,dy)||1; const nx=-dy/l, ny=dx/l, [px,py]=pts[i];
+      const at=(x,y)=>{ x=Math.round(x); y=Math.round(y); return x>=0&&y>=0&&x<Wd&&y<Hd&&isW(y*Wd+x); };
+      if(!at(px,py)) return -1; let w=0; for(const sg of [1,-1]) for(let k=1;k<120;k++){ if(!at(px+nx*k*sg,py+ny*k*sg)){ w+=k; break; } if(k===119) w+=200; } return w*mpp; };
+    let run=[];
+    const flush=()=>{ if(run.length>1){ let L2=0; for(let k=1;k<run.length;k++) L2+=ds2(run[k],run[k-1]); const m=L2*mpp;
+        if(m>=40){ nn++; const ll=run.map(toLL), L_=m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+          const tip=`<b>Smalt sund${pc.name?' – '+esc(pc.name):''}</b><br>${pc.c==='canal'?'Kanal':'Å'} genom en smal passage · ca ${L_}<br><small>Smalt vatten mellan två bredare delar – ofta vass och ibland en bro eller trumma. Brukar gå att paddla.</small>`;
+          L.polyline(ll,{color:'#fff',weight:8,opacity:.9,interactive:false}).addTo(gPass); L.polyline(ll,{color:'#ff8a00',weight:4.5,dashArray:'8 6',bubblingMouseEvents:false}).bindPopup(tip).addTo(gPass);
+          L.marker(ll[Math.floor(ll.length/2)],{icon:L.divIcon({className:'passlbl',html:'⇄',iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(tip).addTo(gPass); } } run=[]; };
+    const ds2=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+    for(let i=0;i<pts.length;i++){ const w=width(i); if(w===-1? run.length>0 : w<70) run.push(pts[i]); else flush(); } flush(); }
+  dbg(`smala ${nn}, bitar ${pieces.length} [${[...new Set(pieces.map(p=>p.c))].join(',')}], komp ${nc}, bra ${good.filter(x=>x).length}, passager ${nd}`);
 }
 map.on('moveend',()=>{ clearTimeout(passT); passT=setTimeout(findPassages,400); });
 setTimeout(findPassages,1500);

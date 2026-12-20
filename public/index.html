@@ -497,7 +497,8 @@ async function showLakes(){
 
 // --- Passager: bäckar, kanaler och smala sund som förbinder två vatten ---
 const gPass=L.layerGroup().addTo(map), passCache=new Map(); let passT=null, passKey='';
-async function findPassages(){
+async function findPassages(){ try{ await findPassages2(); }catch(e){ if(location.search.includes('dbg')) $('hint').textContent='FEL: '+e.message; } }
+async function findPassages2(){
   const DBG=location.search.includes('dbg'), dbg=t=>{ if(DBG) $('hint').textContent=t; };
   const zm=map.getZoom(); dbg('pass z'+zm); if(zm<12){ gPass.clearLayers(); passKey=''; return; }
   try{

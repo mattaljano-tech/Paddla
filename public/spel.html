@@ -18,7 +18,7 @@ button{font:inherit;cursor:pointer}
 #hud{margin-left:auto;text-align:right;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 #hud b{display:block;font-size:28px;font-weight:800;line-height:1}
 #hud span{font-weight:600;font-size:14px}
-#mini{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 86px);width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.3);background:#cfe9d0}
+#mini{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 186px);width:108px;height:108px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.3);background:#cfe9d0}
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);flex-wrap:wrap}
 #bar button{border:0;border-radius:24px;min-height:48px;padding:0 18px;font-weight:800;background:rgba(255,255,255,.92);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.2)}
 #bar button.on{background:var(--route);color:#fff}
@@ -496,14 +496,59 @@ function animatePaddler(k,t,on){
   }
 }
 
-function wakeMesh(){
-  const c=document.createElement('canvas'); c.width=128; c.height=256; const k=c.getContext('2d');
-  const gr=k.createLinearGradient(0,0,0,256); gr.addColorStop(0,'rgba(255,255,255,.0)'); gr.addColorStop(.15,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)');
-  k.strokeStyle=gr; k.lineWidth=7; k.filter='blur(2px)';
-  k.beginPath(); k.moveTo(64,10); k.lineTo(6,256); k.moveTo(64,10); k.lineTo(122,256); k.stroke();
-  const t=new THREE.CanvasTexture(c);
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(6,16),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.6,depthWrite:false,fog:true}));
-  m.rotation.x=-Math.PI/2; m.rotation.z=-Math.PI/2; m.position.set(-9,.06,0); return m;
+// Kölvatten: V-vågor, skum bakom aktern, ring där skrovet möter vattnet och plask från paddeltagen.
+function wakeMesh(kind){
+  const HL=kind==='kajak'?2.45:1.9, HW=kind==='kajak'?.33:.42, L=38, Wd=20;
+  const g=new THREE.PlaneGeometry(L,Wd,1,1); g.rotateX(-Math.PI/2); g.translate(-L/2+HL+2.5,0,0);
+  const u={uT:{value:0},uSpd:{value:0},uHull:{value:new THREE.Vector2(HL,HW)},uSide:{value:kind==='kajak'?.95:.62},uFog:{value:new THREE.Color()}};
+  const m=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,u]),transparent:true,depthWrite:false,fog:true,
+    vertexShader:`varying vec2 vP; #include <fog_pars_vertex>
+      void main(){ vP=position.xz; vec4 mvPosition=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`.replace('#include <fog_pars_vertex>','\n#include <fog_pars_vertex>\n'),
+    fragmentShader:`varying vec2 vP; uniform float uT,uSpd,uSide; uniform vec2 uHull; #include <fog_pars_fragment>
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      float ring(vec2 p,vec2 c,float r,float w){ return exp(-pow((length(p-c)-r)/w,2.)); }
+      void main(){
+        vec2 p=vP; float b=uHull.x-p.x;               // meter bakom fören
+        float foam=0., shade=0.;
+        // skrovets kontakt med vattnet: skumkant och mörkare vatten närmast
+        float e=length(vec2(p.x/uHull.x,p.y/uHull.y));
+        if(e<.97) discard;
+        foam+=exp(-pow((e-1.)*7.,2.))*(.45+.35*n(p*9.+uT*3.))*(.6+.6*uSpd);
+        shade+=exp(-pow((e-1.)*2.5,2.))*.6;
+        // bogvåg
+        foam+=uSpd*exp(-pow((p.x-uHull.x+.1)*3.,2.))*exp(-pow(abs(p.y)-uHull.y*.6,2.)*30.)*.5;
+        if(b>0.){
+          float tn=.354, arm=abs(abs(p.y)-uHull.y-b*tn), w=.12+b*.035, fade=exp(-b/16.);
+          // V-armarna med små krusningar längs kanten
+          float armF=exp(-arm*arm/(w*w))*fade*uSpd*smoothstep(.15,.85,n(vec2(b*1.3-uT*1.6,p.y*2.5))+.25)*.8;
+          foam+=armF;
+          // tvärgående vågor inne i V:et
+          float inside=smoothstep(.6,-1.8,abs(p.y)-uHull.y-b*tn)*smoothstep(0.,2.,b);
+          float tw=sin(b*2.6-uT*5.2)*inside*exp(-b/10.)*uSpd;
+          shade+=max(0.,-tw)*.3; foam+=max(0.,tw)*.05;
+          // skummig virvel rakt bakom aktern
+          float bs=b-2.*uHull.x; if(bs>0.){ float cw=.25+bs*.06;
+            foam+=exp(-p.y*p.y/(cw*cw))*exp(-bs/5.)*uSpd*smoothstep(.35,.8,n(vec2(bs*1.6-uT*1.2,p.y*4.)))*.9; }
+        }
+        // plask och ringar från paddeltagen, varannan sida
+        float per=.75, k=floor(uT/per), age=fract(uT/per)*per, side=mod(k,2.)*2.-1.;
+        vec2 c=vec2(uHull.x*.25-age*.9*uSpd, side*uSide);
+        foam+=uSpd*ring(p,c,.08+age*.9,.05+age*.05)*(1.-age/per)*.9;
+        foam+=uSpd*exp(-dot(p-c,p-c)*18.)*smoothstep(.35,0.,age)*.9;
+        float age2=age+per; vec2 c2=vec2(uHull.x*.25-age2*.9*uSpd,-side*uSide);
+        foam+=uSpd*ring(p,c2,.08+age2*.9,.06+age2*.05)*(1.-age2/(2.*per))*.45;
+        // stilla: små ringar runt brädan när man ligger och guppar
+        foam+=(1.-uSpd)*exp(-pow((e-1.25-fract(uT*.25)*1.2)*3.,2.))*(1.-fract(uT*.25))*.25;
+        foam=clamp(foam,0.,1.); shade=clamp(shade,0.,1.)*(1.-foam);
+        float a=clamp(foam*.85+shade*.22,0.,.92);
+        vec3 col=mix(vec3(.02,.07,.11),vec3(.93,.96,.97),foam/(foam+shade*.26+1e-4));
+        gl_FragColor=vec4(col,a);
+        #include <fog_fragment>
+      }`.replace(/#include <fog_pars_fragment>/,'\n#include <fog_pars_fragment>\n')});
+  const mesh=new THREE.Mesh(g,m); mesh.renderOrder=2; mesh.userData.u=m.uniforms; return mesh;
 }
 
 function ribbon(points,width,color,opacity){
@@ -883,8 +928,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const rib=ribbon(pts,.35,'#ff2f97',.35); scene.add(rib); const ribFar=ribbon(pts.map(v=>v.clone().setY(v.y+.5)),28,'#ff2f97',.7); ribFar.visible=false; scene.add(ribFar);
 
   window.CRAFT=cfg.craft||'kajak'; const CRAFT=window.CRAFT, mkBoat=c=>CRAFT==='sup'? sup(c) : kayak();
-  let boat=glBoat(CRAFT,'Mathias'); if(!boat) boat=mkBoat('#2aa6a0'); scene.add(boat); boat.add(wakeMesh());
-  let buddy=glBoat(CRAFT,'Kompis',CRAFT==='sup'?'#e0703a':'#3f8f4f'); if(!buddy){ buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); } scene.add(buddy); buddy.add(wakeMesh());
+  let boat=glBoat(CRAFT,'Mathias'); if(!boat) boat=mkBoat('#2aa6a0'); scene.add(boat); const wakeA=wakeMesh(CRAFT); scene.add(wakeA);
+  let buddy=glBoat(CRAFT,'Kompis',CRAFT==='sup'?'#e0703a':'#3f8f4f'); if(!buddy){ buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); } scene.add(buddy); const wakeB=wakeMesh(CRAFT); scene.add(wakeB);
   const MP=boat.userData.person, KP=buddy.userData.person;
   const totM=level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
 
@@ -1060,12 +1105,14 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       const hd=u2>u? Math.atan2(-(b.z-a.z),b.x-a.x) : Math.atan2(-tq.z,tq.x);
       return {x:a.x,z:a.z,hd}; };
     const B1=place(boat,t,0,1);
-    boat.position.set(B1.x,terrainY(B1.x,B1.z)+.02+Math.sin(tt*1.7)*.025,B1.z);
+    const wy1=terrainY(B1.x,B1.z); boat.position.set(B1.x,wy1-.035+Math.sin(tt*1.7)*.02,B1.z);
+    { const U1=wakeA.userData.u; U1.uT.value=tt; U1.uSpd.value+=((moving?1:0)-U1.uSpd.value)*Math.min(1,dt*1.5); wakeA.position.set(B1.x,wy1+.015,B1.z); wakeA.rotation.y=B1.hd; wakeA.visible=mode==='boat'; }
     const heading=B1.hd+(moving?Math.sin(tt*(CRAFT==='sup'?4.2:4.2))*.035:0); boat.rotation.set(Math.sin(tt*1.3)*.02,heading,Math.sin(tt*2.1)*.03+(moving?Math.sin(tt*3.2)*.04:0));
     if(MP){ MP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); if(KP) KP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); }
     else { animatePaddler(boat,tt,moving); boat.userData.P.visible=mode==='boat'; }
     { const tb=Math.min(1,t+9/totM), pb=level.curve.getPointAt(tb), tb2=level.curve.getTangentAt(tb), side=new THREE.Vector3(-tb2.z,0,tb2.x).multiplyScalar(4.5);
-      const B2=place(buddy,tb,2.1,.9); buddy.position.set(B2.x+side.x,terrainY(B2.x+side.x,B2.z+side.z)+.02+Math.sin(tt*1.5+1)*.025,B2.z+side.z); buddy.rotation.set(0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.03); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
+      const B2=place(buddy,tb,2.1,.9); const wy2=terrainY(B2.x+side.x,B2.z+side.z); buddy.position.set(B2.x+side.x,wy2-.035+Math.sin(tt*1.5+1)*.02,B2.z+side.z);
+      { const U2=wakeB.userData.u; U2.uT.value=tt+.37; U2.uSpd.value+=((moving?1:0)-U2.uSpd.value)*Math.min(1,dt*1.5); wakeB.position.set(B2.x+side.x,wy2+.015,B2.z+side.z); wakeB.rotation.y=B2.hd; wakeB.visible=mode==='boat'; } buddy.rotation.set(0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.03); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
 
     // tid och väder
     const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm;

@@ -159,6 +159,10 @@ async function loadVec(){
       if(L.landcover) for(let i=0;i<L.landcover.length;i++){ const f=L.landcover.feature(i); const c=f.properties.class; if(f.type!==3) continue;
         if(c==='wood') poly(fctx,f,L.landcover.extent); else if(c==='farmland'||c==='grass') poly(gctx,f,L.landcover.extent); }
       if(L.landuse) for(let i=0;i<L.landuse.length;i++){ const f=L.landuse.feature(i); if(f.type===3 && /residential|farm/.test(f.properties.class||'')) poly(gctx,f,L.landuse.extent); }
+      // bryggor
+      const Lt=L.transportation; if(Lt) for(let i=0;i<Lt.length;i++){ const f=Lt.feature(i); if(f.properties.class!=='pier') continue;
+        const toW=p=>{ const lon=(x+p.x/Lt.extent)/2**zv*360-180, nn=Math.PI-2*Math.PI*(y+p.y/Lt.extent)/2**zv; return toXZ(180/Math.PI*Math.atan(Math.sinh(nn)),lon); };
+        for(const g of f.loadGeometry()) PIERS.push({area:f.type===3, pts:g.map(toW)}); }
     }).catch(()=>{}).finally(()=>{ if(((x-X0*m)%m===0)&&((y-Y0*m)%m===0)) tick(); }));
   }
   await Promise.all(jobs);
@@ -279,7 +283,7 @@ function terrainMaterial(tex){
         if(uOuter>.5){ float ed=min(uSize.x*.5-abs(vW.x),uSize.y*.5-abs(vW.y)); if(hash(floor(gl_FragCoord.xy))>smoothstep(80.,700.,ed)) discard; }
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
-        float water=smoothstep(.44,.56,m1.r+(n2-.5)*.06+(n3-.5)*.03)*(1.-smoothstep(2.5,8.,vH-vWL));   // strandlinjen följer kartan, inte rutnätet
+        float water=smoothstep(.44,.56,m1.r+(n2-.5)*.06+(n3-.5)*.03)*(1.-smoothstep(1.,2.6,vH-vWL));   // strandlinjen följer kartan, men vattnet klättrar inte upp för backar
         float slope=1.-clamp(vWN.y,0.,1.);
         vec3 meadow=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n);
         meadow=mix(meadow,vec3(.40,.56,.27),n2*.5);
@@ -352,6 +356,25 @@ function buildTerrain(level,tex){
   return m;
 }
 
+// Bryggor från kartan: trädäck på stolpar strax över vattnet
+function buildPiers(){
+  if(!PIERS.length) return;
+  const deck=new THREE.MeshStandardMaterial({color:'#9a7b58',roughness:.9}), post=new THREE.MeshStandardMaterial({color:'#5b4632',roughness:.95});
+  const boxes=[], posts=[], dummy=new THREE.Object3D();
+  const surf=pts=>{ let m=1e9; for(const [x,z] of pts) m=Math.min(m,terrainY(x,z)); return m; };
+  for(const P of PIERS){ if(P.pts.length<2) continue;
+    if(P.area){ const y=surf(P.pts)+.55, sh=new THREE.Shape(P.pts.map(([x,z])=>new THREE.Vector2(x,-z)));
+      const g=new THREE.ExtrudeGeometry(sh,{depth:.22,bevelEnabled:false}); g.rotateX(-Math.PI/2); g.translate(0,y-.22,0);
+      const m=new THREE.Mesh(g,deck); m.castShadow=m.receiveShadow=true; scene.add(m);
+      for(let i=0;i<P.pts.length;i++){ const [x,z]=P.pts[i]; posts.push([x,y,z]); } continue; }
+    const y=surf(P.pts)+.55;
+    for(let i=1;i<P.pts.length;i++){ const [ax,az]=P.pts[i-1],[bx,bz]=P.pts[i], L=Math.hypot(bx-ax,bz-az); if(L<.3) continue;
+      boxes.push({x:(ax+bx)/2,z:(az+bz)/2,y,L,r:Math.atan2(bx-ax,bz-az)});
+      const n=Math.max(1,Math.round(L/2.4)); for(let k=0;k<=n;k++){ const t=k/n, px=ax+(bx-ax)*t, pz=az+(bz-az)*t, nx=Math.cos(Math.atan2(bx-ax,bz-az)), nz=-Math.sin(Math.atan2(bx-ax,bz-az)); posts.push([px+nx*.85,y,pz+nz*.85],[px-nx*.85,y,pz-nz*.85]); } }
+  }
+  if(boxes.length){ const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1.9,.18,1),deck,boxes.length); boxes.forEach((b,i)=>{ dummy.position.set(b.x,b.y-.09,b.z); dummy.rotation.set(0,b.r,0); dummy.scale.set(1,1,b.L+.1); dummy.updateMatrix(); im.setMatrixAt(i,dummy.matrix); }); im.castShadow=im.receiveShadow=true; scene.add(im); }
+  if(posts.length){ const im=new THREE.InstancedMesh(new THREE.CylinderGeometry(.08,.09,1.6,6),post,posts.length); posts.forEach(([x,y,z],i)=>{ dummy.position.set(x,y-.85,z); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); dummy.updateMatrix(); im.setMatrixAt(i,dummy.matrix); }); scene.add(im); }
+}
 function buildTrees(tex){
   buildCanopy(tex);
   if(GL.gran_sprite && GL.tall_sprite) return buildSpriteTrees(tex);
@@ -579,7 +602,7 @@ function tent(x,z,y){
 
 
 // ---------- Terränghöjd exakt som meshen ----------
-let TG=null, TREES=[];
+let TG=null, TREES=[]; const PIERS=[];
 function terrainY(x,z){
   if(!TG) { const [la,lo]=xzLL(x,z); return (elev(la,lo)-baseH)*EX; }
   const {segX,segZ,h}=TG, u=Math.max(0,Math.min(segX-1e-4,(x+W/2)/W*segX)), v=Math.max(0,Math.min(segZ-1e-4,(z+H/2)/H*segZ));
@@ -914,7 +937,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   baseH=Math.min(...R.map(p=>elev(p.lat,p.lon)));
   const level=routeLevel();
   const yAt=t=>{ const f=t*(level.prof.length-1), i=Math.floor(f), j=Math.min(level.prof.length-1,i+1); const h=level.prof[i].h+(level.prof[j].h-level.prof[i].h)*(f-i); return (h-1.2-baseH)*EX+.02; };
-  const terrain=buildTerrain(level,tex); buildTrees(tex); drawMiniBg();
+  const terrain=buildTerrain(level,tex); buildTrees(tex); buildPiers(); drawMiniBg();
   const skyMesh=buildSky(); skyMat=skyMesh.material; scene.add(skyMesh);
   const rain=rainMesh(), cloudList=clouds();
 

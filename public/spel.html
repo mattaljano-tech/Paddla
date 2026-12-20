@@ -165,7 +165,7 @@ async function loadVec(){
 }
 
 // ---------- Omvärlden: grov terräng runt om, så översikten kan visa hela sjön ----------
-let OUTER=null, outerBusy=false; const OUTERON={value:0};
+let OUTER=null, outerBusy=false, OUTPLANE=null; const OUTERON={value:0};
 async function buildOuter(){
   if(OUTER||outerBusy) return; outerBusy=true;
   const OW=Math.max(W*3.2,36000), OH=Math.max(H*3.2,36000);
@@ -199,6 +199,7 @@ async function buildOuter(){
   for(let pass=0;pass<4;pass++) for(let i=0;i<n;i++) if(wet[i]){ let m=hs[i]; for(const j of [i-1,i+1,i-cols,i+cols]) if(j>=0&&j<n&&wet[j]) m=Math.min(m,hs[j]); hs[i]=m; }
   for(let i=0;i<n;i++) pos.setY(i,(hs[i]-baseH)*EX - (wet[i]?2.2:1.5));
   g.computeVertexNormals();
+  { let mn=1e9; for(let i=0;i<n;i++) mn=Math.min(mn,pos.getY(i)); if(OUTPLANE) OUTPLANE.position.y=Math.min(-62,mn-40); }
   const mt=new THREE.CanvasTexture(msk); mt.colorSpace=THREE.NoColorSpace; mt.flipY=false;
   const m=new THREE.MeshStandardMaterial({color:'#fff',roughness:.95,metalness:0});
   m.onBeforeCompile=sh=>{
@@ -347,7 +348,7 @@ function buildTerrain(level,tex){
   TG={segX,segZ,h:Float32Array.from({length:n},(_,i)=>pos.getY(i))};
   const m=new THREE.Mesh(g,terrainMaterial(tex)); m.receiveShadow=true; scene.add(m);
   // mark utanför kartan
-  const out=new THREE.Mesh(new THREE.PlaneGeometry(200000,200000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#4c6b3c'})); out.position.y=-62; scene.add(out);
+  const out=new THREE.Mesh(new THREE.PlaneGeometry(200000,200000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#4c6b3c'})); out.position.y=-62; scene.add(out); OUTPLANE=out;
   return m;
 }
 

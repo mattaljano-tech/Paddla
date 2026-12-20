@@ -498,7 +498,8 @@ async function showLakes(){
 // --- Passager: bäckar, kanaler och smala sund som förbinder två vatten ---
 const gPass=L.layerGroup().addTo(map), passCache=new Map(); let passT=null, passKey='';
 async function findPassages(){
-  const zm=map.getZoom(); if(zm<12){ gPass.clearLayers(); passKey=''; return; }
+  const DBG=location.search.includes('dbg'), dbg=t=>{ if(DBG) $('hint').textContent=t; };
+  const zm=map.getZoom(); dbg('pass z'+zm); if(zm<12){ gPass.clearLayers(); passKey=''; return; }
   try{
     if(!VT){ const [a,b]=await Promise.all([import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')]); VT={VectorTile:a.VectorTile,Pbf:b.default}; }
     if(!TILEURL) TILEURL=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
@@ -506,7 +507,7 @@ async function findPassages(){
   const z=14, n=2**z, b=map.getBounds().pad(.15);
   const tx=lon=>Math.floor((lon+180)/360*n), ty=lat=>{ const r=lat*Math.PI/180; return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n); };
   const x0=tx(b.getWest()), x1=tx(b.getEast()), y0=ty(b.getNorth()), y1=ty(b.getSouth());
-  if((x1-x0+1)*(y1-y0+1)>40) return;
+  dbg('tiles '+(x1-x0+1)*(y1-y0+1)); if((x1-x0+1)*(y1-y0+1)>40) return;
   const key=[x0,x1,y0,y1].join(); if(key===passKey) return; passKey=key;
   const T=128, Wd=(x1-x0+1)*T, Hd=(y1-y0+1)*T, cv=document.createElement('canvas'); cv.width=Wd; cv.height=Hd; const g=cv.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff';
   const lines=[];
@@ -525,19 +526,20 @@ async function findPassages(){
     if(m){ lines[i]={...lines[i],pts:m,name:lines[i].name||lines[j].name}; lines.splice(j,1); merged=true; break outer; } } }
   const mpp=40075016*Math.cos(map.getCenter().lat*Math.PI/180)/(n*T);
   const toLL=([px,py])=>{ const X=x0+px/T, Y=y0+py/T, lon=X/n*360-180, m=Math.PI-2*Math.PI*Y/n; return [180/Math.PI*Math.atan(Math.sinh(m)),lon]; };
-  gPass.clearLayers();
+  gPass.clearLayers(); let nDrawn=0, nCand=0;
   for(const l of lines){ const P=l.pts; if(P.length<2) continue;
     // längs linjen: torrt i mitten men vatten i båda ändar = en passage
     let len=0, dry=0, wetN=0, firstWet=-1, lastWet=-1; for(let i=0;i<P.length;i++){ if(i) len+=ds(P[i],P[i-1]); const w=wet(...P[i]); if(w){ wetN++; if(firstWet<0) firstWet=i; lastWet=i; } }
     if(firstWet<0||lastWet===firstWet) continue;
     // hitta en torr sträcka mellan två våta punkter
     let best=null, segStart=null; for(let i=firstWet;i<=lastWet;i++){ const w=wet(...P[i]); if(!w && segStart===null) segStart=i-1; if(w && segStart!==null){ const seg=P.slice(segStart,i+1); let L2=0; for(let k=1;k<seg.length;k++) L2+=ds(seg[k],seg[k-1]); if(!best||L2>best.L) best={seg,L:L2}; segStart=null; } }
-    if(!best) continue; const m=best.L*mpp; if(m<25||m>6000) continue;
+    nCand++; if(!best) continue; const m=best.L*mpp; if(m<25||m>6000) continue;
     const ll=best.seg.map(toLL), typ={canal:'Kanal',river:'Å',stream:'Bäck',ditch:'Dike',drain:'Dike'}[l.c]||'Vattendrag';
     const tip=`<b>Passage${l.name?' – '+esc(l.name):''}</b><br>${typ} mellan två vatten · ca ${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km'}<br><small>${l.c==='stream'||l.c==='ditch'||l.c==='drain'?'Kan vara grund eller igenvuxen – kolla i satellitbilden.':'Brukar gå att paddla – se upp för broar och fall.'}</small>`;
     L.polyline(ll,{color:'#fff',weight:8,opacity:.9,interactive:false}).addTo(gPass);
     L.polyline(ll,{color:'#ff8a00',weight:4.5,opacity:1,dashArray:'8 6',bubblingMouseEvents:false}).bindPopup(tip).addTo(gPass);
-    const mid=ll[Math.floor(ll.length/2)]; L.marker(mid,{icon:L.divIcon({className:'passlbl',html:'⇄',iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(tip).addTo(gPass); }
+    nDrawn++; const mid=ll[Math.floor(ll.length/2)]; L.marker(mid,{icon:L.divIcon({className:'passlbl',html:'⇄',iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(tip).addTo(gPass); }
+  dbg(`linjer ${lines.length}, kandidater ${nCand}, ritade ${nDrawn}`);
 }
 map.on('moveend',()=>{ clearTimeout(passT); passT=setTimeout(findPassages,400); });
 setTimeout(findPassages,1500);

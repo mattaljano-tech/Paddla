@@ -990,12 +990,14 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const endStick=()=>{ stick.on=false; stick.x=stick.y=0; sEl.firstChild.style.transform=''; };
   sEl.addEventListener('pointerup',endStick); sEl.addEventListener('pointercancel',endStick);
   function moveStick(e){ const r=sEl.getBoundingClientRect(); let x=(e.clientX-r.left-r.width/2)/(r.width/2), y=(e.clientY-r.top-r.height/2)/(r.height/2); const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} stick.x=x; stick.y=y; sEl.firstChild.style.transform=`translate(${x*40}px,${y*40}px)`; }
-  addEventListener('pointerdown',e=>{ if(e.target.id!=='c') return; drag={x:e.clientX,y:e.clientY,yaw,pitch}; downAt={x:e.clientX,y:e.clientY,t:performance.now()}; });
-  addEventListener('pointermove',e=>{ if(drag && !pinch && mode==='camp' && fotoOn && FOTO){ FOTO.pan(-(e.clientX-(drag.px??drag.x))/innerWidth*1.2); drag.px=e.clientX; return; } if(drag && !pinch && overview){ const dx=e.clientX-(drag.px??drag.x), dy=e.clientY-(drag.py??drag.y); drag.px=e.clientX; drag.py=e.clientY;
+  const ptrs=new Set();
+  addEventListener('pointerdown',e=>{ if(e.target.id!=='c') return; ptrs.add(e.pointerId); if(ptrs.size>1){ drag=null; downAt=null; return; } drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId}; downAt={x:e.clientX,y:e.clientY,t:performance.now()}; });
+  addEventListener('pointercancel',e=>{ ptrs.delete(e.pointerId); drag=null; });
+  addEventListener('pointermove',e=>{ if(drag && drag.id!==e.pointerId) return; if(ptrs.size>1) return; if(drag && !pinch && mode==='camp' && fotoOn && FOTO){ FOTO.pan(-(e.clientX-(drag.px??drag.x))/innerWidth*1.2); drag.px=e.clientX; return; } if(drag && !pinch && overview){ const dx=e.clientX-(drag.px??drag.x), dy=e.clientY-(drag.py??drag.y); drag.px=e.clientX; drag.py=e.clientY;
       const k=Math.max(W,H)*ovZ*1.1/innerHeight, c=Math.cos(yaw), sn=Math.sin(yaw);
       ovC.x=Math.max(-W*1.5,Math.min(W*1.5,ovC.x+(-c*dx-sn*dy)*k)); ovC.y=Math.max(-H*1.5,Math.min(H*1.5,ovC.y+(sn*dx-c*dy)*k)); return; }
     if(drag && !pinch){ yaw=drag.yaw-(e.clientX-drag.x)*(mode==='camp'?.005:.008); if(mode==='camp') pitch=Math.max(-.5,Math.min(.35,drag.pitch-(e.clientY-drag.y)*.004)); } });
-  addEventListener('pointerup',e=>{ drag=null;
+  addEventListener('pointerup',e=>{ ptrs.delete(e.pointerId); drag=null;
     // tryck på en nål = visa vad den är
     if(mode!=='camp' && downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8 && performance.now()-downAt.t<400){
       const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);
@@ -1006,12 +1008,17 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       const hit=ray.intersectObject(terrain)[0]; if(hit){ if(maskAt(tex.w,hit.point.x,hit.point.z)<15){ const d=[boat.position.x-hit.point.x,boat.position.z-hit.point.z], l=Math.hypot(...d)||1; goAshore(hit.point.x,hit.point.z); } else toast('Tryck på land för att gå i land där'); } }
     downAt=null; });
   const OVMIN=.08, OVMAX=4.5;
+  // zooma mot punkten mellan fingrarna (eller under muspekaren)
+  const _ray=new THREE.Raycaster(), _pl=new THREE.Plane(new THREE.Vector3(0,1,0),0), _hit=new THREE.Vector3();
+  function zoomToward(cx,cy,f){ if(!f) return; _ray.setFromCamera(new THREE.Vector2(cx/innerWidth*2-1,-(cy/innerHeight)*2+1),cam);
+    _pl.constant=-terrainY(ovC.x,ovC.y); if(!_ray.ray.intersectPlane(_pl,_hit)) return;
+    ovC.x+=(_hit.x-ovC.x)*f; ovC.y+=(_hit.z-ovC.y)*f; }
   addEventListener('touchmove',e=>{ if(e.touches.length===2){ const a=e.touches[0], b=e.touches[1], d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY), ang=Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX);
-    if(pinch){ if(overview) ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*pinch/d)); else dist=Math.max(3,Math.min(1500,dist*pinch/d)); }
-    if(overview && twist!==null){ let da=ang-twist; if(da>Math.PI) da-=2*Math.PI; if(da<-Math.PI) da+=2*Math.PI; yaw-=da; }
+    if(pinch){ if(overview){ const z0=ovZ; ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*pinch/d)); zoomToward((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,1-ovZ/z0); } else dist=Math.max(3,Math.min(1500,dist*pinch/d)); }
+    if(overview && twist!==null){ let da=ang-twist; if(da>Math.PI) da-=2*Math.PI; if(da<-Math.PI) da+=2*Math.PI; yaw+=da; }
     pinch=d; twist=ang; drag=null; } },{passive:true});
   addEventListener('touchend',()=>{ pinch=null; twist=null; });
-  addEventListener('wheel',e=>{ if(overview) ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*(1+e.deltaY*.001))); else dist=Math.max(3,Math.min(1500,dist*(1+e.deltaY*.001))); },{passive:true});
+  addEventListener('wheel',e=>{ if(overview){ const z0=ovZ; ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*(1+e.deltaY*.001))); zoomToward(e.clientX,e.clientY,1-ovZ/z0); } else dist=Math.max(3,Math.min(1500,dist*(1+e.deltaY*.001))); },{passive:true});
   const keys={}; addEventListener('keydown',e=>keys[e.key]=1); addEventListener('keyup',e=>keys[e.key]=0);
   setTimeout(()=>$('tip').style.opacity=0,4000);
 

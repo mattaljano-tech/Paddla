@@ -171,16 +171,68 @@ const $ = id => document.getElementById(id);
 
 // --- Vatten att hoppa till (ungefärliga mittpunkter) ---
 const WATERS = [
-  {n:'Båven (paddlat)', q:'Båven', c:[59.03,16.90], z:11},
-  {n:'Sommen (paddlat)', q:'Sommen', c:[58.07,15.20], z:11},
-  {n:'Klarälven (paddlat)', q:'Klarälven', c:[60.30,13.40], z:9},
-  {n:'Dalsland – Nordmarken', q:'Dalslands kanal', c:[59.10,12.15], z:9},
-  {n:'Glaskogen – Stora Gla', q:'Stora Gla', c:[59.50,12.40], z:10},
-  {n:'Åsnen', q:'Åsnen', c:[56.63,14.70], z:11},
-  {n:'Stångån', q:'Stångån', c:[58.30,15.75], z:10},
-  {n:'Emån', q:'Emån', c:[57.20,16.10], z:9},
+  // ---- dina vatten ----
+  {g:'Era vatten', n:'Båven', q:'Båven', c:[59.03,16.90], z:11},
+  {g:'Era vatten', n:'Sommen', q:'Sommen', c:[58.07,15.20], z:11},
+  {g:'Era vatten', n:'Klarälven', q:'Klarälven', c:[60.30,13.40], z:9},
+  // ---- sjöar ----
+  {g:'Sjöar', n:'Dalsland – Lelång', q:'Lelång', c:[59.18,12.30], z:10},
+  {g:'Sjöar', n:'Dalsland – Stora Le', q:'Stora Le', c:[59.20,11.85], z:10},
+  {g:'Sjöar', n:'Glaskogen – Stora Gla', q:'Stora Gla', c:[59.50,12.40], z:10},
+  {g:'Sjöar', n:'Vänern – Lurö skärgård', q:'Lurö', c:[58.85,13.25], z:11},
+  {g:'Sjöar', n:'Vättern', q:'Vättern', c:[58.30,14.50], z:9},
+  {g:'Sjöar', n:'Unden (Tiveden)', q:'Unden', c:[58.75,14.43], z:11},
+  {g:'Sjöar', n:'Åsnen', q:'Åsnen', c:[56.63,14.70], z:11},
+  {g:'Sjöar', n:'Immeln (Skåne)', q:'Immeln', c:[56.27,14.25], z:11},
+  {g:'Sjöar', n:'Halen–Raslången (Blekinge)', q:'Halen', c:[56.33,14.58], z:11},
+  {g:'Sjöar', n:'Ivösjön', q:'Ivösjön', c:[56.10,14.42], z:11},
+  {g:'Sjöar', n:'Bolmen', q:'Bolmen', c:[56.95,13.70], z:10},
+  {g:'Sjöar', n:'Åsunden (Ulricehamn)', q:'Åsunden', c:[57.67,13.33], z:11},
+  {g:'Sjöar', n:'Roxen', q:'Roxen', c:[58.49,15.68], z:11},
+  {g:'Sjöar', n:'Glan', q:'Glan', c:[58.62,16.00], z:11},
+  {g:'Sjöar', n:'Hjälmaren', q:'Hjälmaren', c:[59.25,15.75], z:10},
+  {g:'Sjöar', n:'Mälaren', q:'Mälaren', c:[59.45,17.00], z:9},
+  {g:'Sjöar', n:'Runn (Falun)', q:'Runn', c:[60.56,15.70], z:11},
+  {g:'Sjöar', n:'Siljan', q:'Siljan', c:[60.85,14.75], z:10},
+  // ---- älvar och åar ----
+  {g:'Älvar och åar', n:'Svartälven (Hällefors)', q:'Svartälven', c:[59.75,14.50], z:10},
+  {g:'Älvar och åar', n:'Dalälven – Färnebofjärden', q:'Färnebofjärden', c:[60.20,16.80], z:10},
+  {g:'Älvar och åar', n:'Ljusnan', q:'Ljusnan', c:[61.83,16.08], z:9},
+  {g:'Älvar och åar', n:'Svartån (Sommen–Roxen)', q:'Svartån', c:[58.30,15.40], z:10},
+  {g:'Älvar och åar', n:'Stångån', q:'Stångån', c:[58.30,15.75], z:10},
+  {g:'Älvar och åar', n:'Emån', q:'Emån', c:[57.20,16.10], z:9},
+  {g:'Älvar och åar', n:'Ätran', q:'Ätran', c:[57.10,12.70], z:9},
+  {g:'Älvar och åar', n:'Viskan', q:'Viskan', c:[57.40,12.60], z:9},
+  {g:'Älvar och åar', n:'Lagan', q:'Lagan', c:[56.70,13.70], z:9},
+  {g:'Älvar och åar', n:'Helgeån', q:'Helgeån', c:[56.05,14.15], z:10},
+  {g:'Älvar och åar', n:'Ronnebyån', q:'Ronnebyån', c:[56.30,15.25], z:10},
+  // ---- kanaler ----
+  {g:'Kanaler', n:'Dalslands kanal – Nordmarken', q:'Dalslands kanal', c:[59.10,12.15], z:9},
+  {g:'Kanaler', n:'Kinda kanal (Linköping–Horn)', q:'Kinda kanal', c:[58.15,15.65], z:9},
+  {g:'Kanaler', n:'Strömsholms kanal', q:'Strömsholms kanal', c:[59.75,16.15], z:9},
+  {g:'Kanaler', n:'Göta kanal – hela', q:'Göta kanal', c:[58.65,15.20], z:8},
+  // ---- Göta kanal i etapper (Göta kanalbolagets paddelsträckor) ----
+  {g:'Göta kanal – etapper', n:'1 Sjötorp–Töreboda · 19 km', q:'Göta kanal', a:[58.837,13.979], b:[58.705,14.125], i:'19 km med 19 slussar – många bärningar'},
+  {g:'Göta kanal – etapper', n:'2 Töreboda–Tåtorp · 17 km', q:'Göta kanal', a:[58.705,14.125], b:[58.609,14.192], i:'17 km, 1 sluss – kanalens högsta del'},
+  {g:'Göta kanal – etapper', n:'3 Viken: Tåtorp–Forsvik · 23 km', q:'Viken', a:[58.609,14.192], b:[58.578,14.441], i:'Sjön Viken, 23 km öppet vatten med öar'},
+  {g:'Göta kanal – etapper', n:'4 Forsvik–Karlsborg · 10 km', q:'Bottensjön', a:[58.578,14.441], b:[58.535,14.507], i:'Bottensjön ner till Vättern'},
+  {g:'Göta kanal – etapper', n:'5 Motala–Borensberg · 20 km', q:'Boren', a:[58.537,15.037], b:[58.565,15.283], i:'Sjön Boren, 20 km'},
+  {g:'Göta kanal – etapper', n:'6 Borensberg–Berg · 20 km', q:'Göta kanal', a:[58.565,15.283], b:[58.487,15.530], i:'Kanalsträcka, slussar vid Ljung och Berg'},
+  {g:'Göta kanal – etapper', n:'7 Roxen: Berg–Norsholm · 30 km', q:'Roxen', a:[58.487,15.530], b:[58.508,15.970], i:'Över sjön Roxen – kan bli blåsigt'},
+  {g:'Göta kanal – etapper', n:'8 Norsholm–Söderköping · 20 km', q:'Asplången', a:[58.508,15.970], b:[58.480,16.320], i:'Via Brådtom och sjön Asplången, bär förbi Hulta sluss'},
+  {g:'Göta kanal – etapper', n:'9 Söderköping–Mem · 6 km', q:'Göta kanal', a:[58.480,16.320], b:[58.477,16.415], i:'6 km, bär förbi Tegelbrukets sluss'},
+  // ---- kust och skärgård ----
+  {g:'Kust och skärgård', n:'Bohuslän – Kosteröarna', c:[58.89,11.04], z:11},
+  {g:'Kust och skärgård', n:'Göteborgs södra skärgård', c:[57.62,11.78], z:11},
+  {g:'Kust och skärgård', n:'Stockholms skärgård', c:[59.35,18.75], z:9},
+  {g:'Kust och skärgård', n:'Sankt Anna skärgård', c:[58.35,16.85], z:10},
+  {g:'Kust och skärgård', n:'Tjust skärgård (Västervik)', c:[57.80,16.70], z:10},
+  {g:'Kust och skärgård', n:'Blekinge skärgård – Järnavik', c:[56.19,15.08], z:11},
+  {g:'Kust och skärgård', n:'Jungfrukusten', c:[61.40,17.20], z:10},
+  {g:'Kust och skärgård', n:'Höga kusten', c:[62.90,18.20], z:10},
 ];
-$('goto').innerHTML += WATERS.map((w,i)=>`<option value="${i}">${w.n}</option>`).join('') + '<option value="s">Sök annat vatten…</option>';
+{ const groups=[...new Set(WATERS.map(w=>w.g))];
+  $('goto').innerHTML += groups.map(g=>`<optgroup label="${g}">`+WATERS.map((w,i)=>w.g===g?`<option value="${i}">${w.n}</option>`:'').join('')+'</optgroup>').join('') + '<option value="s">Sök annat vatten…</option>'; }
 
 // --- Karta ---
 const map = L.map('map',{zoomControl:false,attributionControl:true}).setView([59.03,16.90],10);
@@ -549,7 +601,9 @@ map.on('popupopen',e=>{
 
 $('goto').onchange=e=>{ const v=e.target.value; e.target.value='';
   if(v==='s'){ $('search').hidden=false; $('sq').focus(); return; }
-  const w=WATERS[v]; if(!w) return; map.flyTo(w.c,w.z); if(w.q) findWater(w.q,true); };
+  const w=WATERS[v]; if(!w) return;
+  if(w.a){ map.flyToBounds(L.latLngBounds([w.a,w.b]),{padding:[60,60],maxZoom:14,duration:1}); if(w.q) findWater(w.q,true,false); setTimeout(()=>flash(w.n.replace(/^\d /,'')+' – '+w.i),1300); return; }
+  map.flyTo(w.c,w.z); if(w.q) findWater(w.q,true); };
 // hela sjön/älven från OpenStreetMap (Nominatim)
 const gWater=L.layerGroup().addTo(map);
 async function geoSearch(q){
@@ -564,12 +618,12 @@ function showWater(f,fit=true){
   const lay=L.geoJSON(f,{style:{color:'#7dd3fc',weight:1.5,opacity:.95,fillColor:'#38bdf8',fillOpacity:.06},interactive:false}).addTo(gWater);
   if(fit) map.flyToBounds(lay.getBounds(),{padding:[40,40],maxZoom:13,duration:1});
 }
-async function findWater(q,auto){
+async function findWater(q,auto,fit=true){
   flash('Hämtar '+q+'…');
   const fs=await geoSearch(q); if(!fs){ flash('Kunde inte hämta vattnet just nu'); return []; }
   const w=fs.filter(isWater).filter(f=>f.geometry&&f.geometry.type!=='Point');
   const any=fs.filter(f=>f.geometry&&f.geometry.type!=='Point');
-  if(auto){ if(w[0]) showWater(w[0]); else if(any[0]) showWater(any[0]); else flash('Hittade ingen kontur för '+q); }
+  if(auto){ if(w[0]) showWater(w[0],fit); else if(any[0]) showWater(any[0],fit); else flash('Hittade ingen kontur för '+q); }
   return w.length? w : fs.filter(f=>f.geometry&&f.geometry.type!=='Point');
 }
 $('search').onsubmit=async e=>{ e.preventDefault(); const q=$('sq').value.trim(); if(!q) return;

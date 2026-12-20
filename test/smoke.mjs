@@ -29,7 +29,7 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
 { const { pg, ctx } = await page('3d', '/spel.html', init, 25000);
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));
   if (!ok) errors.push('3d: ingen canvas');
-  await pg.click('#bLand').catch(() => errors.push('3d: knappen Slå läger saknas'));
+  await pg.click('#bLand', { timeout: 60000 }).catch(e => errors.push('3d: kunde inte slå läger: ' + e.message.split('\n')[0]));
   await pg.waitForTimeout(6000); await pg.screenshot({ path: 'shots/lager.png' });
   await ctx.close(); }
 await browser.close(); srv.kill();

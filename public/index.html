@@ -204,7 +204,7 @@ const WATERS = [
   {g:'Sjöar', n:'Siljan', q:'Siljan', c:[60.85,14.75], z:10},
   // ---- älvar och åar ----
   {g:'Älvar och åar', n:'Svartälven (Hällefors)', q:'Svartälven', c:[59.75,14.50], z:10},
-  {g:'Älvar och åar', n:'Dalälven – Färnebofjärden', q:'Färnebofjärden', c:[60.20,16.80], z:10},
+  {g:'Älvar och åar', n:'Dalälven – Färnebofjärden', c:[60.20,16.70], z:11},
   {g:'Älvar och åar', n:'Ljusnan', q:'Ljusnan', c:[61.83,16.08], z:9},
   {g:'Älvar och åar', n:'Svartån (Sommen–Roxen)', q:'Svartån', c:[58.30,15.40], z:10},
   {g:'Älvar och åar', n:'Stångån', q:'Stångån', c:[58.30,15.75], z:10},
@@ -506,6 +506,7 @@ async function lakeInfo(ll){
     if(!res||!res.n){ flash('Här finns inget vatten – tryck mitt i en sjö'); return; }
     // visa sjön som en lätt ifylld yta med tunn kant
     gLake.addLayer(L.imageOverlay(res.url,res.bounds,{opacity:1,interactive:false}));
+    gLake.addLayer(L.polyline(res.segs,{color:'#7dd3fc',weight:1.6,opacity:.95,interactive:false,renderer:L.canvas()}));
     const km2=res.area, omk=res.perim, name=res.name;
     let html=`<b>${esc(name||'Namnlös sjö')}</b><br>Yta: ${km2<1?Math.round(km2*100):String(Math.round(km2*10)/10).replace('.',',')} ${km2<1?'hektar':'km²'}<br>Strandlinje: ca ${omk<10?omk.toFixed(1).replace('.',','):Math.round(omk)} km<br>Längd: ca ${res.len.toFixed(1).replace('.',',')} km`;
     html+=`<div id="lakeMore"><small>Letar djup…</small></div>`;
@@ -542,11 +543,18 @@ async function floodAt(ll,z,Rr){
   // bild av sjön: lätt fyllning + kant
   const o=document.createElement('canvas'); o.width=o.height=Wd; const og=o.getContext('2d'), im=og.createImageData(Wd,Wd);
   for(let i=0;i<Wd*Wd;i++) if(seen[i]){ const x=i%Wd; const border=!seen[i-1]||!seen[i+1]||!seen[i-Wd]||!seen[i+Wd]; const k=i*4;
-    if(border){ im.data[k]=125; im.data[k+1]=211; im.data[k+2]=252; im.data[k+3]=255; } else { im.data[k]=56; im.data[k+1]=189; im.data[k+2]=248; im.data[k+3]=40; } }
+    im.data[k]=56; im.data[k+1]=189; im.data[k+2]=248; im.data[k+3]=border?70:40; }
   og.putImageData(im,0,0);
   const t2ll=(tx,ty)=>{ const lon=tx/n*360-180, m=Math.PI-2*Math.PI*ty/n; return [180/Math.PI*Math.atan(Math.sinh(m)),lon]; };
   const b0=t2ll(cx-Rr,cy-Rr), b1=t2ll(cx+Rr+1,cy+Rr+1);
-  return {n:cnt, edge:false, area, perim, len, name, url:o.toDataURL(), bounds:[[b1[0],b0[1]],[b0[0],b1[1]]]};
+  // kanten som linjer (marching squares) så den är lika tunn på alla zoomnivåer
+  const segs=[], st2=2, px2ll=(x,y)=>t2ll(cx-Rr+x/T,cy-Rr+y/T), v=(x,y)=>(x>=0&&y>=0&&x<Wd&&y<Wd&&seen[y*Wd+x])?1:0;
+  for(let y=Math.max(0,miny-st2);y<=Math.min(Wd-st2,maxy+st2);y+=st2) for(let x=Math.max(0,minx-st2);x<=Math.min(Wd-st2,maxx+st2);x+=st2){
+    const a=v(x,y),b=v(x+st2,y),c=v(x+st2,y+st2),d4=v(x,y+st2), k=a*8+b*4+c*2+d4; if(k===0||k===15) continue;
+    const T_=[x+st2/2,y],Rg=[x+st2,y+st2/2],B_=[x+st2/2,y+st2],Lf=[x,y+st2/2];
+    const C={1:[[Lf,B_]],2:[[B_,Rg]],3:[[Lf,Rg]],4:[[T_,Rg]],5:[[Lf,T_],[B_,Rg]],6:[[T_,B_]],7:[[Lf,T_]],8:[[Lf,T_]],9:[[T_,B_]],10:[[T_,Rg],[Lf,B_]],11:[[T_,Rg]],12:[[Lf,Rg]],13:[[B_,Rg]],14:[[Lf,B_]]}[k];
+    for(const [p1,p2] of C) segs.push([px2ll(...p1),px2ll(...p2)]); }
+  return {n:cnt, edge:false, area, perim, len, name, url:o.toDataURL(), segs, bounds:[[b1[0],b0[1]],[b0[0],b1[1]]]};
 }
 async function lakeFacts(name,ll){
   // djup och höjd från Wikidata, via sjöns OSM-post (Nominatim)
@@ -664,7 +672,7 @@ async function findWater(q,auto,fit=true){
   const fs=await geoSearch(q); if(!fs){ flash('Kunde inte hämta vattnet just nu'); return []; }
   const w=fs.filter(isWater).filter(f=>f.geometry&&f.geometry.type!=='Point');
   const any=fs.filter(f=>f.geometry&&f.geometry.type!=='Point');
-  if(auto){ if(w[0]) showWater(w[0],fit); else if(any[0]) showWater(any[0],fit); else flash('Hittade ingen kontur för '+q); }
+  if(auto){ if(w[0]) showWater(w[0],fit); else flash('Ingen vattenkontur för '+q+' – tryck i vattnet för att mäta'); }
   return w.length? w : fs.filter(f=>f.geometry&&f.geometry.type!=='Point');
 }
 $('search').onsubmit=async e=>{ e.preventDefault(); const q=$('sq').value.trim(); if(!q) return;

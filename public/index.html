@@ -40,6 +40,12 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 .st{background:#1f8a4c}.en{background:var(--ink)}.pk{background:#1d5fd6}.nt{background:var(--brown)}.sg{background:rgba(168,85,27,.55);border-style:dashed}
 .boat{background:#fff;color:var(--route);border-color:var(--route);font-size:16px}
 .sol{margin:8px 0 2px;font-size:13px;line-height:1.45;background:#fff4e6;border-radius:10px;padding:7px 9px}.sol small{color:#7a5a2a}
+#expBar{position:fixed;left:10px;right:68px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:rgba(19,36,46,.92);color:#fff;border-radius:16px;padding:10px 40px 10px 14px;box-shadow:0 4px 18px rgba(0,0,0,.35);max-height:46vh;overflow:auto}
+#expBar b{display:block;font-size:16px}#expBar span{font-size:13px;opacity:.8}#expX{position:absolute;right:8px;top:6px;border:0;background:none;color:#fff;font-size:24px}
+#expBack{display:block;margin-top:6px;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:999px;padding:5px 12px;font-weight:700}#expBack[hidden]{display:none}
+#expList{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#expList button{border:0;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:700;color:#13242e;background:#fff}
+#expList button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.lanlbl{background:none;border:0;box-shadow:none;color:#fff;font-weight:800;font-size:12px;text-shadow:0 1px 3px #000,0 0 6px #000}
 </style>
 </head>
 <body>
@@ -64,9 +70,11 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tNight" title="Placera nattläger">Natt</button>
   <button id="tUndo" title="Ångra">↶</button>
   <button id="tLayer" title="Byt kartlager">Lager</button>
+  <button id="tExp" title="Utforska paddelvatten per län">Län</button>
   <button id="tSim" title="Simulera turen">▶</button>
   <button id="t3d" title="Paddla i 3D">3D</button>
 </div>
+<div id="expBar" hidden><b id="expT">Paddelvatten i Sverige</b><span id="expS">Tryck på ett län</span><button id="expBack" hidden>← Hela Sverige</button><button id="expX" aria-label="Stäng">×</button><div id="expList"></div></div>
 <div id="hint">Tryck på en sjö för att se fakta om den</div>
 <div id="simbar"><b id="simClock">Dag 1 · 09:00</b><span id="simKm">0 km</span></div>
 
@@ -585,7 +593,7 @@ $('tLayer').onclick=()=>{ map.removeLayer(LAYERS[li].l); li=(li+1)%LAYERS.length
 let ft; function flash(t){ $('hint').textContent=t; clearTimeout(ft); ft=setTimeout(()=>$('hint').textContent=hints[mode]||'',1600); }
 
 map.on('click',e=>{
-  if(sim) return;
+  if(sim||EXP.on) return;
   const p=[e.latlng.lat,e.latlng.lng];
   if(mode==='look'){ lakeInfo(e.latlng); return; }
   snap();
@@ -604,6 +612,38 @@ $('goto').onchange=e=>{ const v=e.target.value; e.target.value='';
   const w=WATERS[v]; if(!w) return;
   if(w.a){ map.flyToBounds(L.latLngBounds([w.a,w.b]),{padding:[60,60],maxZoom:14,duration:1}); if(w.q) findWater(w.q,true,false); setTimeout(()=>flash(w.n.replace(/^\d /,'')+' – '+w.i),1300); return; }
   map.flyTo(w.c,w.z); if(w.q) findWater(w.q,true); };
+// ---- Utforska: alla paddelvatten på kartan, per län ----
+const GCOL={'Era vatten':'#d81b7a','Sjöar':'#38bdf8','Älvar och åar':'#22c55e','Kanaler':'#f59e0b','Göta kanal – etapper':'#f59e0b','Kust och skärgård':'#a78bfa'};
+const EXP={on:false,lan:null,g:L.layerGroup(),feats:null};
+const wPos=w=>w.a?[(w.a[0]+w.b[0])/2,(w.a[1]+w.b[1])/2]:w.c;
+const inRing=(pt,r)=>{ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const [xi,yi]=r[i],[xj,yj]=r[j]; if(((yi>pt[0])!==(yj>pt[0]))&&(pt[1]<(xj-xi)*(pt[0]-yi)/(yj-yi)+xi)) c=!c; } return c; };
+const inFeat=(pt,f)=>{ const g=f.geometry, polys=g.type==='Polygon'?[g.coordinates]:g.coordinates; return polys.some(p=>inRing(pt,p[0])&&!p.slice(1).some(h=>inRing(pt,h))); };
+function goWater(i){ $('goto').value=String(i); $('goto').onchange({target:$('goto')}); }
+async function expOpen(){
+  EXP.on=true; $('tExp').classList.add('on'); $('expBar').hidden=false; gWater.clearLayers();
+  if(!EXP.feats){ try{ EXP.feats=(await (await fetch('lan.geojson')).json()).features; }catch(e){ EXP.feats=[]; } }
+  EXP.g.clearLayers().addTo(map);
+  const lanOf=w=>{ const f=EXP.feats.find(f=>inFeat(wPos(w),f)); return f?f.properties.name:null; };
+  WATERS.forEach(w=>w.lan=w.lan||lanOf(w));
+  EXP.feats.forEach(f=>{ const n=f.properties.name, cnt=WATERS.filter(w=>w.lan===n).length;
+    const lay=L.geoJSON(f,{style:{color:'#fff',weight:1.2,opacity:.8,fillColor:'#13242e',fillOpacity:cnt?.12:.3}}).addTo(EXP.g);
+    lay.on('click',()=>expLan(n,lay.getBounds()));
+    const c=lay.getBounds().getCenter(); L.marker(c,{interactive:false,icon:L.divIcon({className:'lanlbl',html:`${n}${cnt?' · '+cnt:''}`,iconSize:[120,16],iconAnchor:[60,8]})}).addTo(EXP.g); });
+  WATERS.forEach((w,i)=>{ if(w.g==='Göta kanal – etapper') return;
+    L.circleMarker(wPos(w),{radius:7,color:'#fff',weight:2,fillColor:GCOL[w.g]||'#fff',fillOpacity:1}).bindTooltip(w.n,{direction:'top'}).on('click',()=>{ expClose(); goWater(i); }).addTo(EXP.g); });
+  map.flyToBounds([[55.2,10.8],[69.1,24.2]],{duration:1});
+  expList(null);
+}
+function expLan(n,b){ EXP.lan=n; map.flyToBounds(b,{padding:[30,30],duration:1}); expList(n); }
+function expList(n){ $('expT').textContent=n? n+'s län':'Paddelvatten i Sverige'; $('expBack').hidden=!n;
+  const ws=WATERS.map((w,i)=>({w,i})).filter(o=>!n||o.w.lan===n);
+  $('expS').textContent=n? (ws.length? ws.length+' vatten – tryck för att hoppa dit' : 'Inga vatten i listan här än – sök med "Sök annat vatten…"') : 'Tryck på ett län eller en prick';
+  $('expList').innerHTML=n? ws.map(o=>`<button data-i="${o.i}"><i style="background:${GCOL[o.w.g]}"></i>${o.w.n}</button>`).join('') : Object.entries(GCOL).filter(([g])=>g!=='Göta kanal – etapper').map(([g,c])=>`<button disabled><i style="background:${c}"></i>${g}</button>`).join('');
+  $('expList').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{ expClose(); goWater(+b.dataset.i); }); }
+function expClose(){ EXP.on=false; $('tExp').classList.remove('on'); $('expBar').hidden=true; EXP.g.remove(); }
+$('tExp').onclick=()=>EXP.on?expClose():expOpen();
+$('expX').onclick=expClose; $('expBack').onclick=()=>{ EXP.lan=null; map.flyToBounds([[55.2,10.8],[69.1,24.2]],{duration:1}); expList(null); };
+
 // hela sjön/älven från OpenStreetMap (Nominatim)
 const gWater=L.layerGroup().addTo(map);
 async function geoSearch(q){

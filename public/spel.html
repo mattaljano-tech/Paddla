@@ -159,13 +159,18 @@ async function loadVec(){
       if(L.landcover) for(let i=0;i<L.landcover.length;i++){ const f=L.landcover.feature(i); const c=f.properties.class; if(f.type!==3) continue;
         if(c==='wood') poly(fctx,f,L.landcover.extent); else if(c==='farmland'||c==='grass') poly(gctx,f,L.landcover.extent); }
       if(L.landuse) for(let i=0;i<L.landuse.length;i++){ const f=L.landuse.feature(i); if(f.type===3 && /residential|farm/.test(f.properties.class||'')) poly(gctx,f,L.landuse.extent); }
-      // bryggor
-      const Lt=L.transportation; if(Lt) for(let i=0;i<Lt.length;i++){ const f=Lt.feature(i); if(f.properties.class!=='pier') continue;
-        const toW=p=>{ const lon=(x+p.x/Lt.extent)/2**zv*360-180, nn=Math.PI-2*Math.PI*(y+p.y/Lt.extent)/2**zv; return toXZ(180/Math.PI*Math.atan(Math.sinh(nn)),lon); };
-        for(const g of f.loadGeometry()) PIERS.push({area:f.type===3, pts:g.map(toW)}); }
     }).catch(()=>{}).finally(()=>{ if(((x-X0*m)%m===0)&&((y-Y0*m)%m===0)) tick(); }));
   }
   await Promise.all(jobs);
+  // bryggor: hämtas i högsta detalj (z14) bara nära rutten och lägren
+  try{ const pts=[...S.pts,...(S.nights||[]),...(S.park?[S.park]:[])], need=new Set(), zp=14, N=2**zp;
+    const add=(la,lo)=>{ for(const [dla,dlo] of [[0,0],[.002,0],[-.002,0],[0,.004],[0,-.004]]) need.add(Math.floor(tx(lo+dlo,zp))+'/'+Math.floor(ty(la+dla,zp))); };
+    for(let i=0;i<pts.length;i++){ add(...pts[i]); if(i&&i<S.pts.length){ const [a1,b1]=S.pts[i-1],[a2,b2]=S.pts[i], st=Math.ceil(Math.hypot((a2-a1)*111,(b2-b1)*57)/.8); for(let k=1;k<st;k++) add(a1+(a2-a1)*k/st,b1+(b2-b1)*k/st); } }
+    await Promise.all([...need].slice(0,80).map(k=>{ const [x,y]=k.split('/').map(Number);
+      return fetch(url.replace('{z}',zp).replace('{x}',x).replace('{y}',y)).then(r=>r.ok?r.arrayBuffer():null).then(buf=>{ if(!buf) return; const Lt=new VectorTile(new Pbf(buf)).layers.transportation; if(!Lt) return;
+        for(let i=0;i<Lt.length;i++){ const f=Lt.feature(i); if(f.properties.class!=='pier') continue;
+          const toW=p=>{ const lon=(x+p.x/Lt.extent)/N*360-180, nn=Math.PI-2*Math.PI*(y+p.y/Lt.extent)/N; return toXZ(180/Math.PI*Math.atan(Math.sinh(nn)),lon); };
+          for(const g of f.loadGeometry()) PIERS.push({area:f.type===3, pts:g.map(toW)}); } }).catch(()=>{}); })); }catch(e){}
 }
 
 // ---------- Omvärlden: grov terräng runt om, så översikten kan visa hela sjön ----------
@@ -283,7 +288,7 @@ function terrainMaterial(tex){
         if(uOuter>.5){ float ed=min(uSize.x*.5-abs(vW.x),uSize.y*.5-abs(vW.y)); if(hash(floor(gl_FragCoord.xy))>smoothstep(80.,700.,ed)) discard; }
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
-        float water=smoothstep(.44,.56,m1.r+(n2-.5)*.06+(n3-.5)*.03)*(1.-smoothstep(1.,2.6,vH-vWL));   // strandlinjen följer kartan, men vattnet klättrar inte upp för backar
+        float water=smoothstep(.44,.56,m1.r+(n2-.5)*.06+(n3-.5)*.03)*(1.-smoothstep(.5,1.6,vH-vWL));   // strandlinjen följer kartan, men vattnet klättrar inte upp för backar
         float slope=1.-clamp(vWN.y,0.,1.);
         vec3 meadow=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n);
         meadow=mix(meadow,vec3(.40,.56,.27),n2*.5);
@@ -335,7 +340,7 @@ function buildTerrain(level,tex){
   for(let q=0;q<Q.length;q++){ const i=Q[q]; if(dist[i]>40) continue; for(const j of NB(i)) if(dist[j]===65535){ dist[j]=dist[i]+1; wn[j]=wn[i]; Q.push(j); } }
   for(let i=0;i<n;i++){
     if(isW[i]) hs[i]=wl[i]-.35;
-    else if(dist[i]<=2 && hs[i]<wn[i]+.5) hs[i]=wn[i]+.5;
+    else if(dist[i]<=1 && hs[i]<wn[i]+.12) hs[i]=wn[i]+.12;
   }
   const wlev=new Float32Array(n);
   const near=(x,z)=>{ let best=1e12,h=0; for(let i=0;i<level.prof.length;i+=2){ const p=level.prof[i]; const d=(p.v.x-x)**2+(p.v.z-z)**2; if(d<best){best=d;h=p.h;} } return [Math.sqrt(best),h]; };

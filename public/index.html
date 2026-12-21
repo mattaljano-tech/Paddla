@@ -293,6 +293,8 @@ const fmtKm = k => (k<10? k.toFixed(1): Math.round(k)).toString().replace('.',',
 const fmtH = h => { const m=Math.round(h*60); return Math.floor(m/60)+' h'+(m%60? ' '+String(m%60).padStart(2,'0')+' min':''); };
 const ll = p => p[0].toFixed(5)+','+p[1].toFixed(5);
 const gmaps = p => `https://www.google.com/maps/search/?api=1&query=${ll(p)}`;
+// öppnar Google Maps med vägbeskrivning från där du är – på mobilen startar navigeringen direkt
+const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${ll(p)}&travelmode=driving&dir_action=navigate`;
 const gearth = p => `https://earth.google.com/web/@${p[0].toFixed(5)},${p[1].toFixed(5)},60a,1500d,35y,0h,60t,0r`;
 const gdir = (a,b,m) => `https://www.google.com/maps/dir/?api=1&origin=${ll(a)}&destination=${ll(b)}&travelmode=${m}`;
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -340,7 +342,7 @@ function draw(){
   });
   if(S.park){
     const m=L.marker(S.park,{draggable:true,icon:icon('pk','P',30)}).addTo(gMarks);
-    m.bindPopup(()=>`<b>Bilen</b><div class="links"><a href="${gmaps(S.park)}" target="_blank" rel="noopener">Google Maps</a><a href="${gearth(S.park)}" target="_blank" rel="noopener">Google Earth</a></div><button class="btn alt" style="margin-top:8px" data-del="p">Ta bort</button>`);
+    m.bindPopup(()=>`<b>Bilen</b><a class="btn" style="display:block;text-align:center;margin:8px 0;text-decoration:none" href="${gnav(S.park)}" target="_blank" rel="noopener">🚗 Kör hit med Google Maps</a><div class="links"><a href="${gmaps(S.park)}" target="_blank" rel="noopener">Google Maps</a><a href="${gearth(S.park)}" target="_blank" rel="noopener">Google Earth</a></div><button class="btn alt" style="margin-top:8px" data-del="p">Ta bort</button>`);
     m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.park=[q.lat,q.lng];update();});
   }
   return {P,C,tot,k,dayKm,days};
@@ -374,7 +376,8 @@ function panels({P,C,tot,k,dayKm,days}){
   else {
     const s=P[0], e=P[P.length-1], loop=hav(s,e)<1;
     const park=S.park||s, back=hav(e,park), road=back*1.35;
-    let h = `<div class="row"><div><b>Start</b><small>${ll(s)}</small></div><div class="links"><a href="${gmaps(s)}" target="_blank" rel="noopener">Maps</a><a href="${gearth(s)}" target="_blank" rel="noopener">Earth</a></div></div>`;
+    let h = `<a class="btn" style="display:block;text-align:center;margin:0 0 12px;text-decoration:none" href="${gnav(park)}" target="_blank" rel="noopener">🚗 Kör till ${S.park?'parkeringen':'starten'} med Google Maps</a>`;
+    h += `<div class="row"><div><b>Start</b><small>${ll(s)}</small></div><div class="links"><a href="${gmaps(s)}" target="_blank" rel="noopener">Maps</a><a href="${gearth(s)}" target="_blank" rel="noopener">Earth</a></div></div>`;
     h+= `<div class="row"><div><b>Mål</b><small>${ll(e)}</small></div><div class="links"><a href="${gmaps(e)}" target="_blank" rel="noopener">Maps</a><a href="${gearth(e)}" target="_blank" rel="noopener">Earth</a></div></div>`;
     if(!S.park) h+=`<p class="note">Bilen antas stå vid starten. Tryck P och sedan på kartan för att placera den någon annanstans.</p>`;
     if(loop && hav(e,park)<1){ h+=`<h3>Rundtur</h3><p>Ni slutar där ni började – bilen står och väntar.</p>`; }

@@ -47,7 +47,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 #expList button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
 .lanlbl{background:none;border:0;box-shadow:none;color:#fff;font-weight:800;font-size:12px;text-shadow:0 1px 3px #000,0 0 6px #000}
 .passlbl{background:#ff8a00;color:#fff;border:2px solid #fff;border-radius:50%;font:800 13px/18px system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35),0 1px 4px rgba(0,0,0,.4)}#tMe{font-size:18px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}#tMe small{font-size:11px;font-weight:800}#tMe.on{background:#1a73e8;color:#fff}#tSkydd,#tHus{font-size:18px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}#tSkydd small,#tHus small{font-size:11px;font-weight:800}#tSkydd.on{background:#2f8f4e;color:#fff}#tHus.on{background:#c0392b;color:#fff}.leaflet-hem-pane{opacity:.32;pointer-events:none}.hchk{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:8px;font-size:13px;line-height:1.35}.hchk.g{background:#e3f4e8;color:#14532d}.hchk.y{background:#fff4d6;color:#7a4d00}.hchk.r{background:#fde2e0;color:#8a1c14}.pin.cg{box-shadow:0 0 0 3px #22a05a,0 1px 4px rgba(0,0,0,.5)}.pin.cy{box-shadow:0 0 0 3px #f2b71b,0 1px 4px rgba(0,0,0,.5)}.pin.cr{box-shadow:0 0 0 3px #e0342a,0 1px 4px rgba(0,0,0,.5)}
+.medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35),0 1px 4px rgba(0,0,0,.4)}#tMe{font-size:18px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}#tMe small{font-size:11px;font-weight:800}#tMe.on{background:#1a73e8;color:#fff}#layMenu{position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--land);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.4);padding:10px;width:220px;display:flex;flex-direction:column;gap:4px}#layMenu[hidden]{display:none}#layMenu b{font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.6;margin:4px 4px 2px}#layMenu button{display:block;width:100%;position:relative;border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}#layMenu button.cur{background:var(--route);color:#fff}#layMenu .row small{display:block;margin-top:2px;font-weight:500;font-size:11.5px;opacity:.7;margin-left:26px}#layMenu .row span{display:inline-block;width:22px}#layMenu .row{padding-right:40px}#layMenu .row::after{content:'Av';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;opacity:.5}#layMenu .row.on::after{content:'På';opacity:1;color:#2f8f4e}.leaflet-hem-pane{opacity:.32;pointer-events:none}.hchk{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:8px;font-size:13px;line-height:1.35}.hchk.g{background:#e3f4e8;color:#14532d}.hchk.y{background:#fff4d6;color:#7a4d00}.hchk.r{background:#fde2e0;color:#8a1c14}.pin.cg{box-shadow:0 0 0 3px #22a05a,0 1px 4px rgba(0,0,0,.5)}.pin.cy{box-shadow:0 0 0 3px #f2b71b,0 1px 4px rgba(0,0,0,.5)}.pin.cr{box-shadow:0 0 0 3px #e0342a,0 1px 4px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -73,11 +73,15 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tUndo" title="Ångra">↶</button>
   <button id="tLayer" title="Byt kartlager">Lager</button>
   <button id="tExp" title="Utforska paddelvatten per län">Län</button>
-  <button id="tSkydd" class="on" title="Visa skyddad natur och tillträdesförbud" aria-label="Visa skyddad natur">🌿<small>Skydd</small></button>
-  <button id="tHus" class="on" title="Visa hus och hemfridszoner" aria-label="Visa hus och hemfridszoner">🏠<small>Hus</small></button>
   <button id="tMe" title="Visa var jag är" aria-label="Visa var jag är">📍<small>Me</small></button>
   <button id="tSim" title="Simulera turen">▶</button>
   <button id="t3d" title="Paddla i 3D">3D</button>
+</div>
+<div id="layMenu" hidden role="dialog" aria-label="Kartlager">
+  <b>Karta</b><div id="layList"></div>
+  <b>Visa på kartan</b>
+  <button id="tSkydd" class="row on"><span>🌿</span> Skyddad natur<small>reservat och fågelöar</small></button>
+  <button id="tHus" class="row on"><span>🏠</span> Hus<small>zon på 100 m runt hus</small></button>
 </div>
 <div id="expBar" hidden><b id="expT">Paddelvatten i Sverige</b><span id="expS">Tryck på ett län</span><button id="expBack" hidden>← Hela Sverige</button><button id="expX" aria-label="Stäng">×</button><div id="expList"></div></div>
 <div id="hint">Tryck på en sjö för att se fakta om den</div>
@@ -818,7 +822,10 @@ $('tUndo').onclick=()=>{ if(undo.length){ S=JSON.parse(undo.pop()); update(); } 
 // kanten runt sjöar: ljusblå på satellit, mörkblå på de ljusa kartorna där vattnet redan är ljusblått
 const OC=()=>li===0?'#7dd3fc':'#0b3a8c';
 function recolorOutlines(){ [gWater,gLake,gLakes].forEach(g=>g&&g.eachLayer(function st(l){ if(l.eachLayer) l.eachLayer(st); else if(l.setStyle) l.setStyle({color:OC(),weight:li===0?1.6:2.2}); })); }
-$('tLayer').onclick=()=>{ map.removeLayer(LAYERS[li].l); li=(li+1)%LAYERS.length; LAYERS[li].l.addTo(map); flash(LAYERS[li].name); recolorOutlines(); };
+function setLayer(i){ map.removeLayer(LAYERS[li].l); li=i; LAYERS[li].l.addTo(map); recolorOutlines(); fillLay(); }
+function fillLay(){ $('layList').innerHTML=LAYERS.map((L2,i)=>`<button data-i="${i}" class="${i===li?'cur':''}">${esc(L2.name)}</button>`).join(''); $('layList').querySelectorAll('button').forEach(b=>b.onclick=()=>setLayer(+b.dataset.i)); }
+$('tLayer').onclick=e=>{ e.stopPropagation(); const m=$('layMenu'); m.hidden=!m.hidden; $('tLayer').classList.toggle('on',!m.hidden); if(!m.hidden) fillLay(); };
+document.addEventListener('pointerdown',e=>{ const m=$('layMenu'); if(!m.hidden && !m.contains(e.target) && e.target!==$('tLayer')){ m.hidden=true; $('tLayer').classList.remove('on'); } });
 let ft, ft2; function flash(t){ const h=$('hint'); h.classList.remove('fade'); h.textContent=t; clearTimeout(ft); clearTimeout(ft2); ft=setTimeout(()=>{ h.textContent=hints[mode]||''; ft2=setTimeout(()=>h.classList.add('fade'),3500); },1600); }
 setTimeout(()=>$('hint').classList.add('fade'),4000);
 

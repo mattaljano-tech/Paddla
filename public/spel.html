@@ -233,7 +233,7 @@ const scene = new THREE.Scene();
 const HORIZON = new THREE.Color('#d9e8ec'), ZENITH = new THREE.Color('#4f9fcf');
 scene.background = HORIZON;
 scene.fog = new THREE.FogExp2(HORIZON, 0.00022);
-const FOV0=50; const cam = new THREE.PerspectiveCamera(FOV0,1,1,60000);
+const FOV0=50; const cam = new THREE.PerspectiveCamera(FOV0,1,1,60000); window.__cam=cam;
 const SUNDIR = new THREE.Vector3(-0.55,0.42,-0.72).normalize();
 const hemi = new THREE.HemisphereLight('#dfefff','#56704a',1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6',2.6); scene.add(sun, sun.target);
@@ -280,11 +280,13 @@ float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p*=2.0
 function terrainMaterial(tex){
   const mat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR},uWind:uWind,uOuter:OUTERON});
+    Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR},uWind:uWind,uOuter:OUTERON,uHole:HOLE});
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW; varying vec3 vWN; varying float vH; attribute float wlev; varying float vWL;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.); vW=wp4.xz; vH=wp4.y; vWL=wlev; vWN=normalize(mat3(modelMatrix)*objectNormal);');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform float uOuter; uniform vec2 uSize; uniform float uTime, uWind; uniform vec3 uSun; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE)
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform float uOuter; uniform vec2 uSize; uniform float uTime, uWind; uniform vec3 uSun; uniform vec4 uHole; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
+        if(uHole.z>-2.){ vec2 dd=vW-uHole.xy; float cz=cos(uHole.z), sz=sin(uHole.z); float lx=dd.x*cz-dd.y*sz, lz=dd.x*sz+dd.y*cz;   // inget vatten inne i kanoten
+          float u=abs(lx)/2.38; if(u<1. && abs(lz)<.43*pow(max(0.,1.-pow(u,2.3)),.62)-.035) discard; }
         if(uOuter>.5){ float ed=min(uSize.x*.5-abs(vW.x),uSize.y*.5-abs(vW.y)); if(hash(floor(gl_FragCoord.xy))>smoothstep(80.,700.,ed)) discard; }
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
@@ -323,7 +325,7 @@ function terrainMaterial(tex){
   };
   return mat;
 }
-const U={time:{value:0}};
+const U={time:{value:0}}; const HOLE={value:new THREE.Vector4(0,0,-9,0)};
 
 function buildTerrain(level,tex){
   const seg=420, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
@@ -528,9 +530,9 @@ function animatePaddler(k,t,on){
 
 // Kölvatten: V-vågor, skum bakom aktern, ring där skrovet möter vattnet och plask från paddeltagen.
 function wakeMesh(kind){
-  const HL=kind==='kajak'?2.45:1.9, HW=kind==='kajak'?.33:.42, L=38, Wd=20;
+  const HL=kind==='kajak'?2.45:kind==='kanot'?2.45:1.9, HW=kind==='kajak'?.33:kind==='kanot'?.46:.42, L=38, Wd=20;
   const g=new THREE.PlaneGeometry(L,Wd,1,1); g.rotateX(-Math.PI/2); g.translate(-L/2+HL+2.5,0,0);
-  const u={uT:{value:0},uSpd:{value:0},uHull:{value:new THREE.Vector2(HL,HW)},uSide:{value:kind==='kajak'?.95:.62},uFog:{value:new THREE.Color()}};
+  const u={uT:{value:0},uSpd:{value:0},uHull:{value:new THREE.Vector2(HL,HW)},uSide:{value:kind==='sup'?.62:.95},uFog:{value:new THREE.Color()}};
   const m=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,u]),transparent:true,depthWrite:false,fog:true,
     vertexShader:`varying vec2 vP; #include <fog_pars_vertex>
       void main(){ vP=position.xz; vec4 mvPosition=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition;
@@ -587,7 +589,11 @@ function ribbon(points,width,color,opacity){
     const d=new THREE.Vector3().subVectors(q,r).setY(0).normalize(), nx=-d.z*width/2, nz=d.x*width/2;
     pos.push(p.x+nx,p.y,p.z+nz, p.x-nx,p.y,p.z-nz); if(i) idx.push(2*i-2,2*i-1,2*i, 2*i-1,2*i+1,2*i); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx);
-  return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide}));
+  const m=new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
+  m.onBeforeCompile=sh=>{ sh.uniforms.uHole=HOLE;   // rutten syns inte inne i kanoten
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vHW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHW=(modelMatrix*vec4(transformed,1.)).xz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 uHole; varying vec2 vHW;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uHole.z>-2.){ vec2 dd=vHW-uHole.xy; float cz=cos(uHole.z), sz=sin(uHole.z); float lx=dd.x*cz-dd.y*sz, lz=dd.x*sz+dd.y*cz; float u=abs(lx)/2.45; if(u<1. && abs(lz)<.47*pow(max(0.,1.-pow(u,2.3)),.62)) discard; }'); };
+  return new THREE.Mesh(g,m);
 }
 
 function pin(x,z,y,color,label){
@@ -795,7 +801,7 @@ async function loadModels(){
     const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'); const L=new GLTFLoader();
     const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js'); L.setMeshoptDecoder(MeshoptDecoder);
     const TL=new THREE.TextureLoader(); for(const n of ['tall_sprite','tall_sprite2','gran_sprite']) GL[n]=await new Promise(r=>TL.load(`models/${n}.png`,t=>{ t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; r(t); },undefined,()=>r(null)));
-    await Promise.all(['Mathias','Kompis','sup','kajak','lager2','skog','kopp'].map(n=>new Promise(r=>L.load(`models/${n}.glb`,g=>{ prep(g.scene); GL[n]=g; r(); },undefined,()=>r()))));
+    await Promise.all(['Mathias','Kompis','sup','kajak','kanot','lager2','skog','kopp'].map(n=>new Promise(r=>L.load(`models/${n}.glb`,g=>{ prep(g.scene); GL[n]=g; r(); },undefined,()=>r()))));
     try{ const [a,b,c,d,e,f]=await Promise.all(['objects/Sky.js','objects/Water.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js'].map(x=>import('three/addons/'+x)));
       Object.assign(GL,{Sky:a.Sky,Water:b.Water,EffectComposer:c.EffectComposer,RenderPass:d.RenderPass,Bloom:e.UnrealBloomPass,OutputPass:f.OutputPass});
       GL.wn=await new Promise(r=>TL.load('models/vattennormal.jpg',t=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; r(t); },undefined,()=>r(null)));
@@ -823,30 +829,32 @@ function celify(root,name){
     let col=m.color.clone(); if(/_shorts$/.test(m.name)) col.set(SWIM[name]||'#2a7fd4'); if(/_shirt$/.test(m.name)&&skin) col.copy(skin);   // bar överkropp
     const t=new THREE.MeshToonMaterial({color:col,gradientMap:TOONGRAD,map:m.map||null,transparent:m.transparent,opacity:m.opacity}); t.name=m.name; t.userData.toon=true; o.material=t; o.castShadow=true;
     if(!/solglas/.test(m.name)) outl.push(o); });
-  for(const o of outl){ if(!o.isSkinnedMesh){ const k=new THREE.Mesh(o.geometry,OUTLINE); o.add(k); continue; } const k=new THREE.SkinnedMesh(o.geometry,OUTLINE); k.bind(o.skeleton,o.bindMatrix); k.frustumCulled=false; o.parent.add(k); k.position.copy(o.position); k.quaternion.copy(o.quaternion); k.scale.copy(o.scale); }
+  for(const o of outl){ if(!o.isSkinnedMesh){ const k=new THREE.Mesh(o.geometry,OUTLINE); o.add(k); continue; } const k=new THREE.SkinnedMesh(o.geometry,OUTLINE); o.userData.ol=k; k.bind(o.skeleton,o.bindMatrix); k.frustumCulled=false; o.parent.add(k); k.position.copy(o.position); k.quaternion.copy(o.quaternion); k.scale.copy(o.scale); }
 }
 function person(name){
   const g=GL[name]; if(!g) return null; const root=g.scene; if(!root.userData.cel){ celify(root,name); root.userData.cel=true; } const mixer=new THREE.AnimationMixer(root), acts={};
   for(const c of g.animations) acts[c.name]=mixer.clipAction(c);
   if(acts.kajak) acts.kajak.timeScale=-1;   // paddeltaget spelas åt rätt håll: bladet i vid fötterna och drar bakåt
-  const pad={sup:root.getObjectByName('PaddelSUP'), kajak:root.getObjectByName('PaddelKajak')};
+  const pad={sup:root.getObjectByName('PaddelSUP'), kajak:root.getObjectByName('PaddelKajak'), kanot:root.getObjectByName('PaddelKanot')};
   let cur=null;
   const P={root,mixer,acts,pad,play(n,fade=.25){ const a=acts[n]; if(!a||cur===a) return; a.reset().play(); if(cur) cur.crossFadeTo(a,fade,false); cur=a; P.cur=n; },
-    paddles(k){ if(pad.sup) pad.sup.visible=k==='sup'; if(pad.kajak) pad.kajak.visible=k==='kajak'; }};
+    paddles(k){ for(const n in pad) if(pad[n]){ pad[n].visible=k===n; pad[n].traverse(c=>{ if(c!==pad[n]) c.visible=k===n; }); if(pad[n].userData.ol) pad[n].userData.ol.visible=k===n; } }};
   return P;
 }
 function craftModel(kind,color){
-  const g=GL[kind==='sup'?'sup':'kajak']; if(!g) return null; const m=g.scene.clone(true);
+  const g=GL[kind==='sup'?'sup':kind==='kanot'&&GL.kanot?'kanot':'kajak']; if(!g) return null; const m=g.scene.clone(true);
   if(color) m.traverse(o=>{ if(o.isMesh && /_rail|_däck/.test(o.material.name)){ o.material=o.material.clone(); o.material.color.set(color); } });
   celify(m,'båt'); return m;
 }
+// var paddlaren sitter och vilket paddeltag som spelas
+const SEAT={sup:{p:[0,.15,-.25],clip:'sup'}, kajak:{p:[0,-1.01,-.36],clip:'kajak'}, kanot:{p:[0,-.84,-1.80],clip:'kanotH'}, kanotF:{p:[0,-.84,1.50],clip:'kanotV'}};
+function seatIn(P,kind,front){ const s=SEAT[kind==='kanot'&&front?'kanotF':kind]||SEAT.kajak; P.root.rotation.set(0,0,0); P.root.position.set(...s.p); P.paddles(kind); P.play(s.clip,.1); }
 // båt i appens koordinater: +x framåt, y upp
 function glBoat(kind,who,color){
   const P=person(who), C=craftModel(kind,color); if(!P||!C) return null;
   const g=new THREE.Group(), inner=new THREE.Group(); inner.rotation.y=Math.PI/2; g.add(inner); inner.add(C);
-  if(kind==='sup'){ inner.position.y=-.07; P.root.position.set(0,.15,-.25); }
-  else { inner.position.y=-.02; P.root.position.set(0,-1.01,-.36); }  // sittbrunnen en bit bakom mitten: den långa delen är fören
-  inner.add(P.root); P.paddles(kind); P.play(kind==='sup'?'sup':'kajak',0);
+  inner.position.y=kind==='sup'?-.07:kind==='kanot'?-.03:-.02;   // kajakens sittbrunn en bit bakom mitten: den långa delen är fören
+  inner.add(P.root); seatIn(P,kind,false);
   g.userData={gl:true,P:P.root,person:P,inner,kind};
   return g;
 }
@@ -975,8 +983,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
 
   window.CRAFT=cfg.craft||'kajak'; const CRAFT=window.CRAFT, mkBoat=c=>CRAFT==='sup'? sup(c) : kayak();
   let boat=glBoat(CRAFT,'Mathias'); if(!boat) boat=mkBoat('#2aa6a0'); scene.add(boat); const wakeA=wakeMesh(CRAFT); scene.add(wakeA);
-  let buddy=glBoat(CRAFT,'Kompis',CRAFT==='sup'?'#e0703a':'#3f8f4f'); if(!buddy){ buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); } scene.add(buddy); const wakeB=wakeMesh(CRAFT); scene.add(wakeB);
-  const MP=boat.userData.person, KP=buddy.userData.person;
+  let buddy=null;
+  if(CRAFT==='kanot' && boat.userData.gl){ const KP0=person('Kompis'); buddy=new THREE.Group(); buddy.userData={gl:true,inner:boat.userData.inner,person:KP0}; if(KP0){ boat.userData.inner.add(KP0.root); seatIn(KP0,'kanot',true); } }
+  else buddy=glBoat(CRAFT,'Kompis',CRAFT==='sup'?'#e0703a':'#3f8f4f'); if(!buddy){ buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); } scene.add(buddy); const wakeB=wakeMesh(CRAFT); scene.add(wakeB);
+  const MP=boat.userData.person, KP=buddy.userData.person; window.__MP=MP;
   const totM=level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
 
   // väder
@@ -1011,8 +1021,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     if(FX.cup) FX.cup.visible=m==='camp'&&!fotoOn; document.body.classList.toggle('foto',m==='camp'&&fotoOn); $('fotoRow').hidden=m!=='camp'; cam.near=m==='camp'?.04:1; cam.fov=m==='camp'?72:FOV0; cam.far=m==='camp'?16000:60000; cam.updateProjectionMatrix();
     if(m==='camp'){ ensureCampFX(); yaw=CAMP? CAMP.yaw0:0; pitch=-.13; }
     if(MP){ if(m==='camp'){ walker.add(MP.root); MP.paddles(null); MP.play('idle',.1); } else if(m==='walk'){ walker.add(MP.root); MP.root.position.set(0,0,0); MP.root.rotation.set(0,Math.PI/2,0); MP.paddles(null); MP.play('idle',.1); }
-      else { boat.userData.inner.add(MP.root); MP.root.rotation.set(0,0,0); if(CRAFT==='sup') MP.root.position.set(0,.15,-.25); else MP.root.position.set(0,-1.01,-.36); MP.paddles(CRAFT); MP.play(CRAFT==='sup'?'sup':'kajak',.1);
-        if(KP){ buddy.userData.inner.add(KP.root); KP.root.rotation.set(0,0,0); if(CRAFT==='sup') KP.root.position.set(0,.15,-.25); else KP.root.position.set(0,-1.01,-.36); KP.paddles(CRAFT); KP.play(CRAFT==='sup'?'sup':'kajak',.1); buddy.visible=true; } } } };
+      else { boat.userData.inner.add(MP.root); seatIn(MP,CRAFT,false);
+        if(KP){ buddy.userData.inner.add(KP.root); seatIn(KP,CRAFT,true); buddy.visible=true; } } } };
   function goAshore(x0,z0,dirHint){
     // närmaste land från punkten
     let best=null;
@@ -1153,12 +1163,12 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const B1=place(boat,t,0,1);
     const wy1=terrainY(B1.x,B1.z); boat.position.set(B1.x,wy1-.012+Math.sin(tt*1.7)*.012,B1.z);
     { const U1=wakeA.userData.u; U1.uT.value=tt; U1.uSpd.value+=((moving?1:0)-U1.uSpd.value)*Math.min(1,dt*1.5); wakeA.position.set(B1.x,wy1+.015,B1.z); wakeA.rotation.y=B1.hd; wakeA.visible=mode==='boat'; }
-    const heading=B1.hd+(moving?Math.sin(tt*(CRAFT==='sup'?4.2:4.2))*.035:0); boat.rotation.set(Math.sin(tt*1.3)*.02+(moving?Math.sin(tt*4.2)*.02:0),heading,Math.sin(tt*2.1)*.006+(moving?Math.sin(tt*3.2)*.004:0));
+    const heading=B1.hd+(moving?Math.sin(tt*(CRAFT==='sup'?4.2:4.2))*.035:0); if(CRAFT==='kanot') HOLE.value.set(B1.x,B1.z,mode==='boat'?heading:-9,0); boat.rotation.set(Math.sin(tt*1.3)*.02+(moving?Math.sin(tt*4.2)*.02:0),heading,Math.sin(tt*2.1)*.006+(moving?Math.sin(tt*3.2)*.004:0));
     if(MP){ MP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); if(KP) KP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); }
     else { animatePaddler(boat,tt,moving); boat.userData.P.visible=mode==='boat'; }
     { const tb=Math.min(1,t+9/totM), pb=level.curve.getPointAt(tb), tb2=level.curve.getTangentAt(tb), side=new THREE.Vector3(-tb2.z,0,tb2.x).multiplyScalar(4.5);
       const B2=place(buddy,tb,2.1,.9); const wy2=terrainY(B2.x+side.x,B2.z+side.z); buddy.position.set(B2.x+side.x,wy2-.012+Math.sin(tt*1.5+1)*.012,B2.z+side.z);
-      { const U2=wakeB.userData.u; U2.uT.value=tt+.37; U2.uSpd.value+=((moving?1:0)-U2.uSpd.value)*Math.min(1,dt*1.5); wakeB.position.set(B2.x+side.x,wy2+.015,B2.z+side.z); wakeB.rotation.y=B2.hd; wakeB.visible=mode==='boat'; } buddy.rotation.set(moving?Math.sin(tt*4.2+1.4)*.02:0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.006); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
+      { const U2=wakeB.userData.u; U2.uT.value=tt+.37; U2.uSpd.value+=((moving?1:0)-U2.uSpd.value)*Math.min(1,dt*1.5); wakeB.position.set(B2.x+side.x,wy2+.015,B2.z+side.z); wakeB.rotation.y=B2.hd; wakeB.visible=mode==='boat'&&CRAFT!=='kanot'; } buddy.rotation.set(moving?Math.sin(tt*4.2+1.4)*.02:0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.006); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
 
     // tid och väder
     const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm;

@@ -810,8 +810,23 @@ function prep(root){
     else if(/blåbär|ljung|nät/.test(m.name)) m.side=THREE.DoubleSide;
     if(/nät/.test(m.name)){ m.transparent=true; m.opacity=.45; m.depthWrite=false; } });
 }
+// Cel-shading: platta ljuszoner och svart kontur, och badkläder i stället för t-shirt
+const TOONGRAD=(()=>{ const t=new THREE.DataTexture(new Uint8Array([105,105,105,255, 175,175,175,255, 255,255,255,255]),3,1); t.minFilter=t.magFilter=THREE.NearestFilter; t.needsUpdate=true; return t; })();
+const OUTLINE=new THREE.MeshBasicMaterial({color:'#15181c',side:THREE.BackSide});
+OUTLINE.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normalize(normal)*0.012;'); };
+const SWIM={Mathias:'#16a3c4',Kompis:'#f06a2a'};
+function celify(root,name){
+  const outl=[]; let skin=null; root.traverse(o=>{ if(o.isMesh&&o.material&&o.material.name==='hud') skin=o.material.color.clone(); });
+  root.traverse(o=>{ if(!o.isMesh) return; const m=o.material; if(!m||m.userData.toon) return;
+    if(/_shirt$/.test(m.name) && /tröja/.test(o.name)){ o.visible=false; return; }   // t-shirten av
+    if(m.name==='droppring') return;
+    let col=m.color.clone(); if(/_shorts$/.test(m.name)) col.set(SWIM[name]||'#2a7fd4'); if(/_shirt$/.test(m.name)&&skin) col.copy(skin);   // bar överkropp
+    const t=new THREE.MeshToonMaterial({color:col,gradientMap:TOONGRAD,map:m.map||null,transparent:m.transparent,opacity:m.opacity}); t.name=m.name; t.userData.toon=true; o.material=t; o.castShadow=true;
+    if(!/solglas|paddel/.test(m.name)) outl.push(o); });
+  for(const o of outl){ if(!o.isSkinnedMesh){ const k=new THREE.Mesh(o.geometry,OUTLINE); o.add(k); continue; } const k=new THREE.SkinnedMesh(o.geometry,OUTLINE); k.bind(o.skeleton,o.bindMatrix); k.frustumCulled=false; o.parent.add(k); k.position.copy(o.position); k.quaternion.copy(o.quaternion); k.scale.copy(o.scale); }
+}
 function person(name){
-  const g=GL[name]; if(!g) return null; const root=g.scene, mixer=new THREE.AnimationMixer(root), acts={};
+  const g=GL[name]; if(!g) return null; const root=g.scene; if(!root.userData.cel){ celify(root,name); root.userData.cel=true; } const mixer=new THREE.AnimationMixer(root), acts={};
   for(const c of g.animations) acts[c.name]=mixer.clipAction(c);
   if(acts.kajak) acts.kajak.timeScale=-1;   // paddeltaget spelas åt rätt håll: bladet i vid fötterna och drar bakåt
   const pad={sup:root.getObjectByName('PaddelSUP'), kajak:root.getObjectByName('PaddelKajak')};

@@ -167,7 +167,11 @@ async function loadVec(){
     const add=(la,lo)=>{ for(const [dla,dlo] of [[0,0],[.002,0],[-.002,0],[0,.004],[0,-.004]]) need.add(Math.floor(tx(lo+dlo,zp))+'/'+Math.floor(ty(la+dla,zp))); };
     for(let i=0;i<pts.length;i++){ add(...pts[i]); if(i&&i<S.pts.length){ const [a1,b1]=S.pts[i-1],[a2,b2]=S.pts[i], st=Math.ceil(Math.hypot((a2-a1)*111,(b2-b1)*57)/.8); for(let k=1;k<st;k++) add(a1+(a2-a1)*k/st,b1+(b2-b1)*k/st); } }
     await Promise.all([...need].slice(0,80).map(k=>{ const [x,y]=k.split('/').map(Number);
-      return fetch(url.replace('{z}',zp).replace('{x}',x).replace('{y}',y)).then(r=>r.ok?r.arrayBuffer():null).then(buf=>{ if(!buf) return; const Lt=new VectorTile(new Pbf(buf)).layers.transportation; if(!Lt) return;
+      return fetch(url.replace('{z}',zp).replace('{x}',x).replace('{y}',y)).then(r=>r.ok?r.arrayBuffer():null).then(buf=>{ if(!buf) return; const VTL=new VectorTile(new Pbf(buf)).layers, Lt=VTL.transportation, Lb=VTL.building;
+        if(Lb) for(let i=0;i<Lb.length;i++){ const f=Lb.feature(i); if(f.type!==3) continue; const g=f.loadGeometry()[0]; if(!g||g.length<4) continue;
+          const toW=p=>{ const lon=(x+p.x/Lb.extent)/N*360-180, nn=Math.PI-2*Math.PI*(y+p.y/Lb.extent)/N; return toXZ(180/Math.PI*Math.atan(Math.sinh(nn)),lon); };
+          HOUSES.push({pts:g.map(toW),h:+f.properties.render_height||0}); }
+        if(!Lt) return;
         for(let i=0;i<Lt.length;i++){ const f=Lt.feature(i); if(f.properties.class!=='pier') continue;
           const toW=p=>{ const lon=(x+p.x/Lt.extent)/N*360-180, nn=Math.PI-2*Math.PI*(y+p.y/Lt.extent)/N; return toXZ(180/Math.PI*Math.atan(Math.sinh(nn)),lon); };
           for(const g of f.loadGeometry()) PIERS.push({area:f.type===3, pts:g.map(toW)}); } }).catch(()=>{}); })); }catch(e){}
@@ -364,6 +368,24 @@ function buildTerrain(level,tex){
   return m;
 }
 
+// Hus från kartan: väggar i faluröd, vit eller gul och ett mörkt tak med takfot
+function buildHouses(){
+  if(!HOUSES.length) return; const seen=new Set();
+  const WALLS=['#9b2f22','#9b2f22','#e9e4d8','#d9b54a','#8a2a1f'].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.9})), roof=new THREE.MeshStandardMaterial({color:'#2c2f33',roughness:.8});
+  let n=0;
+  for(const H of HOUSES){ if(n>600) break; let pts=H.pts; if(Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1])<.01) pts=pts.slice(0,-1); if(pts.length<3) continue;
+    let cx=0,cz=0; for(const [x,z] of pts){ cx+=x; cz+=z; } cx/=pts.length; cz/=pts.length; const key=Math.round(cx)+','+Math.round(cz); if(seen.has(key)) continue; seen.add(key);
+    let A=0; for(let i=0;i<pts.length;i++){ const a=pts[i], b=pts[(i+1)%pts.length]; A+=a[0]*b[1]-b[0]*a[1]; } A=Math.abs(A)/2; if(A<6) continue;
+    let y=1e9; for(const [x,z] of pts) y=Math.min(y,terrainY(x,z)); if(y<-50) continue;
+    const wh=H.h>2? Math.min(H.h*.75,9) : A<20?2.3:A<60?3:A<250?4.2:6;
+    const sh=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x-cx,-(z-cz))));
+    const wg=new THREE.ExtrudeGeometry(sh,{depth:wh+1.5,bevelEnabled:false}); wg.rotateX(-Math.PI/2);
+    const w=new THREE.Mesh(wg,WALLS[Math.abs(Math.round(cx*7+cz*3))%WALLS.length]); w.position.set(cx,y-1.5,cz); w.castShadow=w.receiveShadow=true; scene.add(w);
+    // tak: samma form, lite större, och höjs mot mitten (valmat tak)
+    const s2=1+.5/Math.max(2,Math.sqrt(A)), rh=Math.min(3.2,.35*Math.sqrt(A));
+    const rg=new THREE.ExtrudeGeometry(sh,{depth:.01,bevelEnabled:true,bevelThickness:rh,bevelSize:-Math.sqrt(A)*.42,bevelOffset:Math.sqrt(A)*.12,bevelSegments:1}); rg.rotateX(-Math.PI/2);
+    const r=new THREE.Mesh(rg,roof); r.position.set(cx,y+wh,cz); r.scale.set(s2,1,s2); r.castShadow=true; scene.add(r); n++; }
+}
 // Bryggor från kartan: trädäck på stolpar strax över vattnet
 function buildPiers(){
   if(!PIERS.length) return;
@@ -614,7 +636,7 @@ function tent(x,z,y){
 
 
 // ---------- Terränghöjd exakt som meshen ----------
-let TG=null, TREES=[]; const PIERS=[];
+let TG=null, TREES=[]; const PIERS=[], HOUSES=[];
 function terrainY(x,z){
   if(!TG) { const [la,lo]=xzLL(x,z); return (elev(la,lo)-baseH)*EX; }
   const {segX,segZ,h}=TG, u=Math.max(0,Math.min(segX-1e-4,(x+W/2)/W*segX)), v=Math.max(0,Math.min(segZ-1e-4,(z+H/2)/H*segZ));
@@ -966,7 +988,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   baseH=Math.min(...R.map(p=>elev(p.lat,p.lon)));
   const level=routeLevel();
   const yAt=t=>{ const f=t*(level.prof.length-1), i=Math.floor(f), j=Math.min(level.prof.length-1,i+1); const h=level.prof[i].h+(level.prof[j].h-level.prof[i].h)*(f-i); return (h-1.2-baseH)*EX+.02; };
-  const terrain=buildTerrain(level,tex); buildTrees(tex); try{ buildPiers(); }catch(e){ window.__pe=String(e.stack||e); } drawMiniBg();
+  const terrain=buildTerrain(level,tex); buildTrees(tex); try{ buildPiers(); }catch(e){ window.__pe=String(e.stack||e); } try{ buildHouses(); }catch(e){ window.__he=String(e.stack||e); } drawMiniBg();
   const skyMesh=buildSky(); skyMat=skyMesh.material; scene.add(skyMesh);
   const rain=rainMesh(), cloudList=clouds();
 

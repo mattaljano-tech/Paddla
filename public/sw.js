@@ -1,6 +1,6 @@
 // Paddla – offline: appen, bibliotek och kartplattor sparas i telefonen
-const APP = 'paddla-app-v5', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1', TRIP = 'paddla-trip-v1';   // TRIP = sparade turer, rensas aldrig av sig själv
-const SHELL = ['/', '/lib/leaflet.js', '/lib/leaflet.css', '/lib/vt.js', '/sol.js', '/vader.js', '/hinder.js', '/lan.geojson', '/splash.jpg', '/splash-wide.jpg', '/logo-s.png', '/favicon.png', '/manifest.json'];
+const APP = 'paddla-app-v6', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1', TRIP = 'paddla-trip-v1';   // TRIP = sparade turer, rensas aldrig av sig själv
+const SHELL = ['/', '/intro.js', '/lib/leaflet.js', '/lib/leaflet.css', '/lib/vt.js', '/sol.js', '/vader.js', '/hinder.js', '/lan.geojson', '/splash.jpg', '/splash-wide.jpg', '/logo-s.png', '/favicon.png', '/manifest.json'];
 const MAX_TILES = 9000;
 
 self.addEventListener('install', e => {
@@ -54,7 +54,7 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin) {
     if (req.mode === 'navigate') return e.respondWith(page(req, url));
     if (url.pathname.startsWith('/api/skydd')) return e.respondWith(networkFirst(req, DATA));
-    if (url.pathname.startsWith('/api/')) return;
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/film/')) return;   // filmen strömmas direkt
     if (url.pathname.startsWith('/models/') || url.pathname.startsWith('/foto/')) return e.respondWith(cacheFirst(req, LIB));
     return e.respondWith(networkFirst(req, APP, 4000));
   }

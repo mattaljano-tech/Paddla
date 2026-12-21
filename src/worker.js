@@ -27,6 +27,7 @@ export default {
       return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
     }
     if (url.pathname === '/api/skydd') return skydd(url, ctx);
+    if (url.pathname.startsWith('/film/')) return film(req, env);
     return env.ASSETS.fetch(req);
   }
 };
@@ -59,4 +60,16 @@ async function skydd(url, ctx) {
   const res = new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' } });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
+}
+
+// Introfilmen: Safari kräver att servern kan lämna ut delar av filen
+async function film(req, env) {
+  const r = await env.ASSETS.fetch(new Request(req.url, { method: 'GET' })), m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+  const type = r.headers.get('content-type') || '';
+  if (!r.ok || !/^(video|image)\//.test(type)) return new Response('saknas', { status: 404 });
+  const h = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=604800' };
+  if (!m || (!m[1] && !m[2])) return new Response(r.body, { headers: h });
+  const buf = await r.arrayBuffer(), n = buf.byteLength, a = m[1] ? +m[1] : Math.max(0, n - +m[2]), b = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+  if (a >= n || a > b) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${n}` } });
+  return new Response(buf.slice(a, b + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${a}-${b}/${n}` } });
 }

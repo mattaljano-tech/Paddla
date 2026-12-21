@@ -25,6 +25,12 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   const km = await pg.textContent('#sum'); if (!/km/.test(km || '')) errors.push('planerare: ingen sträcka i panelen');
   await pg.click('#tExp'); await pg.waitForTimeout(3000); await pg.screenshot({ path: 'shots/lan.png' });
   await ctx.close(); }
+// Introfilmen: visas vid första besöket men inte för den som redan har en tur
+{ const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('intro: ' + e.message));
+  await pg.goto(B + '/', { waitUntil: 'commit' }); await pg.waitForSelector('#intro', { state: 'attached', timeout: 8000 }).catch(() => errors.push('intro: filmen visades inte första gången'));
+  const r = await ctx.request.get(B + '/film/intro-mobil.mp4'); if (!r.ok()) errors.push('intro: filmen saknas'); await ctx.close();
+  const c2 = await browser.newContext(), p2 = await c2.newPage(); await p2.addInitScript(init); await p2.goto(B + '/'); await p2.waitForTimeout(2500);
+  if (await p2.$('#intro')) errors.push('intro: filmen visades för en återkommande användare'); await c2.close(); }
 // Dela turen: länken ska ge samma rutt hos mottagaren och den egna turen ska sparas undan
 { const { pg, ctx } = await page('dela', '/index.html#tur=' + Buffer.from(JSON.stringify({ v: 1, n: 'Delad', p: "ohhgJ_xcfBo}@ozD", h: '', c: '', s: [] })).toString('base64url'), init, 4000);
   const r = await pg.evaluate(() => ({ cur: JSON.parse(localStorage.getItem('paddla.cur')), trips: JSON.parse(localStorage.getItem('paddla.trips') || '[]') }));

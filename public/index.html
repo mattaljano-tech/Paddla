@@ -103,11 +103,14 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 #search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:70px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:15px;cursor:pointer}#sres small{color:var(--mute);display:block}
 #sheet.min{transform:translateY(calc(100% - var(--peek,100px)))}
 #sheet.drag{transition:none}#grab,#sum{touch-action:none;cursor:grab}
-@media(min-width:900px){#tools{right:16px;top:calc(env(safe-area-inset-top) + 66px)}#layMenu{right:70px;top:66px}
-#sheet{left:auto;right:72px;top:auto;bottom:16px;width:340px;border-radius:16px;max-height:min(460px,55vh);transition:max-height .25s ease;font-size:13.5px}
-#sheet.min{transform:none;max-height:none}#sheet.min>*:not(#sum):not(#grab){display:none}
-#sheet #grab{position:absolute;top:10px;right:10px;width:30px;height:30px;padding:0;border-radius:50%;background:#ecebe2;z-index:2}#sheet #grab::before{content:'▴';width:auto;height:auto;background:none;font-size:15px;line-height:30px;color:#555}#sheet.min #grab::before{content:'▾'}#layMenu{z-index:1300}
-#sheet #sum{cursor:pointer;padding:10px 44px 8px 14px;gap:14px}#sheet #sum b{font-size:20px}#sheet nav button{padding:8px 6px;font-size:13px}#sheet .pane{padding-left:14px;padding-right:14px}#sheet #grab{top:8px;width:26px;height:26px}#sheet #grab::before{line-height:26px}}
+@media(min-width:900px){
+#map,header,#tools,#layMenu{transition:right .25s ease}
+#tools{right:16px;top:calc(env(safe-area-inset-top) + 66px)}#layMenu{right:70px;top:66px;z-index:1300}
+body.side #map,body.side header{right:330px}body.side #tools{right:346px}body.side #layMenu{right:400px}body.side #hint{left:calc(50% - 165px)}
+#sheet{left:auto;right:0;top:0;bottom:0;width:330px;border-radius:0;max-height:none;overflow:auto;font-size:13.5px;box-shadow:-4px 0 18px rgba(0,0,0,.25);padding-top:env(safe-area-inset-top)}
+#sheet.min{transform:none;top:auto;bottom:16px;right:72px;width:300px;border-radius:16px;overflow:visible;box-shadow:0 4px 18px rgba(0,0,0,.35)}#sheet.min>*:not(#sum):not(#grab){display:none}
+#sheet #grab{position:absolute;top:10px;right:10px;width:28px;height:28px;padding:0;border-radius:50%;background:#ecebe2;z-index:2}#sheet #grab::before{content:'›';width:auto;height:auto;background:none;font-size:20px;font-weight:700;line-height:26px;color:#555}#sheet.min #grab::before{content:'‹'}
+#sheet #sum{cursor:pointer;padding:14px 44px 8px 14px;gap:14px}#sheet #sum b{font-size:20px}#sheet nav button{padding:8px 5px;font-size:13px}#sheet .pane{padding-left:14px;padding-right:14px}}
 #grab{border:0;background:none;padding:10px 0 2px;cursor:pointer;width:100%}
 #grab::before{content:"";display:block;margin:auto;width:44px;height:5px;border-radius:3px;background:#c7cabd}
 #sum{display:flex;gap:18px;padding:4px 18px 10px;align-items:baseline;flex-wrap:wrap}
@@ -989,6 +992,9 @@ $('sx').onclick=()=>{ $('search').hidden=true; $('sres').innerHTML=''; };
   $('grab').onclick=null;
   map.on('click dragstart',()=>{ if(innerWidth<900) sh.classList.add('min'); });
   // dator: tryck på pilen eller siffrorna för att fälla ihop och fälla ut panelen
+  // dator: öppen panel ligger längs hela högerkanten och kartan krymper i stället för att täckas
+  const syncSide=()=>{ const on=innerWidth>=900 && !sh.classList.contains('min'); if(document.body.classList.contains('side')!==on){ document.body.classList.toggle('side',on); setTimeout(()=>map.invalidateSize({pan:false}),280); } };
+  new MutationObserver(syncSide).observe(sh,{attributes:true,attributeFilter:['class']}); addEventListener('resize',syncSide); setTimeout(syncSide,0);
   for(const el of [$('grab'),$('sum')]) el.addEventListener('click',()=>{ if(innerWidth>=900){ sh.classList.toggle('min'); try{ localStorage.setItem('paddla.sheetMin',sh.classList.contains('min')?'1':''); }catch(e){} } });
   if(innerWidth>=900){ let m=null; try{ m=localStorage.getItem('paddla.sheetMin'); }catch(e){} sh.classList.toggle('min',m===null?true:!!m); }
 }

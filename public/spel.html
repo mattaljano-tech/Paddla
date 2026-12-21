@@ -37,7 +37,7 @@ body.camp #campUI{display:block}
 #tRow{display:flex;align-items:center;gap:12px}#tLabel{font-weight:800;font-size:20px;min-width:3.2em}
 #tSlider{flex:1;accent-color:#ffb35c;height:28px}
 body.camp #top #hud b{font-size:22px}
-#load{position:fixed;inset:0;background:#1e3b5e url(/splash.jpg) center/cover no-repeat;color:#fff;display:grid;place-items:end center;padding-bottom:calc(env(safe-area-inset-bottom) + 70px)!important;text-align:center;padding:24px;z-index:5}
+#load{position:fixed;inset:0;background:url(/splash.jpg) center/contain no-repeat,linear-gradient(90deg,#16304d,#24476b 50%,#16304d);color:#fff;display:grid;place-items:end center;padding-bottom:calc(env(safe-area-inset-bottom) + 70px)!important;text-align:center;padding:24px;z-index:5}
 #load h1{font-size:44px;font-weight:800;margin:0;letter-spacing:-1px}
 #load h1 span{color:var(--route)}#load h1 .logo{display:block;width:min(70vw,320px);height:auto;margin:0 auto -6px}#load h1 .d3{display:block;font-size:26px;letter-spacing:8px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 #load p{margin:8px 0 18px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);font-weight:600}
@@ -52,7 +52,7 @@ body.camp #top #hud b{font-size:22px}
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="load"><div><h1><span class="d3">3D</span></h1><p id="msg">Hämtar terräng och vatten…</p><div id="prog"><i id="pi"></i></div></div></div>
+<style>@media (max-aspect-ratio:3/4){#load{background:url(/splash.jpg) center/cover no-repeat,#1e3b5e!important}}</style><div id="load"><div><h1><span class="d3">3D</span></h1><p id="msg">Hämtar terräng och vatten…</p><div id="prog"><i id="pi"></i></div></div></div>
 <div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><label id="hDate" class="hdate"><span id="hDateT">Välj dag</span><input id="hDateI" type="date" aria-label="Avresedag"></label><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
 <div id="stick"><i></i></div>
 <div id="campTop"><div id="fotoRow"><button id="fPrev" aria-label="Föregående bild">‹</button><span id="fName"></span><button id="fNext" aria-label="Nästa bild">›</button><button id="f3d" hidden>3D</button></div><div id="sunInfo"></div></div><div id="campUI"><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>

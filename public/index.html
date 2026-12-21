@@ -517,17 +517,17 @@ const HusLayer=L.GridLayer.extend({ createTile(co,done){ const c=document.create
   for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) ks.push([x,y]);
   if(ks.length>16){ setTimeout(()=>done(null,c)); return c; }
   Promise.all(ks.map(k=>husTile(...k))).then(Ls=>{ const k=c.getContext('2d'), px=ll=>{ const q=crs.latLngToPoint(L.latLng(ll[0],ll[1]),co.z); return [q.x-co.x*S2,q.y-co.y*S2]; };
-    k.fillStyle='#e0342a'; const R2=HUS_ZON/mpp;
+    k.fillStyle='#ff9a1f'; const R2=HUS_ZON/mpp;
     for(const L2 of Ls) for(const h of L2){ if(h.a<HUS_MIN) continue; const [u,v]=px(h.c); if(u<-R2-60||v<-R2-60||u>S2+R2+60||v>S2+R2+60) continue; k.beginPath(); k.arc(u,v,R2+Math.sqrt(h.a)/2/mpp,0,7); k.fill(); }
-    k.fillStyle='#4a0606';
+    k.fillStyle='#5a2a00';
     for(const L2 of Ls) for(const h of L2){ const [u,v]=px(h.c); if(u<-40||v<-40||u>S2+40||v>S2+40) continue; k.beginPath(); h.ring.forEach((q,i)=>{ const [a,b]=px(q); i?k.lineTo(a,b):k.moveTo(a,b); }); k.closePath(); k.fill(); }
     done(null,c); }).catch(()=>done(null,c));
   return c; } });
 window.__hus={husTile,t14x,t14y,map,husCheck};
 const husLayer=new HusLayer({pane:'hem',minZoom:13,maxNativeZoom:18,updateWhenZooming:false}).addTo(map);
 $('tHus').onclick=()=>{ husOn=!husOn; $('tHus').classList.toggle('on',husOn); if(husOn) husLayer.addTo(map); else map.removeLayer(husLayer);
-  flash(husOn?(map.getZoom()<13?'Zooma in för att se hus och hemfridszoner':'Röda zoner: 100 m runt hus – håll er utanför när ni slår läger'):'Hus dolda'); };
-map.on('zoomend',()=>{ if(husOn && map.getZoom()===13 && !window.__husTipped){ window.__husTipped=1; flash('Röda zoner visar 100 m runt hus – tumregel för hemfriden'); } });
+  flash(husOn?(map.getZoom()<13?'Zooma in för att se hus och hemfridszoner':'Orange zoner: 100 m runt hus – håll er utanför när ni slår läger'):'Hus dolda'); };
+map.on('zoomend',()=>{ if(husOn && map.getZoom()===13 && !window.__husTipped){ window.__husTipped=1; flash('Orange zoner visar 100 m runt hus – tumregel för hemfriden'); } });
 
 // ---------- Skyddad natur (Naturvårdsverket, CC0) ----------
 // Kartlager: Naturvårdsverkets egen karta över reservat, fågel- och sälskydd och tillträdesförbud.

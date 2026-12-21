@@ -1082,6 +1082,7 @@ function stopSim(){ cancelAnimationFrame(sim); clearTimeout(sim); sim=null; if(b
 
 // --- Start ---
 const saved=location.hash==='#demo'?{id:1,name:'Demo Båven',pts:[[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]],park:null,nights:[]}:store.cur(); if(saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny tur'; if(S.pts.length) map.fitBounds(S.pts,{padding:[60,60]}); }
+addEventListener("load",()=>setTimeout(()=>{ map.invalidateSize(); try{ update(); }catch(e){} },300)); setTimeout(()=>{ map.invalidateSize(); try{ update(); }catch(e){} },2200);
 update(); tripsList();
 }
 </script>

@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Flyt – paddelplanerare</title>
 <link rel="preload" as="image" href="/splash.jpg">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon192.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#183456">
 <meta name="theme-color" content="#0d1c24">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +25,7 @@ button,select,input{font:inherit;color:inherit}
 header{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:linear-gradient(var(--night),rgba(13,28,36,.0));color:#fff;pointer-events:none}
 header>*{pointer-events:auto}
 header h1{font-size:24px;font-weight:800;margin:0;letter-spacing:-.5px;line-height:1}
-header h1 span{color:var(--route)}
+header h1 span{color:var(--route)}header h1 .logo{height:40px;width:auto;display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
 header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:9px 12px;color:#fff;font-size:16px;max-width:52vw}
 
 #tools{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;display:flex;flex-direction:column;gap:6px}
@@ -61,7 +65,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 <div id="map"></div>
 
 <header>
-  <h1>Fl<span>yt</span></h1>
+  <h1><img src="/logo-s.png" alt="Flyt" class="logo"></h1>
   <select id="goto" aria-label="Hoppa till vatten">
     <option value="">Hoppa till vatten…</option>
   </select>
@@ -82,7 +86,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tExp" title="Utforska paddelvatten per län">Län</button>
   <button id="tMe" title="Visa var jag är" aria-label="Visa var jag är">📍<small>Me</small></button>
   <button id="tSim" title="Simulera turen">▶</button>
-  <button id="t3d" title="Paddla i 3D">3D</button>
+  <button id="t3d" title="Flyt 3D">3D</button>
 </div>
 <div id="layMenu" hidden role="dialog" aria-label="Kartlager">
   <b>Karta</b><div id="layList"></div>

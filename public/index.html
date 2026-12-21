@@ -104,10 +104,10 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 #sheet.min{transform:translateY(calc(100% - var(--peek,100px)))}
 #sheet.drag{transition:none}#grab,#sum{touch-action:none;cursor:grab}
 @media(min-width:900px){#tools{right:16px;top:calc(env(safe-area-inset-top) + 66px)}#layMenu{right:70px;top:66px}
-#sheet{left:auto;right:72px;top:auto;bottom:16px;width:420px;border-radius:18px;max-height:calc(100vh - 100px);transition:max-height .25s ease}
+#sheet{left:auto;right:72px;top:auto;bottom:16px;width:340px;border-radius:16px;max-height:min(460px,55vh);transition:max-height .25s ease;font-size:13.5px}
 #sheet.min{transform:none;max-height:none}#sheet.min>*:not(#sum):not(#grab){display:none}
 #sheet #grab{position:absolute;top:10px;right:10px;width:30px;height:30px;padding:0;border-radius:50%;background:#ecebe2;z-index:2}#sheet #grab::before{content:'▴';width:auto;height:auto;background:none;font-size:15px;line-height:30px;color:#555}#sheet.min #grab::before{content:'▾'}#layMenu{z-index:1300}
-#sum{cursor:pointer;padding-right:44px}}
+#sheet #sum{cursor:pointer;padding:10px 44px 8px 14px;gap:14px}#sheet #sum b{font-size:20px}#sheet nav button{padding:8px 6px;font-size:13px}#sheet .pane{padding-left:14px;padding-right:14px}#sheet #grab{top:8px;width:26px;height:26px}#sheet #grab::before{line-height:26px}}
 #grab{border:0;background:none;padding:10px 0 2px;cursor:pointer;width:100%}
 #grab::before{content:"";display:block;margin:auto;width:44px;height:5px;border-radius:3px;background:#c7cabd}
 #sum{display:flex;gap:18px;padding:4px 18px 10px;align-items:baseline;flex-wrap:wrap}
@@ -990,7 +990,7 @@ $('sx').onclick=()=>{ $('search').hidden=true; $('sres').innerHTML=''; };
   map.on('click dragstart',()=>{ if(innerWidth<900) sh.classList.add('min'); });
   // dator: tryck på pilen eller siffrorna för att fälla ihop och fälla ut panelen
   for(const el of [$('grab'),$('sum')]) el.addEventListener('click',()=>{ if(innerWidth>=900){ sh.classList.toggle('min'); try{ localStorage.setItem('paddla.sheetMin',sh.classList.contains('min')?'1':''); }catch(e){} } });
-  if(innerWidth>=900){ let m=''; try{ m=localStorage.getItem('paddla.sheetMin')||''; }catch(e){} sh.classList.toggle('min',!!m); }
+  if(innerWidth>=900){ let m=null; try{ m=localStorage.getItem('paddla.sheetMin'); }catch(e){} sh.classList.toggle('min',m===null?true:!!m); }
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,.pane').forEach(x=>x.classList.remove('on'));

@@ -1,6 +1,6 @@
 // Paddla – offline: appen, bibliotek och kartplattor sparas i telefonen
-const APP = 'paddla-app-v1', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1';
-const SHELL = ['/', '/index.html', '/sol.js', '/vader.js', '/hinder.js', '/lan.geojson', '/sw.js'];
+const APP = 'paddla-app-v2', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1';
+const SHELL = ['/', '/index.html', '/sol.js', '/vader.js', '/hinder.js', '/lan.geojson', '/sw.js', '/splash.jpg'];
 const MAX_TILES = 9000;
 
 self.addEventListener('install', e => {

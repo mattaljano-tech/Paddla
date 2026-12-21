@@ -385,7 +385,7 @@ function panels({P,C,tot,k,dayKm,days}){
   }
 }
 
-function update(){ const r=draw(); panels(r); lastR=r; clearTimeout(window.__skT); window.__skT=setTimeout(()=>skyddRoute(r).catch(()=>{}),900); clearTimeout(hinT); hinT=setTimeout(loadHin,1200); if($('pWx').classList.contains('on')) wxSoon(); if($('pPoi').classList.contains('on')) { clearTimeout(poiT); poiT=setTimeout(loadPoi,700); } store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
+function update(){ const r=draw(); panels(r); lastR=r; clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(()=>{}),500); clearTimeout(window.__skT); window.__skT=setTimeout(()=>skyddRoute(r).catch(()=>{}),900); clearTimeout(hinT); hinT=setTimeout(loadHin,1200); if($('pWx').classList.contains('on')) wxSoon(); if($('pPoi').classList.contains('on')) { clearTimeout(poiT); poiT=setTimeout(loadPoi,700); } store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
 
 // --- Väder ---
 let lastR=null, wxKey='', wxT, poiT;
@@ -531,11 +531,24 @@ map.on('zoomend',()=>{ if(husOn && map.getZoom()===13 && !window.__husTipped){ w
 
 // ---------- Skyddad natur (Naturvårdsverket, CC0) ----------
 // Kartlager: Naturvårdsverkets egen karta över reservat, fågel- och sälskydd och tillträdesförbud.
-map.createPane('skydd'); map.getPane('skydd').style.zIndex=340;
-const skyddLayer=L.tileLayer.wms('https://geodata.naturvardsverket.se/naturvardsregistret/wms',{layers:'Nationalpark,Naturreservat,Naturreservat_kommunalt,Djur_och_vaxtskyddsomrade,Tilltradesforbud',format:'image/png',transparent:true,version:'1.3.0',pane:'skydd',minZoom:9,opacity:.8,attribution:'Skyddad natur: Naturvårdsverket'});
-let skyddOn=true; skyddLayer.addTo(map);
-$('tSkydd').onclick=()=>{ skyddOn=!skyddOn; $('tSkydd').classList.toggle('on',skyddOn); if(skyddOn) skyddLayer.addTo(map); else map.removeLayer(skyddLayer);
-  flash(skyddOn?(map.getZoom()<9?'Zooma in för att se skyddad natur':'Grönt: reservat · gult: fågel- och sälskydd med tillträdesförbud'):'Skyddad natur dold'); };
+map.createPane('skydd'); map.getPane('skydd').style.zIndex=410;
+// Egen ritning: reservat bara som tunn streckad kant, fågelöar med förbud fyllda – röda om förbudet gäller ert datum
+const gSkydd=L.layerGroup().addTo(map), skR=L.canvas({padding:.3,pane:'skydd'}); let skyddOn=true, skT;
+async function drawSkydd(){ if(!skyddOn||map.getZoom()<10){ gSkydd.clearLayers(); return; }
+  const b=map.getBounds(), ks=[]; for(let x=Math.floor(b.getWest()/.25); x<=Math.floor(b.getEast()/.25); x++) for(let y=Math.floor(b.getSouth()/.15); y<=Math.floor(b.getNorth()/.15); y++) ks.push([x,y]);
+  if(ks.length>16){ gSkydd.clearLayers(); return; }
+  const lists=await Promise.all(ks.map(([x,y])=>skyddArea((y+.5)*.15,(x+.5)*.25))), seen=new Set(), date=tripDate(0); gSkydd.clearLayers();
+  for(const A of lists) for(const o of A){ if(seen.has(o.id)) continue; seen.add(o.id);
+    const bans=o.f.filter(f=>/Tilltr/.test(f.typ||'')), ll=o.g.type==='Polygon'?[o.g.coordinates]:o.g.coordinates, lat=ll.map(P=>P.map(r=>r.map(([x,y])=>[y,x])));
+    let st;
+    if(bans.length && /Djur/.test(o.t)){ const on=banOn(bans[0],date); st= on===false? {color:'#e8a33c',weight:1.5,dashArray:'4 3',fill:false} : {color:'#d32f2f',weight:1.6,fillColor:'#ff5a4f',fillOpacity:.4}; }
+    else st={color:'#3fbf6b',weight:1.3,opacity:.85,dashArray:'6 5',fill:false};
+    const per=bans.length? (bans[0].fran?`${pd(bans[0].fran)}–${pd(bans[0].till)}`:'hela året'):'';
+    L.polygon(lat,{...st,renderer:skR,interactive:true}).bindPopup(`<b>${esc(o.n)}</b><br><small>${esc(o.t)}</small>${bans.length?`<span class="hchk ${banOn(bans[0],date)===false?'y':'r'}">Tillträdesförbud ${per}${bans[0].sub?' ('+esc(bans[0].sub.toLowerCase())+')':''}${/Djur/.test(o.t)?'':' i delar av området'}${date?(banOn(bans[0],date)===false?' – gäller inte ert datum.':' – gäller ert datum!'):'.'}</span>`:'<span class="hchk g">Ni får paddla här. Kolla reservatets regler för tält och eld.</span>'}`).addTo(gSkydd); } }
+map.attributionControl.addAttribution('Skyddad natur: Naturvårdsverket');
+map.on('moveend',()=>{ clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(()=>{}),300); });
+$('tSkydd').onclick=()=>{ skyddOn=!skyddOn; $('tSkydd').classList.toggle('on',skyddOn); drawSkydd().catch(()=>{});
+  flash(skyddOn?(map.getZoom()<10?'Zooma in för att se skyddad natur':'Streckat grönt: reservat · rött: fågelöar med förbud ert datum'):'Skyddad natur dold'); };
 // Data för kollen: områden och föreskrifter inom en ruta, via workern
 const skyddCache=new Map();
 function skyddArea(lat,lon){ const kx=Math.floor(lon/.25), ky=Math.floor(lat/.15), k=kx+'/'+ky; if(skyddCache.has(k)) return skyddCache.get(k);
@@ -561,7 +574,7 @@ function skyddTxt(p,dIdx){ const k=p[0].toFixed(5)+','+p[1].toFixed(5)+':'+(dIdx
       const vad=`tillträdesförbud ${per}${f.sub?' ('+f.sub.toLowerCase()+')':''}`;
       if(act===false) return `<span class="hchk y">🟡 ${h.inside?'Inne i':'Precis vid'} ${nm} – ${vad}. Det gäller inte ert datum, men visa hänsyn.</span>`;
       const delvis=/Naturreservat|Nationalpark|Naturvårds/.test(h.o.t);
-      return `<span class="hchk r">🔴 ${h.inside?'Inne i':'Precis vid'} ${nm} – ${vad}${delvis?' i delar av området, se de gula fälten på kartan':''}.${r.date?'':' Välj avresedag så ser du om det gäller er.'} Landstigning och ofta även vattnet runt är förbjudet då.</span>`; }
+      return `<span class="hchk r">🔴 ${h.inside?'Inne i':'Precis vid'} ${nm} – ${vad}${delvis?' i delar av området':''}.${r.date?'':' Välj avresedag så ser du om det gäller er.'} Landstigning och ofta även vattnet runt är förbjudet då.</span>`; }
     return `<span class="hchk y">🟡 Inne i ${nm}. Kolla reservatets regler – tältning och eld kan vara förbjudet.</span>`; }).join(''); }
 // Rutten: passerar den ett område med tillträdesförbud just de dagar ni paddlar där?
 async function skyddRoute(r){ const box=$('skyddW'); if(box) box.remove(); SKHTML=''; if(!r||!r.tot||r.tot>400) return;
@@ -569,7 +582,7 @@ async function skyddRoute(r){ const box=$('skyddW'); if(box) box.remove(); SKHTM
     for(const o of A){ const bans=o.f.filter(f=>/Tilltr/.test(f.typ||'')); if(!bans.length||hits.has(o.id)) continue; if(!/Djur/.test(o.t)) continue; if(!inGeom(o.g,q[1],q[0])) continue; hits.set(o.id,{o,f:bans[0],act:banOn(bans[0],date),km}); } }
   if(!hits.size) return; SKHTML=[...hits.values()].map(h=>{ const per=h.f.fran?`${pd(h.f.fran)}–${pd(h.f.till)}`:'hela året';
     return h.act===false? `<span class="hchk y">🟡 Vid ${fmtKm(h.km)} passerar rutten ${esc(h.o.n)} – tillträdesförbud ${per}, men inte på ert datum.</span>`
-      : `<span class="hchk r">🔴 Vid ${fmtKm(h.km)} går rutten genom ${esc(h.o.n)} – tillträdesförbud ${per}${h.f.sub?' ('+h.f.sub.toLowerCase()+')':''}. Lägg rutten utanför det gula fältet på kartan.</span>`; }).join('');
+      : `<span class="hchk r">🔴 Vid ${fmtKm(h.km)} går rutten genom ${esc(h.o.n)} – tillträdesförbud ${per}${h.f.sub?' ('+h.f.sub.toLowerCase()+')':''}. Lägg rutten utanför det röda fältet på kartan.</span>`; }).join('');
   showSkW(); }
 let SKHTML=''; function showSkW(){ const o=$('skyddW'); if(o) o.remove(); if(!SKHTML) return; const d=document.createElement('div'); d.id='skyddW'; d.style.margin='0 0 10px'; d.innerHTML=SKHTML; const days=$('days'); if(days) days.prepend(d); }
 

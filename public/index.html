@@ -396,6 +396,8 @@ function draw(){
   return {P,C,tot,k,dayKm,days};
 }
 
+// plats för knapparna och panelen så att hela rutten syns
+const FITP=()=>innerWidth<900?{paddingTopLeft:[40,110],paddingBottomRight:[70,130]}:{paddingTopLeft:[60,90],paddingBottomRight:[90,90]};
 let STAGES=[]; const stageOf=km=>{ for(let i=0;i<STAGES.length;i++) if(km<=STAGES[i][1]+1e-6) return i; return Math.max(0,STAGES.length-1); };
 function panels({P,C,tot,k,dayKm,days}){
   $('sKm').textContent = fmtKm(tot);
@@ -558,7 +560,7 @@ async function landCheck(){ const key=JSON.stringify(S.pts); if(key===landKey) r
     L.polyline(q,{color:'#111',weight:8,opacity:.9,interactive:false,pane:'land',renderer:landR}).addTo(gLand); L.polyline(q,{color:'#ffd21f',weight:5,dashArray:'9 8',lineCap:'butt',interactive:false,pane:'land',renderer:landR}).addTo(gLand); }
   if(lastR) panels(lastR); }
 function landTxt(){ if(!LAND) return ''; const R2=LAND.runs, sum=R2.reduce((x,[f,t])=>x+t-f,0);
-  let h=''; if(R2.length) h+=`<span class="hchk r">⚠️ Rutten går över land på ${R2.length} ${R2.length>1?'ställen':'ställe'}, totalt ${sum<1?Math.round(sum*100)*10+' m':fmtKm(sum)}. De är gulsvarta på kartan. Lägg fler punkter så att linjen följer vattnet, om ni inte tänker bära båtarna där.<br>${R2.slice(0,6).map(([f,t],i)=>`<a href="#" data-land="${i}" style="display:inline-block;padding:5px 10px 5px 0;font-weight:700">Vid ${fmtKm(f)}</a>`).join('')}</span>`;
+  let h=''; if(R2.length) h+=`<span class="hchk r">⚠️ Rutten går över land på ${R2.length} ${R2.length>1?'ställen':'ställe'}, totalt ${sum<1?Math.round(sum*100)*10+' m':fmtKm(sum)}. ${R2.length>1?'De är gulsvarta':'Det är gulsvart'} på kartan. Lägg fler punkter så att linjen följer vattnet, om ni inte tänker bära båtarna där.<br>${R2.slice(0,6).map(([f,t],i)=>`<a href="#" data-land="${i}" style="display:inline-block;padding:5px 10px 5px 0;font-weight:700">Vid ${fmtKm(f)}</a>`).join('')}</span>`;
   if(LAND.miss>.02) h+='<span class="hchk">⚪ Hela rutten kunde inte jämföras med vattnet – ingen täckning just nu.</span>'; return h; }
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-land]'); if(!a||!LAND) return; e.preventDefault(); const r=LAND.runs[+a.dataset.land]; if(!r) return; const C=cum(S.pts);
   if(innerWidth<900) $('sheet').classList.add('min'); map.fitBounds([at(S.pts,C,r[0]),at(S.pts,C,r[1])],{padding:[90,90],maxZoom:16}); });
@@ -1060,7 +1062,7 @@ function tripsList(){
 $('trips').onclick=e=>{
   const o=e.target.dataset.open, r=e.target.dataset.rm; if(!o&&!r) return; e.preventDefault();
   let T=store.get();
-  if(o){ const t=T.find(x=>x.id==o); if(t){ S=JSON.parse(JSON.stringify(t)); $('tripName').value=S.name; undo=[]; update(); if(S.pts.length) map.fitBounds(S.pts,{padding:[60,60]}); $('sheet').classList.add('min'); } }
+  if(o){ const t=T.find(x=>x.id==o); if(t){ S=JSON.parse(JSON.stringify(t)); $('tripName').value=S.name; undo=[]; update(); if(S.pts.length) map.fitBounds(S.pts,FITP()); $('sheet').classList.add('min'); } }
   if(r){ T=T.filter(x=>x.id!=r); store.set(T); tripsList(); }
 };
 $('tripName').addEventListener('input',e=>{ S.name=e.target.value; store.cur(S); });
@@ -1124,7 +1126,7 @@ function openShared(){ const m=location.hash.match(/^#tur=([\w-]+)/); if(!m) ret
   $('shName').textContent=S.name; $('shKept').textContent=kept?`Din egen tur finns kvar under Turer: ${kept}.`:''; $('shared').hidden=false; return true; }
 $('shOk').onclick=()=>{ $('shared').hidden=true; };
 $('shSave').onclick=()=>{ $('save').click(); $('shared').hidden=true; };
-addEventListener('hashchange',()=>{ if(openShared()){ update(); tripsList(); map.fitBounds(S.pts,{padding:[60,60]}); } });
+addEventListener('hashchange',()=>{ if(openShared()){ update(); tripsList(); map.fitBounds(S.pts,FITP()); } });
 
 // --- Simulering ---
 let sim=null, boat=null;
@@ -1158,9 +1160,9 @@ function stopSim(){ cancelAnimationFrame(sim); clearTimeout(sim); sim=null; if(b
 // --- Start ---
 const saved=location.hash==='#demo'?{id:1,name:'Demo Båven',pts:[[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]],park:null,nights:[]}:store.cur();
 if(!openShared() && saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny tur'; }
-if(S.pts.length) map.fitBounds(S.pts,{padding:[60,60],animate:false});
+if(S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false});
 let touched=/^#(at|lake)=/.test(location.hash); for(const ev of ['pointerdown','wheel']) $('map').addEventListener(ev,()=>{ touched=true; },{once:true,passive:true});
-addEventListener('load',()=>setTimeout(()=>{ map.invalidateSize({pan:false}); if(!touched&&S.pts.length) map.fitBounds(S.pts,{padding:[60,60],animate:false}); },350));
+addEventListener('load',()=>setTimeout(()=>{ map.invalidateSize({pan:false}); if(!touched&&S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false}); },350));
 update(); tripsList();
 }
 </script>

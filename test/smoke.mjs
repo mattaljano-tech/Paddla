@@ -46,6 +46,14 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   const km = await pg.evaluate(() => document.getElementById('sKm')?.textContent).catch(() => ''); if (!/5,6/.test(km || '')) errors.push('offline: appen startade inte utan nät');
   await pg.screenshot({ path: 'shots/offline.png' }); await ctx.close(); }
 // 3D
+// Stockholm i 3D: hus, broar och kajer ska komma med
+{ const r = JSON.stringify({ id: 2, name: 'Stockholm', pts: [[59.3262,18.0490],[59.3232,18.0600],[59.3214,18.0690],[59.3222,18.0785],[59.3245,18.0800]], park: null, nights: [] });
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('stockholm: ' + e.message));
+  await pg.addInitScript(`localStorage.setItem('paddla.cur', ${JSON.stringify(r)}); localStorage.setItem('paddla.cfg', JSON.stringify({speed:5.5,cur:0,hours:5,start:10,date:'2027-07-12',craft:'kajak'}));`);
+  await pg.goto(B + '/spel.html'); await pg.waitForFunction('window.__city || window.__he', null, { timeout: 90000 }).catch(() => errors.push('stockholm: staden byggdes aldrig'));
+  await pg.waitForTimeout(3000); const c = await pg.evaluate(() => ({ ...(window.__city || {}), fel: window.__he || '' })); console.log('Stockholm 3D:', JSON.stringify(c));
+  if (c.fel) errors.push('stockholm: ' + c.fel.slice(0, 300)); if (!(c.stad > 1000)) errors.push('stockholm: för få hus (' + c.stad + ')'); if (!(c.broar > 0)) errors.push('stockholm: inga broar'); if (!(c.kaj > 0)) errors.push('stockholm: inga kajer');
+  await pg.screenshot({ path: 'shots/stockholm.png', timeout: 90000 }).catch(() => {}); await ctx.close(); }
 { const { pg, ctx } = await page('3d', '/spel.html', init, 25000);
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));
   if (!ok) errors.push('3d: ingen canvas');

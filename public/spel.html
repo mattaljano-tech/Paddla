@@ -822,7 +822,7 @@ function celify(root,name){
     if(m.name==='droppring') return;
     let col=m.color.clone(); if(/_shorts$/.test(m.name)) col.set(SWIM[name]||'#2a7fd4'); if(/_shirt$/.test(m.name)&&skin) col.copy(skin);   // bar överkropp
     const t=new THREE.MeshToonMaterial({color:col,gradientMap:TOONGRAD,map:m.map||null,transparent:m.transparent,opacity:m.opacity}); t.name=m.name; t.userData.toon=true; o.material=t; o.castShadow=true;
-    if(!/solglas|paddel/.test(m.name)) outl.push(o); });
+    if(!/solglas/.test(m.name)) outl.push(o); });
   for(const o of outl){ if(!o.isSkinnedMesh){ const k=new THREE.Mesh(o.geometry,OUTLINE); o.add(k); continue; } const k=new THREE.SkinnedMesh(o.geometry,OUTLINE); k.bind(o.skeleton,o.bindMatrix); k.frustumCulled=false; o.parent.add(k); k.position.copy(o.position); k.quaternion.copy(o.quaternion); k.scale.copy(o.scale); }
 }
 function person(name){
@@ -838,7 +838,7 @@ function person(name){
 function craftModel(kind,color){
   const g=GL[kind==='sup'?'sup':'kajak']; if(!g) return null; const m=g.scene.clone(true);
   if(color) m.traverse(o=>{ if(o.isMesh && /_rail|_däck/.test(o.material.name)){ o.material=o.material.clone(); o.material.color.set(color); } });
-  return m;
+  celify(m,'båt'); return m;
 }
 // båt i appens koordinater: +x framåt, y upp
 function glBoat(kind,who,color){

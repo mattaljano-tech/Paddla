@@ -1,13 +1,13 @@
 // Paddla – offline: appen, bibliotek och kartplattor sparas i telefonen
-const APP = 'paddla-app-v4', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1';
-const SHELL = ['/', '/index.html', '/sol.js', '/vader.js', '/hinder.js', '/lan.geojson', '/sw.js', '/splash.jpg', '/splash-wide.jpg', '/logo-s.png', '/favicon.png', '/manifest.json'];
+const APP = 'paddla-app-v5', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1', TRIP = 'paddla-trip-v1';   // TRIP = sparade turer, rensas aldrig av sig själv
+const SHELL = ['/', '/lib/leaflet.js', '/lib/leaflet.css', '/lib/vt.js', '/sol.js', '/vader.js', '/hinder.js', '/lan.geojson', '/splash.jpg', '/splash-wide.jpg', '/logo-s.png', '/favicon.png', '/manifest.json'];
 const MAX_TILES = 9000;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('paddla-') && ![APP, LIB, TILES, DATA].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('paddla-') && ![APP, LIB, TILES, DATA, TRIP].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // OpenFreeMap byter versionsmapp i adressen ibland – spara plattorna utan versionen så de hittas ändå
@@ -23,26 +23,40 @@ async function trim() {
 async function cacheFirst(req, name, key) {
   const c = await caches.open(name), hit = await c.match(key || req);
   if (hit) return hit;
+  if (name === TILES) { const t = await (await caches.open(TRIP)).match(key || req); if (t) return t; }
   try {
     const r = await fetch(req);
     if (r.ok || r.type === 'opaque') { c.put(key || req, r.clone()); if (name === TILES && Date.now() - trimT > 60000) { trimT = Date.now(); trim(); } }
     return r;
   } catch (e) { return hit || new Response('', { status: 504 }); }
 }
-async function networkFirst(req, name) {
-  const c = await caches.open(name);
-  try { const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r; }
-  catch (e) { const hit = await c.match(req, { ignoreSearch: false }); if (hit) return hit; throw e; }
+// nätet först, men vänta högst några sekunder om det finns en sparad kopia (dålig täckning på sjön)
+async function networkFirst(req, name, wait = 6000) {
+  const c = await caches.open(name), hit = await c.match(req);
+  const net = fetch(req).then(r => { if (r.ok && !r.redirected) c.put(req, r.clone()); return r; });
+  if (!hit) return net;
+  net.catch(() => {});
+  return Promise.race([net.then(r => r.ok ? r : hit).catch(() => hit), new Promise(ok => setTimeout(() => ok(hit), wait))]);
+}
+// själva sidan: planeraren ligger sparad som '/', oavsett vad som står efter ? i adressen
+async function page(req, url) {
+  const planner = url.pathname === '/' || url.pathname === '/index.html', c = await caches.open(APP), home = () => c.match('/');
+  const net = fetch(req).then(r => { if (planner && r.ok && !r.redirected && r.type === 'basic') c.put('/', r.clone()); return r; });
+  net.catch(() => {});
+  if (!planner) return net.catch(async () => (await home()) || Response.error());
+  const hit = await home(); if (!hit) return net;
+  return Promise.race([net.then(r => r.status < 500 ? r : hit).catch(() => hit), new Promise(ok => setTimeout(() => ok(hit), 4000))]);
 }
 
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const u = req.url, url = new URL(u);
   if (url.origin === location.origin) {
+    if (req.mode === 'navigate') return e.respondWith(page(req, url));
     if (url.pathname.startsWith('/api/skydd')) return e.respondWith(networkFirst(req, DATA));
     if (url.pathname.startsWith('/api/')) return;
     if (url.pathname.startsWith('/models/') || url.pathname.startsWith('/foto/')) return e.respondWith(cacheFirst(req, LIB));
-    return e.respondWith(networkFirst(req, APP).catch(() => caches.match('/index.html')));
+    return e.respondWith(networkFirst(req, APP, 4000));
   }
   if (/tiles\.openfreemap\.org\/planet$/.test(u)) return e.respondWith(networkFirst(req, DATA));
   if (/tiles\.openfreemap\.org\/.+\.pbf/.test(u)) return e.respondWith(cacheFirst(req, TILES, ofmKey(u)));

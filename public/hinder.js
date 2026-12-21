@@ -46,7 +46,7 @@ window.Hinder = (() => {
     // vattenmask ur OpenStreetMap-plattor: höjdskillnader räknas bara där rutten går på vatten
     const WM=new Map();
     try{
-      const [A,B]=await Promise.all([import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')]);
+      const A=await import('/lib/vt.js'), B={default:A.Pbf};
       const url=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
       await Promise.all([...tiles.keys()].map(async k=>{ const [x,y]=k.split('/'); try{
         const vt=new A.VectorTile(new B.default(await (await fetch(url.replace('{z}',z).replace('{x}',x).replace('{y}',y))).arrayBuffer()));

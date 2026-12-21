@@ -25,6 +25,20 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   const km = await pg.textContent('#sum'); if (!/km/.test(km || '')) errors.push('planerare: ingen sträcka i panelen');
   await pg.click('#tExp'); await pg.waitForTimeout(3000); await pg.screenshot({ path: 'shots/lan.png' });
   await ctx.close(); }
+// Dela turen: länken ska ge samma rutt hos mottagaren och den egna turen ska sparas undan
+{ const { pg, ctx } = await page('dela', '/index.html#tur=' + Buffer.from(JSON.stringify({ v: 1, n: 'Delad', p: "ohhgJ_xcfBo}@ozD", h: '', c: '', s: [] })).toString('base64url'), init, 4000);
+  const r = await pg.evaluate(() => ({ cur: JSON.parse(localStorage.getItem('paddla.cur')), trips: JSON.parse(localStorage.getItem('paddla.trips') || '[]') }));
+  if (r.cur.name !== 'Delad' || r.cur.pts.length !== 2) errors.push('dela: länken gav fel tur');
+  if (r.trips.length !== 1 || r.trips[0].pts.length !== 4) errors.push('dela: den egna turen sparades inte');
+  await ctx.close(); }
+// Landkoll och offline: spara turen, stäng av nätet, ladda om
+{ const { pg, ctx } = await page('land', '/', init, 9000);
+  if (!/över land/.test(await pg.evaluate(() => document.getElementById('days').textContent))) errors.push('land: ingen varning fast testrutten går över land');
+  await pg.evaluate(() => document.getElementById('offSave').click());
+  await pg.waitForFunction(() => /Sparad offline$/.test(document.getElementById('offSave').textContent), null, { timeout: 90000 }).catch(() => errors.push('offline: turen gick inte att spara'));
+  await ctx.setOffline(true); await pg.reload().catch(e => errors.push('offline: ' + e.message.split('\n')[0])); await pg.waitForTimeout(5000);
+  const km = await pg.evaluate(() => document.getElementById('sKm')?.textContent).catch(() => ''); if (!/5,6/.test(km || '')) errors.push('offline: appen startade inte utan nät');
+  await pg.screenshot({ path: 'shots/offline.png' }); await ctx.close(); }
 // 3D
 { const { pg, ctx } = await page('3d', '/spel.html', init, 25000);
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));

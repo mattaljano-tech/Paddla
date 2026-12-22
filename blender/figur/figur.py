@@ -115,5 +115,5 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'rorelser.py')
 kr['Vast'].hide_render=False
 bpy.ops.wm.save_as_mainfile(filepath=f'{UT}/{NAMN}.blend')
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(o==A or o.parent==A) for o in sc.objects]; bpy.context.view_layer.objects.active=A
-bpy.ops.export_scene.gltf(filepath=f'{UT}/{NAMN}.glb',export_format='GLB',use_selection=True,export_apply=False,export_animations=True,export_animation_mode='NLA_TRACKS',export_yup=True,export_vertex_color='ACTIVE',export_all_influences=False)
+bpy.ops.export_scene.gltf(filepath=f'{UT}/{NAMN}.glb',export_format='GLB',use_selection=True,export_apply=False,export_animations=True,export_animation_mode='NLA_TRACKS',export_yup=True,export_extras=True,export_vertex_color='ACTIVE',export_all_influences=False)
 print('KLAR',NAMN,round(time.time()-t0,1),'s',os.path.getsize(f'{UT}/{NAMN}.glb')//1024,'kB')

@@ -119,7 +119,7 @@ void main(){
 
 // bild som saknas för en solriktning lånas: mitt på dagen och på natten syns ingen skillnad
 const LAN={ sida_dag:'fram_dag', sidah_dag:'fram_dag', sida_morgon:'fram_morgon', sidah_morgon:'fram_morgon', sidah_bla:'fram_bla', bakom_morgon:'fram_morgon', bakom_dag:'fram_dag', sida_bla:'fram_bla', bakom_bla:'fram_bla', regn_morgon:'regn_dag' };
-export function makeFotoLager(renderer,bat='kajak'){ const MAPP='foto/lager/'; if(!['kajak','sup','kanot'].includes(bat)) bat='kajak';
+export function makeFotoLager(renderer,bat='kajak'){ const MAPP='foto/lager2/'; if(!['kajak','sup','kanot'].includes(bat)) bat='kajak';
   const TL=new THREE.TextureLoader(), scene=new THREE.Scene(), cam=new THREE.Camera();
   const U={ tPhoto:{value:null}, tMask:{value:null}, tPit:{value:null}, uView:{value:new THREE.Vector2(1,1)}, uImg:{value:new THREE.Vector2(16,9)},
     uPan:{value:.5}, uPanY:{value:.52}, uT:{value:0}, uEve:{value:0}, uMix:{value:0}, uLate:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
@@ -137,12 +137,13 @@ export function makeFotoLager(renderer,bat='kajak'){ const MAPP='foto/lager/'; i
       U.tMask.value=C.mask; U.uImg.value.set(C.tex.guld.image.width,C.tex.guld.image.height);
       U.uFire.value.set(...I.fire); U.uHor.value=I.hor; U.uSunOn.value=I.sun&&F.id!=='regn'?1:0; if(I.sun) U.uSun.value.set(...I.sun); { const v=innerWidth/innerHeight, w=Math.min(1,v/(U.uImg.value.x/U.uImg.value.y)), fx=flip?1-I.fire[0]:I.fire[0]; U.uPan.value=w<1?Math.min(1,Math.max(0,(fx+.015*(flip?-1:1)-w/2)/(1-w))):.5; } ready=true; };
     const ld=(u,cb,srgb)=>TL.load(u,x=>{ x.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; x.minFilter=THREE.LinearFilter; x.generateMipmaps=false; cb(x); infoP.then(go); });
+    if(!C.djup) TL.load(`${MAPP}djup_${bat}.png`,x=>{ x.colorSpace=THREE.NoColorSpace; x.minFilter=x.magFilter=THREE.NearestFilter; x.generateMipmaps=false; C.djup=x; });
     if(!C.mask) ld(`${MAPP}mask_${bat}.png`,x=>C.mask=x,false);
     TIDER.forEach(t=>{ if(!C.tex[t]) ld(`${MAPP}${LAN[F.id+'_'+t]||F.id+'_'+t}_${bat}.jpg`,x=>C.tex[t]=x,true); });
     go();
   }
   return {
-    FOTON, load, get info(){return INFO;}, get cur(){return cur;}, get ready(){return ready;}, U,
+    FOTON, load, get info(){return INFO;}, get cur(){return cur;}, get ready(){return ready;}, U, get djup(){ return cur&&cache[cur.id+bat]?.djup||null; }, MAPP,
     render(dt,{eve=0,rain=0,wind=1,a='guld',b='bla',mix=0,late=0}={}){ const C=cur&&cache[cur.id+bat]; if(C){ const A=C.tex[a]||C.tex.guld, B=C.tex[b]||C.tex.bla||A; U.tPhoto.value=A; U.tPhoto2.value=B; }
       U.uMix.value=mix; U.uLate.value+=(late-U.uLate.value)*Math.min(1,dt*3); U.uT.value+=dt; U.uEve.value+=(eve-U.uEve.value)*Math.min(1,dt*3); U.uRain.value=rain; U.uWind.value=wind;
       const s=renderer.getSize(new THREE.Vector2()); U.uView.value.copy(s); renderer.render(scene,cam); },

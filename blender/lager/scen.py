@@ -196,7 +196,8 @@ def hamta(fil,till=None):
                 if m.name.startswith('hud'): b.inputs['Subsurface Weight'].default_value=.15; b.inputs['Subsurface Radius'].default_value=(.012,.005,.003)
                 break
     return ut
-for fil,Pt,Rr in(('sitt_Mathias',KS,KR),('sitt_Vannen',VS,VR)):
+TOMT=bool(os.environ.get('TOMT'))      # utan människor: de sitter där som levande figurer i appen
+for fil,Pt,Rr in((('sitt_Mathias',KS,KR),('sitt_Vannen',VS,VR)) if not TOMT else ()):
     tom=bpy.data.objects.new(fil,None); COL.objects.link(tom)
     for o in hamta(f'{UT}/{fil}.blend'): o.parent=tom
     tom.location=(Pt.x,Pt.y,z1(Pt.x,Pt.y)+.012); tom.rotation_euler=(0,0,Rr+math.pi/2)
@@ -247,5 +248,14 @@ if MASK:
     sc.render.engine='CYCLES'; sc.cycles.samples=12; sc.cycles.max_bounces=0; sc.cycles.use_denoising=False; sc.render.film_transparent=True; sc.view_settings.view_transform='Raw'; sc.render.image_settings.color_mode='RGBA'; sc.render.filepath=f'{UT}/mask_{BAT}.png'
 else:
     sc.render.engine='CYCLES'; c=sc.cycles; c.samples=SAMP; c.use_adaptive_sampling=True; c.adaptive_threshold=.02; c.use_denoising=True; c.device='CPU'; c.max_bounces=5; c.diffuse_bounces=2; c.glossy_bounces=3; c.transmission_bounces=2; c.sample_clamp_indirect=4; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure={'guld':1.05,'bla':1.55,'morgon':.75,'dag':.75}[tid]+(.2 if vrt=='regn' else 0); sc.render.filepath=f'{UT}/{VAR}_{BAT}.png'
-    if LAGE=='ruta': r=json.load(open(f'{UT}/ruta_{BAT}.json')); rk=json.load(open(f'{UT}/ruta_kajak.json')); r=[min(r[0],rk[0]),max(r[1],rk[1]),min(r[2],rk[2]),max(r[3],rk[3])]; g=.03; sc.render.use_border=True; sc.render.use_crop_to_border=False; sc.render.border_min_x,sc.render.border_max_x,sc.render.border_min_y,sc.render.border_max_y=max(0,r[0]-g),min(1,r[1]+g),max(0,r[2]-g),min(1,r[3]+g)
+    if LAGE=='ruta': r=json.load(open(f'{UT}/ruta_{BAT}.json')); rk=json.load(open(f'{UT}/ruta_kajak.json')); r=[min(r[0],rk[0]),max(r[1],rk[1]),min(r[2],rk[2]),max(r[3],rk[3])]; r=[.11,.80,.29,.66] if TOMT and BAT=='kajak' else r; g=.03; sc.render.use_border=True; sc.render.use_crop_to_border=False; sc.render.border_min_x,sc.render.border_max_x,sc.render.border_min_y,sc.render.border_max_y=max(0,r[0]-g),min(1,r[1]+g),max(0,r[2]-g),min(1,r[3]+g)
+if LAGE=='djup':
+    for m in bpy.data.materials:
+        if not m.node_tree: continue
+        N,L=m.node_tree.nodes,m.node_tree.links; o=next((n for n in N if n.type=='OUTPUT_MATERIAL'),None)
+        if o: cd_=N.new('ShaderNodeCameraData'); e=N.new('ShaderNodeEmission'); L.new(cd_.outputs['View Z Depth'],e.inputs[1]); L.new(e.outputs[0],o.inputs[0]); [L.remove(l) for l in list(o.inputs[2].links)]
+    sc.cycles.samples=1; sc.cycles.use_adaptive_sampling=False; sc.cycles.pixel_filter_type='BOX'; sc.cycles.filter_width=.01; sc.cycles.max_bounces=0; sc.cycles.sample_clamp_indirect=0; sc.cycles.use_denoising=False; sc.view_settings.view_transform='Raw'; sc.view_settings.look='None'; sc.view_settings.exposure=0; bg.inputs['Strength'].default_value=0; sc.render.image_settings.file_format='OPEN_EXR'; sc.render.image_settings.color_depth='32'; sc.render.filepath=f'{UT}/djup_{BAT}.exr'
+    for o in bpy.data.objects:
+        if o.type=='LIGHT': o.hide_render=True
+    json.dump({'cam':[list(r) for r in cam.matrix_world],'fire':list(FIRE),'KS':[KS.x,KS.y,z1(KS.x,KS.y),KR],'VS':[VS.x,VS.y,z1(VS.x,VS.y),VR],'mark':[[round(z1(x,y),3) for x in np.arange(-3,5.01,.25)] for y in np.arange(-1,8.01,.25)],'strand':[[round(float(x),2),round(float(strand(x)),2)] for x in np.arange(-3,5.01,.5)]},open(f'{UT}/lage.json','w'))
 bpy.ops.render.render(write_still=True); print('KLAR',VAR,BAT,round(time.time()-T0,1),'s',flush=True)

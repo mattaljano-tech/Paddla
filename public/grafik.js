@@ -17,6 +17,10 @@ export function makeGrafik(THREE) {
       vec2 c=texture2D(tWN,q3*.128+vec2(-t*.040,t*.021)).rg-.5, e=texture2D(tWN,q2*.33+vec2(-t*.10,-t*.05)).rg-.5;
       vec2 n=a*(.16+.22*v)+b*(.13+.30*v)+(c*(.10+.44*v)+e*(.04+.26*v))*mix(.25,1.,byar);
       return d*n.x+s*n.y; }`;
+  // marken på nära håll i lägret: fotolika rutor med barr och mossa, som inte upprepar sig synligt
+  { const e = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); e.needsUpdate = true; G.MARK = { tBarr: { value: e }, tBarrN: { value: e }, tMossa: { value: e }, tMossaN: { value: e }, uNara: { value: 0 }, uLag: { value: new THREE.Vector3(0, 0, 0) } }; }
+  G.markPars = `uniform sampler2D tBarr,tBarrN,tMossa,tMossaN; uniform float uNara; uniform vec3 uLag; float gMark; vec3 gMarkN;
+    vec4 dubbel(sampler2D t,vec2 p,float k){ return mix(texture2D(t,p*.62),texture2D(t,vec2(p.x*.43+p.y*.31,p.y*.43-p.x*.31)+.37),k); }`;
   G.vattenUniforms = { tRefl: U.refl, tWN: U.wn, uReflOn: U.reflOn, uReflY: U.reflY, uKarta: U.karta, uSunI: U.sunI, uRes: U.res, uDrag: U.drag, uSunT: U.sun, uSunC: U.sunC, uAmb: U.amb };
   // sista steget i markens shader: ersätter ljuset på vattenytan
   G.vattenSlut = `
@@ -71,6 +75,7 @@ export function makeGrafik(THREE) {
   G.TRAD = [['gran1', 18], ['gran2', 18], ['tall1', 18], ['tall2', 18], ['tall3', 18], ['bjork1', 16], ['bjork2', 16], ['al1', 9]];
   G.tradMaterial = (map, norm, extra, rader = 2, bildH = 2048) => {
     const m = new THREE.MeshLambertMaterial({ map, alphaTest: .4, side: THREE.DoubleSide });
+    m.customProgramCacheKey = () => 'trad' + rader + '_' + bildH;   // annars delar träd och strandväxter samma program
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, { tYta: { value: norm }, uSunT: U.sun, uSunC: U.sunC, uSunI: U.sunI, uAmb: U.amb, uHost: extra.host, uTimeT: extra.tid, uWindT: extra.vind });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>

@@ -3,8 +3,8 @@ import sys,os,math,bpy
 from mathutils import Vector
 UT=os.environ.get('UT','/tmp/fig'); N=sys.argv[1]; bpy.ops.wm.open_mainfile(filepath=f'{UT}/{N}.blend'); sc=bpy.context.scene; A=bpy.data.objects[N+'_rig']
 for m in bpy.data.materials:
-    if m.node_tree and m.name in('hud','neopren','gummi','band','tyg_troja','vast','panel','metall','tyg_shorts','keps','solglas','bage','har'):
-        t=m.node_tree; b=t.nodes['Principled BSDF']; c=b.inputs['Base Color'].default_value[:]; a=t.nodes.new('ShaderNodeVertexColor'); a.layer_name='Col'; x=t.nodes.new('ShaderNodeVectorMath'); x.operation='MULTIPLY'; x.inputs[1].default_value=c[:3]; t.links.new(a.outputs[0],x.inputs[0]); t.links.new(x.outputs[0],b.inputs['Base Color'])
+    if m.node_tree and (m.name in('hud','neopren','gummi','band','vast','panel','metall','keps','solglas','bage','har','kork','lader','hatt','skagg','snore','knapp') or m.name.startswith('tyg_')):
+        t=m.node_tree; b=t.nodes['Principled BSDF']; c=b.inputs['Base Color'].default_value[:]; a=t.nodes.new('ShaderNodeVertexColor'); a.layer_name='Col'; x=t.nodes.new('ShaderNodeVectorMath'); x.operation='MULTIPLY'; x.inputs[1].default_value=c[:3]; t.links.new(a.outputs[0],x.inputs[0]); mo=t.nodes.get('MONSTER'); mo and t.links.new(mo.outputs[0],x.inputs[1]); t.links.new(x.outputs[0],b.inputs['Base Color'])
         if m.name=='hud': b.inputs['Subsurface Weight'].default_value=.12; b.inputs['Subsurface Radius'].default_value=(.01,.004,.002)
 w=sc.world; w.use_nodes=True; bg=w.node_tree.nodes['Background']; bg.inputs[0].default_value=(.55,.70,.85,1); bg.inputs[1].default_value=.75
 l=bpy.data.lights.new('s','SUN'); l.energy=3.6; l.angle=.03; l.color=(1,.9,.76); lo=bpy.data.objects.new('s',l); sc.collection.objects.link(lo); lo.rotation_euler=(math.radians(48),math.radians(12),math.radians(-38))

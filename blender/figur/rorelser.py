@@ -90,9 +90,13 @@ def walk(p):
     aim(A,'spine',A.matrix_world@A.pose.bones['spine'].head+Vector((.01*math.sin(th),-.02,.18)))
     setpaddle(Matrix.Translation((0,0,-50)))
 # --- Stå
-def idle(p):
-    aim(A,'chest',A.matrix_world@A.pose.bones['chest'].head+Vector((0,.005*math.sin(2*math.pi*p),.2)))
-    arms_down(); legs_stand(); setpaddle(Matrix.Translation((0,0,-50)))
+def idle(p):                          # avslappnat: tyngden på ena benet, armarna hänger löst
+    s=math.sin(2*math.pi*p); rb=A.pose.bones['root']; rb.matrix=Matrix.Translation((.022,0,-.012))@Matrix.Rotation(math.radians(2.2),4,'Y')@A.data.bones['root'].matrix_local; bpy.context.view_layer.update()
+    aim(A,'spine',A.pose.bones['spine'].head+Vector((-.006,-.004,.18))); aim(A,'chest',A.pose.bones['chest'].head+Vector((-.010,.006*s-.004,.2))); aim(A,'neck',A.pose.bones['neck'].head+Vector((.004,-.022,.16))); aim(A,'head',A.pose.bones['head'].head+Vector((.008+.004*s,-.012,.08)))
+    ik2(A,'thigh.L','shin.L',Vector((.105,.03,.088)),Vector((.16,-1,.5))); ik2(A,'thigh.R','shin.R',Vector((-.165,-.085,.088)),Vector((-.30,-1,.5)))
+    for sd,x,f in(('L',1,.030),('R',-1,-.012)):
+        sh=A.pose.bones['upperarm.'+sd].head; aim(A,'upperarm.'+sd,sh+Vector((x*.075,f+.004*s,-.3))); el=A.pose.bones['upperarm.'+sd].tail; aim(A,'forearm.'+sd,el+Vector((-x*.012,-.075-f*.6,-.25)))
+    setpaddle(Matrix.Translation((0,0,-50)))
 # --- Sitta (på stock, sits ca 0,45 m)
 def sit(p):
     rb=A.pose.bones['root']; rb.matrix=Matrix.Translation((0,0,-.50))@A.data.bones['root'].matrix_local; bpy.context.view_layer.update()

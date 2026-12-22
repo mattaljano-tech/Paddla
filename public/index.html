@@ -31,6 +31,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 #tools{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;display:flex;flex-direction:column;gap:6px}
 #tools button{width:44px;height:44px;border-radius:50%;border:0;background:var(--land);box-shadow:0 2px 8px rgba(0,0,0,.35);font-weight:800;font-size:13px;line-height:1;cursor:pointer}
 #tools button.on{background:var(--route);color:#fff}
+.leaflet-tile-container img.leaflet-tile{width:256.6px!important;height:256.6px!important}
 #tools button:focus-visible,#sheet button:focus-visible{outline:3px solid var(--route);outline-offset:2px}
 
 #hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 104px);z-index:1000;background:rgba(19,36,46,.85);color:#fff;padding:5px 12px;border-radius:16px;font-size:12.5px;max-width:58vw;text-align:center;pointer-events:none;transition:opacity .4s}#hint.fade{opacity:0}
@@ -277,11 +278,28 @@ const WATERS = [
   $('goto').innerHTML += groups.map(g=>`<optgroup label="${g}">`+WATERS.map((w,i)=>w.g===g?`<option value="${i}">${w.n}</option>`:'').join('')+'</optgroup>').join('') + '<option value="s">Sök annat vatten…</option>'; }
 
 // --- Karta ---
-const map = L.map('map',{zoomControl:false,attributionControl:true}).setView([59.03,16.90],10);
+// Mjuk zoom: hjulet och styrplattan flyttar ett mål, och kartan glider dit bild för bild runt pekaren
+L.Map.addInitHook('addHandler','smoothWheel',L.Handler.extend({
+  addHooks(){ L.DomEvent.on(this._map._container,'wheel',this._w,this); }, removeHooks(){ L.DomEvent.off(this._map._container,'wheel',this._w,this); },
+  _w(e){ L.DomEvent.preventDefault(e); const m=this._map, now=performance.now(); if(m._animatingZoom) return;
+    if(!this._on){ m.stop(); this._on=true; this._goal=m.getZoom(); m._moveStart(true,false); this._t=now; this._f=requestAnimationFrame(()=>this._tick()); }
+    let d=e.deltaY; if(e.deltaMode===1) d*=33; else if(e.deltaMode===2) d*=400; const fin=e.ctrlKey||(Math.abs(e.deltaY)<40&&e.deltaMode===0);
+    this._goal=m._limitZoom(Math.max(m.getZoom()-3.2,Math.min(m.getZoom()+3.2,this._goal-Math.max(-300,Math.min(300,d))*(e.ctrlKey?.012:fin?.0055:.0052))));
+    this._p=m.mouseEventToContainerPoint(e); this._ll=m.containerPointToLatLng(this._p); this._last=now; },
+  _tick(){ const m=this._map, now=performance.now(), dt=Math.min(60,now-this._t); this._t=now; let z=m.getZoom(), k=1-Math.exp(-dt/115), nz=z+(this._goal-z)*k; const klar=Math.abs(this._goal-nz)<.004;
+    if(klar) nz=this._goal; const c=m.getSize().divideBy(2), q=m.project(this._ll,nz).subtract(this._p.subtract(c)); m._move(m.unproject(q,nz),nz);
+    if(klar&&now-this._last>90){ this._on=false; m._moveEnd(true); return; } this._f=requestAnimationFrame(()=>this._tick()); } }));
+const map = L.map('map',{zoomControl:false,attributionControl:true,scrollWheelZoom:false,smoothWheel:true,zoomSnap:0,zoomDelta:1,wheelDebounceTime:0,bounceAtZoomLimits:false,maxZoom:19,minZoom:4,inertiaDeceleration:2600,easeLinearity:.22}).setView([59.03,16.90],10);
+// en grövre bild ligger alltid under, så att kanterna aldrig blir tomma när man zoomar ut
+map.createPane('under'); map.getPane('under').style.zIndex=150; map.getPane('under').style.pointerEvents='none';
+const UnderLayer=L.TileLayer.extend({ _clampZoom(z){ return z===3||z===6||z===9?z:z>=12?9:z>=9?6:3; } });
+map.createPane('namn'); map.getPane('namn').style.zIndex=250; map.getPane('namn').style.pointerEvents='none'; map.getPane('namn').style.transition='opacity .25s';
+{ let z0=null; map.on('zoomstart',()=>{ z0=map.getZoom(); }); map.on('zoom',()=>{ if(z0!==null&&Math.abs(map.getZoom()-z0)>.6) for(const p of ['namn','hem']) map.getPane(p).style.opacity=0; }); map.on('zoomend',()=>{ z0=null; setTimeout(()=>{ if(z0===null) for(const p of ['namn','hem']) map.getPane(p).style.opacity=''; },180); }); }
 const LAYERS = [
   {name:'Satellit', l:L.layerGroup([
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Bild © Esri, Maxar, Lantmäteriet m.fl.'}),
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Bild © Esri, Maxar, Lantmäteriet m.fl.',keepBuffer:4,updateInterval:120}),
+    new UnderLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'under',keepBuffer:3,updateWhenZooming:false}),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,pane:'namn',updateWhenZooming:false})
   ])},
   {name:'Karta', l:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap-bidragsgivare'})},
   {name:'Terräng', l:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap, SRTM, © OpenTopoMap'})},
@@ -625,7 +643,7 @@ function husWatch(m,p,dIdx){ Promise.all([husCheck(p),skyddCheck(p,dIdx).catch((
     const rank={g:0,u:0.5,y:1,r:2}, st=sk&&rank[sk.st]>rank[r.st]? sk.st : r.st; if(pin){ pin.classList.remove('cg','cy','cr','cu'); pin.classList.add('c'+st); }
     if(m.isPopupOpen&&m.isPopupOpen()) m.getPopup().update(); }).catch(()=>{}); }
 // zonerna ritas i egna kartplattor: allt i samma färg och sedan genomskinligt, så överlappande zoner inte blir mörkare
-map.createPane('hem'); map.getPane('hem').style.zIndex=350;
+map.createPane('hem'); map.getPane('hem').style.zIndex=350; map.getPane('hem').style.transition='opacity .25s';
 const HusLayer=L.GridLayer.extend({ createTile(co,done){ const c=document.createElement('canvas'), S2=256; c.width=c.height=S2;
   if(co.z<13){ setTimeout(()=>done(null,c)); return c; }
   const crs=map.options.crs, nw=crs.pointToLatLng(L.point(co.x*S2,co.y*S2),co.z), se=crs.pointToLatLng(L.point((co.x+1)*S2,(co.y+1)*S2),co.z);
@@ -644,7 +662,7 @@ window.__hus={husTile,t14x,t14y,map,husCheck};
 const husLayer=new HusLayer({pane:'hem',minZoom:13,maxNativeZoom:18,updateWhenZooming:false}).addTo(map);
 $('tHus').onclick=()=>{ husOn=!husOn; $('tHus').classList.toggle('on',husOn); if(husOn) husLayer.addTo(map); else map.removeLayer(husLayer);
   flash(husOn?(map.getZoom()<13?'Zooma in för att se hus och hemfridszoner':'Orange zoner: 100 m runt hus – håll er utanför när ni slår läger'):'Hus dolda'); };
-map.on('zoomend',()=>{ if(husOn && map.getZoom()===13 && !window.__husTipped){ window.__husTipped=1; flash('Orange zoner visar 100 m runt hus – tumregel för hemfriden'); } });
+map.on('zoomend',()=>{ if(husOn && map.getZoom()>=13 && map.getZoom()<14 && !window.__husTipped){ window.__husTipped=1; flash('Orange zoner visar 100 m runt hus – tumregel för hemfriden'); } });
 
 // ---------- Skyddad natur (Naturvårdsverket, CC0) ----------
 // Kartlager: Naturvårdsverkets egen karta över reservat, fågel- och sälskydd och tillträdesförbud.
@@ -834,7 +852,7 @@ async function lakeInfo(ll){
   try{
     await ensureVT();
     let res=null;
-    for(const [z,R] of [[14,2],[12,2],[10,3],[8,3]]){ res=await floodAt(ll,z,R); if(!res) break; if(!res.edge) break; }
+    for(const [z,R] of [[14,2],[12,3],[11,3],[10,3],[8,3]]){ res=await floodAt(ll,z,R); if(!res) break; if(!res.edge) break; }
     if(!res||!res.n){ flash('Här finns inget vatten – tryck mitt i en sjö'); return; }
     // visa sjön som en lätt ifylld yta med tunn kant
     gLake.addLayer(L.imageOverlay(res.url,res.bounds,{opacity:1,interactive:false}));
@@ -880,12 +898,17 @@ async function floodAt(ll,z,Rr){
   const t2ll=(tx,ty)=>{ const lon=tx/n*360-180, m=Math.PI-2*Math.PI*ty/n; return [180/Math.PI*Math.atan(Math.sinh(m)),lon]; };
   const b0=t2ll(cx-Rr,cy-Rr), b1=t2ll(cx+Rr+1,cy+Rr+1);
   // kanten som linjer (marching squares) så den är lika tunn på alla zoomnivåer
-  const segs=[], st2=2, px2ll=(x,y)=>t2ll(cx-Rr+x/T,cy-Rr+y/T), v=(x,y)=>(x>=0&&y>=0&&x<Wd&&y<Wd&&seen[y*Wd+x])?1:0;
-  for(let y=Math.max(0,miny-st2);y<=Math.min(Wd-st2,maxy+st2);y+=st2) for(let x=Math.max(0,minx-st2);x<=Math.min(Wd-st2,maxx+st2);x+=st2){
-    const a=v(x,y),b=v(x+st2,y),c=v(x+st2,y+st2),d4=v(x,y+st2), k=a*8+b*4+c*2+d4; if(k===0||k===15) continue;
-    const T_=[x+st2/2,y],Rg=[x+st2,y+st2/2],B_=[x+st2/2,y+st2],Lf=[x,y+st2/2];
-    const C={1:[[Lf,B_]],2:[[B_,Rg]],3:[[Lf,Rg]],4:[[T_,Rg]],5:[[Lf,T_],[B_,Rg]],6:[[T_,B_]],7:[[Lf,T_]],8:[[Lf,T_]],9:[[T_,B_]],10:[[T_,Rg],[Lf,B_]],11:[[T_,Rg]],12:[[Lf,Rg]],13:[[B_,Rg]],14:[[Lf,B_]]}[k];
-    for(const [p1,p2] of C) segs.push([px2ll(...p1),px2ll(...p2)]); }
+  const g2=(x,y)=>{ if(x<0||y<0||x>=Wd||y>=Wd) return 0; const i=y*Wd+x; if(seen[i]) return d[i*4+3]; return (x>0&&seen[i-1])||(x<Wd-1&&seen[i+1])||(y>0&&seen[i-Wd])||(y<Wd-1&&seen[i+Wd])? Math.min(119,d[i*4+3]) : 0; };
+  const px2ll=(x,y)=>t2ll(cx-Rr+(x+.5)/T,cy-Rr+(y+.5)/T), TR=120, kant=new Map(), key=p=>Math.round(p[0]*64)+','+Math.round(p[1]*64);
+  const lagg=(a,b)=>{ const ka=key(a), kb=key(b); if(ka===kb) return; (kant.get(ka)||kant.set(ka,{p:a,n:[]}).get(ka)).n.push(kb); (kant.get(kb)||kant.set(kb,{p:b,n:[]}).get(kb)).n.push(ka); };
+  for(let y=Math.max(0,miny-2);y<=Math.min(Wd-2,maxy+1);y++) for(let x=Math.max(0,minx-2);x<=Math.min(Wd-2,maxx+1);x++){
+    const i0=y*Wd+x; if(!seen[i0]&&!seen[i0+1]&&!seen[i0+Wd]&&!seen[i0+Wd+1]) continue; if(seen[i0]&&seen[i0+1]&&seen[i0+Wd]&&seen[i0+Wd+1]) continue;
+    const a=g2(x,y),b=g2(x+1,y),c2=g2(x+1,y+1),e=g2(x,y+1), k=(a>TR)*8+(b>TR)*4+(c2>TR)*2+(e>TR)*1; if(k===0||k===15) continue; const f=(p,q)=>Math.max(.02,Math.min(.98,(TR-p)/(q-p||1)));
+    const T_=[x+f(a,b),y],Rg=[x+1,y+f(b,c2)],B_=[x+f(e,c2),y+1],Lf=[x,y+f(a,e)];
+    const C={1:[[Lf,B_]],2:[[B_,Rg]],3:[[Lf,Rg]],4:[[T_,Rg]],5:[[Lf,T_],[B_,Rg]],6:[[T_,B_]],7:[[Lf,T_]],8:[[Lf,T_]],9:[[T_,B_]],10:[[T_,Rg],[Lf,B_]],11:[[T_,Rg]],12:[[Lf,Rg]],13:[[B_,Rg]],14:[[Lf,B_]]}[k]; for(const [p1,p2] of C) lagg(p1,p2); }
+  // bitarna sätts ihop till hela linjer: mjukare att se på och mycket lättare att rita när man zoomar
+  const segs=[]; for(const [k0,n0] of kant){ if(!n0.n.length) continue; const li2=[n0.p]; let kk=k0; while(true){ const nn=kant.get(kk), nx=nn.n.pop(); if(!nx) break; const m2=kant.get(nx), q=m2.n.indexOf(kk); if(q>=0) m2.n.splice(q,1); li2.push(m2.p); kk=nx; } if(li2.length<4) continue;
+    const st=li2[0]===li2[li2.length-1]; const mj=li2.map((p,i)=>{ const a=li2[i>0?i-1:st?li2.length-2:0], b=li2[i<li2.length-1?i+1:st?1:i]; return [(a[0]+p[0]*2+b[0])/4,(a[1]+p[1]*2+b[1])/4]; }); segs.push(mj.map(p=>px2ll(p[0],p[1]))); }
   return {n:cnt, edge:false, area, perim, len, name, url:o.toDataURL(), segs, bounds:[[b1[0],b0[1]],[b0[0],b1[1]]]};
 }
 async function lakeFacts(name,ll){

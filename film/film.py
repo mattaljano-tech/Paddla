@@ -13,8 +13,8 @@ try:
       o=Image.new('RGB',(W*c,H*((n+c-1)//c)));[o.paste(i,(k%c*W,k//c*H)) for k,i in enumerate(L)]; o.save('st.jpg',quality=88)
     else:
       a,z,out=float(sys.argv[4]),float(sys.argv[5]),sys.argv[6]
-      f=subprocess.Popen(f'ffmpeg -v error -y -f image2pipe -framerate 24 -c:v mjpeg -i - -c:v libx264 -crf {sys.argv[7]} -preset medium -pix_fmt yuv420p -r 24 tmp_{out}'.split(),stdin=subprocess.PIPE)
-      for i in range(round(a*24),round(z*24)): f.stdin.write(g(i/24))
+      f=subprocess.Popen(f'ffmpeg -v error -y -f image2pipe -framerate 60 -c:v mjpeg -i - -c:v libx264 -crf {sys.argv[7]} -preset medium -pix_fmt yuv420p -r 60 tmp_{out}'.split(),stdin=subprocess.PIPE)
+      for i in range(round(a*60),round(z*60)): f.stdin.write(g(i/60))
       f.stdin.close(); assert f.wait()==0; os.rename('tmp_'+out,out)
     b.close()
 finally: s.kill()

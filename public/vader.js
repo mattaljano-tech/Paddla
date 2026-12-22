@@ -1,11 +1,11 @@
 // Väder för paddelturer: prognos (Open-Meteo) eller normalväder (snitt av 5 år)
 window.Vader = (() => {
-  const V = 'temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover';
+  const V = 'temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,relative_humidity_2m';
   const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const day0 = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
   const addD = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
   const q = (lat,lon) => `latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${V}&wind_speed_unit=ms&timezone=Europe%2FStockholm`;
-  const pack = h => ({t:h.temperature_2m, p:h.precipitation, w:h.wind_speed_10m, g:h.wind_gusts_10m, dir:h.wind_direction_10m, c:h.cloud_cover, pp:h.precipitation.map(x=>x>0.1?100:0)});
+  const pack = h => ({t:h.temperature_2m, p:h.precipitation, w:h.wind_speed_10m, g:h.wind_gusts_10m, dir:h.wind_direction_10m, c:h.cloud_cover, rh:h.relative_humidity_2m||h.cloud_cover.map(()=>75), pp:h.precipitation.map(x=>x>0.1?100:0)});
 
   async function get(lat, lon, start, days){
     start = day0(start); days = Math.max(1, Math.min(14, days|0));
@@ -31,7 +31,7 @@ window.Vader = (() => {
     }));
     const ok = res.filter(Boolean); if(!ok.length) throw new Error('inget väder');
     const n = Math.min(...ok.map(r=>r.t.length)), avg = k => Array.from({length:n}, (_,i) => ok.reduce((s,r)=>s+(r[k][i]??0),0)/ok.length);
-    return {kind:'normal', years: ok.length, start, days, t:avg('t'), p:avg('p'), w:avg('w'), g:avg('g'), c:avg('c'), pp:avg('pp'), dir:ok[0].dir.slice(0,n)};
+    return {kind:'normal', years: ok.length, start, days, t:avg('t'), p:avg('p'), w:avg('w'), g:avg('g'), c:avg('c'), rh:avg('rh'), pp:avg('pp'), dir:ok[0].dir.slice(0,n)};
   }
 
   const compass = d => ['N','NO','O','SO','S','SV','V','NV'][Math.round(((d%360)+360)%360/45)%8];
@@ -78,8 +78,15 @@ window.Vader = (() => {
   // aktuellt väder för en tidpunkt (dag i, timme h, decimaler ok)
   function now(W, i, h){
     const k = Math.max(0, Math.min(W.t.length-1, i*24+Math.floor(h)));
-    return {t:W.t[k], p:W.p[k], w:W.w[k], g:W.g[k], dir:W.dir[k], c:W.c[k]/100};
+    return {t:W.t[k], p:W.p[k], w:W.w[k], g:W.g[k], dir:W.dir[k], c:W.c[k]/100, rh:W.rh?W.rh[k]:75};
+  }
+  // dimma: f = tät dimma (fuktigt och nästan vindstilla), m = tunt dis över vattnet lugna morgnar och kvällar
+  function dis(wx, h){
+    if(!wx) return {f:0, m:0}; const cl=x=>Math.max(0,Math.min(1,x)), rh=wx.rh==null?75:wx.rh, lugn=cl((3.4-wx.w)/2.2), hh=((h%24)+24)%24;
+    const f=cl((rh-95.5)/3.5)*lugn*(wx.p>.3?.4:1)+Math.min(.22,wx.p*.10);
+    const morgon=Math.exp(-(((hh-5.6)/2.1)**2)), kvall=.55*Math.exp(-(((hh-22.6)/1.5)**2));
+    return {f:cl(f), m:cl(Math.max(f*.9,(morgon+kvall)*lugn*cl((rh-80)/14)*(1-wx.c*.45)))};
   }
   const label = W => W.kind==='prognos' ? 'Prognos' : W.kind==='historik' ? 'Så blev vädret' : `Normalväder (snitt av ${W.years} år samma datum)`;
-  return {get, day, now, compass, label, r1};
+  return {get, day, now, dis, compass, label, r1};
 })();

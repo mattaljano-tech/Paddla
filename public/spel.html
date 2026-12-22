@@ -267,19 +267,85 @@ function merge(list){
 const tint=(g,c)=>{ g.userData.color=new THREE.Color(c); return g; };
 
 // himmel
+// Brus som går att upprepa utan skarv: grunden till moln och dimma
+let NOISET=null;
+function noiseTex(){
+  if(NOISET) return NOISET; const S=256, d=new Uint8Array(S*S*4), rnd=(()=>{ let a=7; return ()=>{ a=(a*16807)%2147483647; return a/2147483647; }; })();
+  for(let ch=0;ch<4;ch++){ const f=new Float32Array(S*S); let amp=1;
+    for(let o=0;o<5;o++){ const n=4<<o, g=Float32Array.from({length:n*n},rnd), k=n/S; for(let y=0;y<S;y++){ const v=y*k, iy=v|0, fy=v-iy, sy=fy*fy*(3-2*fy), y0=iy*n, y1=((iy+1)%n)*n; for(let x=0;x<S;x++){ const u=x*k, ix=u|0, fx=u-ix, sx=fx*fx*(3-2*fx), x1=(ix+1)%n; const a=g[y0+ix]+(g[y0+x1]-g[y0+ix])*sx, b=g[y1+ix]+(g[y1+x1]-g[y1+ix])*sx; f[y*S+x]+=(a+(b-a)*sy)*amp; } } amp*=.52; }
+    let mn=1e9,mx=-1e9; for(const v of f){ if(v<mn)mn=v; if(v>mx)mx=v; } for(let i=0;i<S*S;i++) d[i*4+ch]=255*(f[i]-mn)/(mx-mn); }
+  const t=new THREE.DataTexture(d,S,S); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.anisotropy=4; t.needsUpdate=true; return NOISET=t;
+}
+// Himlen räknas ut för varje bildpunkt: luftens färg, solen, moln på två höjder, dis och stjärnor
+const SKYU={cov:{value:.25},fog:{value:0},night:{value:0},drift:{value:new THREE.Vector2()},sunC:{value:new THREE.Color('#fff1d6')},tsun:{value:new THREE.Vector3(0,1,0)}};
 function buildSky(){
-  const g=new THREE.SphereGeometry(30000,32,16);
-  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{zen:{value:ZENITH.clone()},hor:{value:HORIZON.clone()},sun:{value:SUNDIR},glow:{value:1}},
-    vertexShader:`varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w; }`,
-    fragmentShader:`uniform vec3 zen,hor,sun; uniform float glow; varying vec3 vD; void main(){ float h=max(vD.y,0.); vec3 c=mix(hor,zen,pow(h,.55)); float s=max(dot(normalize(vD),sun),0.); c+=vec3(1.,.9,.7)*(pow(s,600.)*3.+pow(s,12.)*.25)*glow; c=mix(c,hor*.95,smoothstep(0.,-.2,vD.y)); gl_FragColor=vec4(c,1.); }`});
-  const sky=new THREE.Mesh(g,m); sky.frustumCulled=false; return sky;
+  const g=new THREE.SphereGeometry(30000,48,32);
+  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{zen:{value:ZENITH.clone()},hor:{value:HORIZON.clone()},glow:{value:1},tN:{value:noiseTex()},uCov:SKYU.cov,uFog:SKYU.fog,uNight:SKYU.night,uDrift:SKYU.drift,sunC:SKYU.sunC,sun:SKYU.tsun},
+    vertexShader:`varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w; }`,
+    fragmentShader:`uniform vec3 zen,hor,sun,sunC; uniform float glow,uCov,uFog,uNight; uniform vec2 uDrift; uniform sampler2D tN; varying vec3 vD;
+      float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+      float moln(vec2 u){ vec4 a=texture2D(tN,u), b=texture2D(tN,u*2.63+vec2(.31,.17)-uDrift*.6), c=texture2D(tN,u*7.1+vec2(.7,.4)-uDrift*1.7); return a.r*.60+b.g*.27+c.b*.13; }
+      void main(){ vec3 v=normalize(vD); float h=v.y, hp=max(h,0.), s=max(dot(v,sun),0.);
+        vec3 c=mix(hor,zen,pow(hp,.36)); c=mix(c,zen*.72,smoothstep(.25,1.,hp)*.6*(1.-uCov));
+        c+=sunC*(pow(s,6.)*.10+pow(s,40.)*.22+pow(s,400.)*.5)*glow*(1.-uCov*.55);
+        vec3 disc=sunC*smoothstep(.99990,.99997,s)*6.*glow*step(-.01,sun.y);
+        if(uNight>.02&&h>0.){ vec2 q=v.xz/(1.+h)*170., id=floor(q); float r=h21(id); vec2 o=vec2(h21(id+3.1),h21(id+7.7))*.7+.15; float st=smoothstep(.09,.0,length(fract(q)-o))*step(.955,r); c+=vec3(.85,.9,1.)*st*(.35+.65*h21(id+1.3))*uNight*smoothstep(.02,.25,h); }
+        float cover=0.;
+        if(h>.004){ vec2 p=v.xz/(hp+.11); float fade=smoothstep(.004,.13,h);
+          // höga slöjmoln
+          vec2 q=mat2(.86,.5,-.5,.86)*p; float ci=texture2D(tN,q*vec2(.018,.085)+uDrift*.35).a*.65+texture2D(tN,q*vec2(.05,.21)+uDrift*.5).r*.35; ci=smoothstep(.50,.86,ci)*.42*fade*(1.-uCov*.5);
+          vec3 ljus=mix(vec3(1.),sunC,.55)*mix(.16,1.,1.-uNight);
+          c=mix(c,mix(hor,ljus,.7),ci);
+          // stackmoln: tätare ju molnigare, ljusa mot solen och mörkare undertill
+          vec2 u=p*.047+uDrift; float n=moln(u), thr=mix(.66,.33,pow(uCov,.75)), d=smoothstep(thr,thr+mix(.075,.17,uCov),n);
+          vec2 sd=normalize(sun.xz-v.xz*.4+1e-4)*.020; float n2=moln(u+sd), lit=clamp(.62+(n-n2)*5.5,0.,1.), tjock=smoothstep(thr+.05,thr+.42,n);
+          vec3 sk=mix(mix(hor,zen,.45)*.62,vec3(.50,.53,.58)*mix(.10,.95,1.-uNight),.6), top=ljus*mix(1.22,.88,uCov);
+          vec3 mc=mix(sk,top,lit*(1.-tjock*mix(.30,.62,uCov))+.10); mc+=sunC*pow(s,9.)*(1.-tjock)*.55*glow*(1.-uCov*.8);
+          cover=d*fade; c=mix(c,mix(mc,hor,smoothstep(.30,.02,h)*.6),cover*.96);
+          // helmulet: ett sammanhängande täcke med struktur
+          float mul=smoothstep(.72,1.,uCov); vec3 tk=mix(hor*.80,hor*1.04,smoothstep(.25,.75,moln(p*.030+uDrift*.7))); c=mix(c,tk,mul*.80*fade); cover=max(cover,mul*.93); }
+        c+=disc*(1.-cover);
+        c=mix(c,hor*(1.+.10*pow(s,4.)*glow),uFog*exp(-hp*mix(15.,.7,uFog)));
+        c=mix(c,hor,smoothstep(0.,-.05,h));
+        c=pow(max(c,0.),vec3(1./2.2))+(h21(gl_FragCoord.xy)-.5)/220.; gl_FragColor=vec4(c,1.); }`});
+  const sky=new THREE.Mesh(g,m); sky.frustumCulled=false; sky.renderOrder=-10; return sky;
+}
+// Dimma: diset tätnar nära vattenytan. Styrkan skickas i heltalsdelen av fogDensity, så att alla material får den
+THREE.ShaderChunk.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW;\n#endif';
+THREE.ShaderChunk.fog_vertex='#ifdef USE_FOG\n vFogW=(mvPosition.xyz)*mat3(viewMatrix);\n#endif';
+THREE.ShaderChunk.fog_pars_fragment='#ifdef USE_FOG\n uniform vec3 fogColor; varying vec3 vFogW;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif';
+THREE.ShaderChunk.fog_fragment=`#ifdef USE_FOG
+ #ifdef FOG_EXP2
+  float fgM=floor(fogDensity)/63., fgD=fract(fogDensity), fgL=length(vFogW), fgT=.05*vFogW.y;
+  float fgI=abs(fgT)<1e-3?1.:(1.-exp(-fgT))/fgT;
+  float fogFactor=1.-exp(-fgD*fgD*fgL*fgL-fgM*.011*fgL*exp(-.05*max(cameraPosition.y,0.))*min(fgI,40.));
+ #else
+  float fogFactor=smoothstep(fogNear,fogFar,length(vFogW));
+ #endif
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,clamp(fogFactor,0.,1.));
+#endif`;
+// Slöjor av dimma som driver över vattnet
+function mistVeils(tex){
+  const g=new THREE.PlaneGeometry(1,1).translate(0,.5,0), uM={value:0}, uC={value:new THREE.Color()};
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,uniforms:{tN:{value:noiseTex()},uT:U.time,uM,uC},vertexShader:`attribute vec3 iS; varying vec2 vU; varying float vA, vR; void main(){ vU=uv; vR=iS.z; vec4 w=instanceMatrix*vec4(0.,0.,0.,1.); vec3 to=cameraPosition-w.xyz; float d=length(to.xz); vec2 r=normalize(vec2(to.z,-to.x)+1e-5); vec3 q=w.xyz+vec3(r.x*position.x*iS.x,position.y*iS.y,r.y*position.x*iS.x); vA=smoothstep(14.,70.,d)*(1.-smoothstep(420.,640.,d)); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`,
+    fragmentShader:`uniform sampler2D tN; uniform float uT,uM; uniform vec3 uC; varying vec2 vU; varying float vA,vR; void main(){ vec2 u=vU*vec2(.55,.16)+vec2(vR*7.+uT*.006,vR*3.-uT*.0015); float n=texture2D(tN,u).r*.65+texture2D(tN,u*2.7+uT*.004).g*.35; float e=smoothstep(0.,.32,vU.x)*smoothstep(1.,.68,vU.x)*smoothstep(1.,.12,vU.y)*smoothstep(0.,.05,vU.y); float a=smoothstep(.36,.66,n)*e*vA*uM; gl_FragColor=vec4(uC,a); }`});
+  const N=46, me=new THREE.InstancedMesh(g,m,N), o=new THREE.Object3D(), iS=new Float32Array(N*3), P=[]; for(let i=0;i<N;i++){ P.push([Math.random(),Math.random()]); iS[i*3]=130+Math.random()*260; iS[i*3+1]=9+Math.random()*22; iS[i*3+2]=Math.random(); } g.setAttribute('iS',new THREE.InstancedBufferAttribute(iS,3)); me.frustumCulled=false; me.renderOrder=5; me.visible=false; scene.add(me);
+  return {tick(M,wx,wz,t){ me.visible=M>.03; if(!me.visible) return; uM.value=Math.min(.95,M*1.15); uC.value.copy(SKY.hor).multiplyScalar(1.16); for(const k of 'rgb') uC.value[k]=Math.pow(uC.value[k],1/2.2); const S=1300, cx=cam.position.x, cz=cam.position.z;
+    for(let i=0;i<N;i++){ let x=P[i][0]*S+wx*t, z=P[i][1]*S+wz*t; x=cx+((((x-cx)%S)+S*1.5)%S)-S/2; z=cz+((((z-cz)%S)+S*1.5)%S)-S/2; const wet=maskAt(tex.w,x,z)>120; o.position.set(x,wet?terrainY(x,z)-.4:-500,z); o.updateMatrix(); me.setMatrixAt(i,o.matrix); } me.instanceMatrix.needsUpdate=true; }};
 }
 
+// Mark som kartan inte säger något om ritas inte som en tom äng: där växer dungar, och åkrarna får holmar av träd
+function omarkt(w,f,g,cm,rd,h){
+  const H1=(x,y)=>{ const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); }, vn=(x,y)=>{ const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy); const a=H1(ix,iy),b=H1(ix+1,iy),c=H1(ix,iy+1),d=H1(ix+1,iy+1); return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; };
+  const fri=mk(), k=fri.getContext('2d'); k.filter=`blur(${Math.max(1,14*sc)}px)`; k.drawImage(BUILT,0,0); const hus=k.getImageData(0,0,TW,TH).data;
+  for(let y=0;y<TH;y++) for(let x=0;x<TW;x++){ const i=(y*TW+x)*4+3; if(f[i]>120||w[i]>60||cm[i]>90||rd[i]>60||hus[i]>26) continue; const X=x/sc, Z=y/sc;
+    const n=vn(X/150,Z/150)*.62+vn(X/47+9,Z/47)*.38, falt=g[i]>120, gr=falt? .735 : .40; if(n>gr) f[i]=Math.min(255,Math.round(255*Math.min(1,(n-gr)/.05))); }
+}
 // masker -> texturer
 function maskTextures(){
   const get=c=>c.getContext('2d').getImageData(0,0,TW,TH).data;
   const blur=(src,px)=>{ const c=mk(), k=c.getContext('2d'); k.filter=`blur(${px}px)`; k.drawImage(src,0,0); return get(c); };
-  const w=get(WATER), f=get(WOOD), g=get(FIELD), b1=blur(WATER,Math.max(2,10*sc)), b2=blur(WATER,Math.max(6,70*sc)), cm=get(CITYM), rd=get(ROADS), h=get(BUILT); CMASK=cm; WMASK=w;
+  const w=get(WATER), f=get(WOOD), g=get(FIELD), b1=blur(WATER,Math.max(2,10*sc)), b2=blur(WATER,Math.max(6,70*sc)), cm=get(CITYM), rd=get(ROADS), h=get(BUILT); CMASK=cm; WMASK=w; omarkt(w,f,g,cm,rd,h);
   const A=new Uint8Array(TW*TH*4), B=new Uint8Array(TW*TH*4);
   for(let i=0;i<TW*TH;i++){ const k=i*4+3; A[i*4]=w[k]; A[i*4+1]=f[k]; A[i*4+2]=g[k]; A[i*4+3]=255; B[i*4]=b1[k]; B[i*4+1]=b2[k]; B[i*4+2]=cm[k]; B[i*4+3]=rd[k]; }
   const T=d=>{ const t=new THREE.DataTexture(d,TW,TH); t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.anisotropy=8; t.needsUpdate=true; return t; };
@@ -295,10 +361,10 @@ float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p*=2.0
 function terrainMaterial(tex){
   const mat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR},uWind:uWind,uOuter:OUTERON,uHole:HOLE});
+    Object.assign(sh.uniforms,{uM1:{value:tex.m1},uM2:{value:tex.m2},uSize:{value:new THREE.Vector2(W,H)},uTime:U.time,uSun:{value:SUNDIR},uWind:uWind,uOuter:OUTERON,uHole:HOLE,uZen:{value:SKY.zen},uHor:{value:SKY.hor},uSea:SEASON,uCov:SKYU.cov,uDim:SKYU.fog});
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW; varying vec3 vWN; varying float vH; attribute float wlev; varying float vWL;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.); vW=wp4.xz; vH=wp4.y; vWL=wlev; vWN=normalize(mat3(modelMatrix)*objectNormal);');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform float uOuter; uniform vec2 uSize; uniform float uTime, uWind; uniform vec3 uSun; uniform vec4 uHole; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE)
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform float uOuter; uniform vec2 uSize; uniform float uTime, uWind, uSea, uCov, uDim; uniform vec3 uSun, uZen, uHor; uniform vec4 uHole; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
         if(uHole.z>-2.){ vec2 dd=vW-uHole.xy; float cz=cos(uHole.z), sz=sin(uHole.z); float lx=dd.x*cz-dd.y*sz, lz=dd.x*sz+dd.y*cz;   // inget vatten inne i kanoten
           float u=abs(lx)/2.38; if(u<1. && abs(lz)<.43*pow(max(0.,1.-pow(u,2.3)),.62)-.035) discard; }
@@ -307,13 +373,13 @@ function terrainMaterial(tex){
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
         float water=smoothstep(.44,.56,m1.r+(n2-.5)*.06+(n3-.5)*.03)*(1.-smoothstep(.5,1.6,vH-vWL));   // strandlinjen följer kartan, men vattnet klättrar inte upp för backar
         float slope=1.-clamp(vWN.y,0.,1.);
-        vec3 meadow=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n);
-        meadow=mix(meadow,vec3(.40,.56,.27),n2*.5);
-        vec3 field=mix(vec3(.80,.78,.46),vec3(.70,.74,.40),n2) * (.94+.06*sin(vW.x*.12+n*20.));
+        vec3 meadow=mix(vec3(.33,.40,.20),vec3(.46,.49,.27),n);
+        meadow=mix(meadow,vec3(.26,.34,.16),n2*.6); meadow*=.86+.28*n3; meadow=mix(meadow,vec3(.44,.40,.27)*(.85+.3*n2),uSea*.75);
+        vec3 field=mix(vec3(.60,.56,.34),vec3(.45,.49,.27),n2) * (.94+.06*sin(vW.x*.12+n*20.)); field=mix(field,vec3(.42,.36,.26)*(.9+.2*n2),uSea*.8);
         float vdc=length(vViewPosition);
         vec3 floorC=mix(vec3(.46,.40,.27),vec3(.36,.45,.22),smoothstep(.35,.65,fbm(vW*.15)));
         floorC=mix(floorC,vec3(.52,.47,.33),smoothstep(.6,.8,n3)*.6);
-        vec3 forest=mix(floorC,mix(vec3(.18,.32,.17),vec3(.25,.38,.19),n2),smoothstep(60.,260.,vdc));
+        vec3 forest=mix(floorC,mix(vec3(.15,.24,.12),vec3(.21,.29,.14),n2),smoothstep(60.,260.,vdc));
         vec3 land=mix(meadow,field,smoothstep(.3,.7,m1.b)*(1.-m1.g));
         float stad=smoothstep(.35,.65,m2.b)*(1.-.75*smoothstep(.4,.8,m1.g));
         land=mix(land,mix(vec3(.60,.57,.51),vec3(.50,.49,.45),n2*.7+n3*.3),stad);
@@ -321,10 +387,11 @@ function terrainMaterial(tex){
         land=mix(land,mix(vec3(.62,.58,.48),vec3(.36,.37,.38),stad),smoothstep(.35,.7,m2.a)*(.55+.4*stad)*(1.-water));
         land=mix(land,vec3(.52,.50,.46)*(.85+.3*n3),smoothstep(.22,.45,slope)*(1.-stad*.8));
         float shore=smoothstep(.08,.5,m2.r)*(1.-water)*(1.-stad);
-        land=mix(land,mix(vec3(.80,.74,.58),vec3(.62,.60,.50),n3),shore*.85);
+        land=mix(land,mix(vec3(.60,.56,.45),vec3(.44,.43,.37),n3),shore*.75);
         float deep=smoothstep(.55,.98,m2.g);
         vec3 wcol=mix(vec3(.16,.40,.45),vec3(.06,.22,.33),deep);
         wcol=mix(wcol,vec3(.42,.66,.62),(1.-smoothstep(.55,.85,m2.r))*.6);
+        wcol=mix(wcol,mix(vec3(.17,.24,.27),vec3(.10,.16,.19),deep),clamp(max(uCov*.85-.12,uDim*.8),0.,.8));
         float foam=water*(1.-smoothstep(.5,.66,m2.r))*smoothstep(.35,.75,vnoise(vW*.35+uTime*.6)+.2);
         wcol=mix(wcol,vec3(.95),foam*.7);
         float rap=smoothstep(.10,.30,slope)*water;
@@ -339,11 +406,13 @@ function terrainMaterial(tex){
           float h0=fbm(q+vec2(t,t*.7)), hx=fbm(q+vec2(e*.09,0.)+vec2(t,t*.7)), hz=fbm(q+vec2(0.,e*.09)+vec2(t,t*.7));
           float g0=vnoise(vW*.6-vec2(t*2.,t)), gx=vnoise((vW+vec2(.4,0.))*.6-vec2(t*2.,t)), gz=vnoise((vW+vec2(0.,.4))*.6-vec2(t*2.,t));
           vec3 wn=normalize(vec3((-(hx-h0)*3.5-(gx-g0)*.5)*near*uWind,1.,(-(hz-h0)*3.5-(gz-g0)*.5)*near*uWind));
-          normal=normalize(mix(normal,(viewMatrix*vec4(wn,0.)).xyz,gWater)); }`);
+          normal=normalize(mix(normal,(viewMatrix*vec4(wn,0.)).xyz,gWater)); }`)
+      .replace('#include <opaque_fragment>',`if(gWater>.01){ vec3 vv=normalize(vViewPosition), rr=(vec4(reflect(-vv,normal),0.)*viewMatrix).xyz; float fr=.03+.97*pow(1.-clamp(dot(normal,vv),0.,1.),4.); vec3 sk=mix(uHor,uZen,pow(clamp(rr.y,0.,1.),.5)); sk=mix(sk,uZen,.22)*.86; float vdist=length(vViewPosition); outgoingLight=mix(outgoingLight*mix(1.,.8,smoothstep(100.,900.,vdist)),sk,gWater*clamp(fr,0.,.80)); }
+        #include <opaque_fragment>`);
   };
   return mat;
 }
-const U={time:{value:0}}; const HOLE={value:new THREE.Vector4(0,0,-9,0)};
+const SEAS=[1,1,1,.6,.1,0,0,0,.15,.5,.9,1], U={time:{value:0}}, SEASON={value:SEAS[(cfg.date?new Date(cfg.date+'T12:00'):new Date()).getMonth()]}; const HOLE={value:new THREE.Vector4(0,0,-9,0)};
 
 function buildTerrain(level,tex){
   const seg=420, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
@@ -525,7 +594,7 @@ function buildCanopy(tex){
   const pos=g.attributes.position, n=pos.count, cf=new Float32Array(n);
   for(let i=0;i<n;i++){ const x=pos.getX(i), z=pos.getZ(i); let f=0, w=0;
     for(let k=0;k<5;k++){ const ox=k? Math.cos(k*1.57)*22:0, oz=k? Math.sin(k*1.57)*22:0; f+=maskAt(tex.f,x+ox,z+oz)/255; w=Math.max(w,maskAt(tex.w,x+ox*1.6,z+oz*1.6)/255); }
-    f=f/5*(1-w); cf[i]=f; pos.setY(i,terrainY(x,z)+13*Math.min(1,Math.max(0,(f-.3)/.45))); }
+    f=f/5*(1-w); cf[i]=f; pos.setY(i,terrainY(x,z)+(9.5+7*Math.abs(Math.sin(x*.021+Math.sin(z*.017)*2)*Math.cos(z*.024+x*.006)))*Math.min(1,Math.max(0,(f-.3)/.6))); }
   g.setAttribute('cf',new THREE.BufferAttribute(cf,1)); g.computeVertexNormals();
   const m=new THREE.MeshLambertMaterial({color:'#ffffff'});
   m.onBeforeCompile=sh=>{
@@ -537,26 +606,28 @@ function buildCanopy(tex){
         if(vCf<.42) discard;
         float dith=hash(gl_FragCoord.xy); if(smoothstep(180.,420.,vd)<dith) discard;   // nära: riktiga träd tar över
         float crowns=mix(vnoise(vW2*.2),vnoise(vW2*.07),smoothstep(250.,1500.,vd)), big=fbm(vW2*.012);
-        vec3 c=mix(vec3(.15,.25,.13),vec3(.24,.35,.18),big); c=mix(c*.62,c*1.12,smoothstep(.25,.75,crowns));
+        vec3 c=mix(vec3(.20,.29,.15),vec3(.31,.38,.20),big); c=mix(c*.60,c*1.15,smoothstep(.25,.75,crowns));
         diffuseColor.rgb=pow(c,vec3(2.2));`);
   };
   const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=true; scene.add(mesh); CANOPY=mesh;
 }
 let CANOPY=null;
+// lite eget ljus i barren, annars blir skuggsidan kolsvart
+const TRADL=[]; function tradmat(t){ const m=new THREE.MeshLambertMaterial({map:t,alphaTest:.45,side:THREE.DoubleSide,emissive:'#c9d6b4',emissiveMap:t,emissiveIntensity:.3}); TRADL.push(m); return m; }
 function buildSpriteTrees(tex){
   const mk=(t,h)=>{ const w=h*.5, a=new THREE.PlaneGeometry(w,h).translate(0,h/2-.4,0), b=a.clone().rotateY(Math.PI/2);
     const g=new THREE.BufferGeometry(); const pa=[...a.attributes.position.array,...b.attributes.position.array], na=[...a.attributes.normal.array,...b.attributes.normal.array], ua=[...a.attributes.uv.array,...b.attributes.uv.array];
-    g.setAttribute('position',new THREE.Float32BufferAttribute(pa,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(na.map((v,i)=>i%3===1?.6:v*.6),3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(ua,2)); g.setIndex([0,2,1,2,3,1,4,6,5,6,7,5]);
-    return {g, m:new THREE.MeshLambertMaterial({map:t,alphaTest:.45,side:THREE.DoubleSide})}; };
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pa,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(na.map((v,i)=>i%3===1?.85:v*.5),3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(ua,2)); g.setIndex([0,2,1,2,3,1,4,6,5,6,7,5]);
+    return {g, m:tradmat(t)}; };
   const LOW=matchMedia('(pointer:coarse)').matches, K=LOW?1:1.6;
   const defs=[{...mk(GL.gran_sprite,18.5),p:.5,max:36000*K|0},{...mk(GL.tall_sprite,18.5),p:.3,max:22000*K|0},{...mk(GL.tall_sprite2||GL.tall_sprite,16.5),p:.2,max:14000*K|0}];
   const types=defs.map(d=>({mesh:new THREE.InstancedMesh(d.g,d.m,d.max),n:0,max:d.max}));
   const o=new THREE.Object3D(), col=new THREE.Color(); let tries=0;
   const nearW=(x,z,r)=>{ for(let k=0;k<6;k++) if(maskAt(tex.w,x+Math.cos(k*1.047)*r,z+Math.sin(k*1.047)*r)>100) return true; return false; };
-  const place=(x,z)=>{ if(Math.abs(x)>W/2-300||Math.abs(z)>H/2-300) return; const f=maskAt(tex.f,x,z), w=maskAt(tex.w,x,z); if(w>30||maskAt(tex.h,x,z)>30) return; if(f<120 && Math.random()>(maskAt(CMASK,x,z)>100?.0012:.03)) return;
+  const place=(x,z)=>{ if(Math.abs(x)>W/2-300||Math.abs(z)>H/2-300) return; const f=maskAt(tex.f,x,z), w=maskAt(tex.w,x,z); if(w>30||maskAt(tex.h,x,z)>30) return; if(f<120 && Math.random()>(maskAt(CMASK,x,z)>100?.0012:nearW(x,z,26)?.34:.03)) return;
     if(f>=120 && !nearW(x,z,90) && Math.random()>.35) return;   // inne i skogen räcker taket – flest träd längs stränderna
     const r=Math.random(), t=r<.5?types[0]:r<.8?types[1]:types[2]; if(t.n>=t.max) return; const s=.75+Math.random()*.55;
-    o.position.set(x,terrainY(x,z),z); o.rotation.set(0,Math.random()*6.3,0); o.scale.set(s*(.85+Math.random()*.3),s,s); o.updateMatrix(); t.mesh.setMatrixAt(t.n,o.matrix); col.setHSL(0,0,.8+Math.random()*.35); t.mesh.setColorAt(t.n,col); t.n++; };
+    o.position.set(x,terrainY(x,z),z); o.rotation.set(0,Math.random()*6.3,0); o.scale.set(s*(.85+Math.random()*.3),s,s); o.updateMatrix(); t.mesh.setMatrixAt(t.n,o.matrix); col.setRGB(1.5,1.62,1.3).multiplyScalar(.82+Math.random()*.42); t.mesh.setColorAt(t.n,col); t.n++; };
   while(tries++<900000){ if(Math.random()<.8){ const i=Math.floor(Math.random()*(R.length-1)), p=R[i], q=R[i+1], t=Math.random(), sp=Math.random()<.55?700:2200; place(p.x+(q.x-p.x)*t+(Math.random()-.5)*sp, p.z+(q.z-p.z)*t+(Math.random()-.5)*sp); } else place((Math.random()-.5)*W,(Math.random()-.5)*H); }
   TREES=types; types.forEach(t=>{ t.mesh.count=t.n; t.mesh.receiveShadow=true; scene.add(t.mesh); });
 }
@@ -757,7 +828,7 @@ function terrainY(x,z){
 const SKY={zen:new THREE.Color(), hor:new THREE.Color()}, _c1=new THREE.Color(), _c2=new THREE.Color();
 const C=s=>new THREE.Color(s);
 const NIGHTZ=C('#16233b'), NIGHTH=C('#34405a'), DAYZ=C('#4f9fcf'), DAYH=C('#d9e8ec'), WARM=C('#f1c08e'), GREYZ=C('#8c98a2'), GREYH=C('#c3c8cb'), SUNW=C('#ffad66'), SUNY=C('#fff1d6');
-let skyMat=null, uWind={value:1}; const TRUESUN=new THREE.Vector3(0,1,0);
+let skyMat=null, uWind={value:1}; const TRUESUN=new THREE.Vector3(0,1,0), DIM={f:0,m:0};
 function setLight(h, wx, real){
   let az=(h-12)/12*Math.PI,  sh0=Math.sin(Math.PI*(h-3.5)/19), el=sh0>0? .85*Math.pow(sh0,1.8) : sh0*.5;
   if(real){ az=real.az; el=real.alt; }
@@ -766,13 +837,13 @@ function setLight(h, wx, real){
   const day=THREE.MathUtils.smoothstep(el,-.12,.12), c=wx?wx.c:.15, low=(1-THREE.MathUtils.smoothstep(el,.02,.32))*day;
   SKY.zen.copy(NIGHTZ).lerp(DAYZ,day).lerp(_c1.copy(GREYZ).multiplyScalar(.35+.65*day),c*.85);
   SKY.hor.copy(NIGHTH).lerp(DAYH,day).lerp(WARM,low*.75*(1-c*.7)).lerp(_c2.copy(GREYH).multiplyScalar(.35+.65*day),c*.7);
-  if(skyMat){ skyMat.uniforms.zen.value=SKY.zen; skyMat.uniforms.hor.value=SKY.hor; skyMat.uniforms.glow.value=(1-c*.9)*day; }
+  if(skyMat){ skyMat.uniforms.zen.value=SKY.zen; skyMat.uniforms.hor.value=SKY.hor; skyMat.uniforms.glow.value=(1-c*.75)*day; }
   scene.background=SKY.hor; scene.fog.color.copy(SKY.hor);
   sun.color.copy(SUNW).lerp(SUNY,THREE.MathUtils.smoothstep(el,.05,.4));
-  sun.intensity=2.8*THREE.MathUtils.smoothstep(el,-.02,.15)*(1-.72*c);
-  hemi.intensity=.25+.95*day; hemi.color.copy(SKY.zen).lerp(C('#ffffff'),.5);
+  sun.intensity=2.8*THREE.MathUtils.smoothstep(el,-.02,.15)*(1-.80*c)*(1-.92*DIM.f);
+  hemi.intensity=.34+1.12*day; for(const m of TRADL) m.emissiveIntensity=.03+.42*day; hemi.color.copy(SKY.zen).lerp(C('#ffffff'),.5);
   scene.environmentIntensity=.15+.5*day;
-  uWind.value=wx? Math.min(2.6,.45+wx.w/5):1; NIGHTU.value=1-THREE.MathUtils.smoothstep(el,-.09,.10);
+  uWind.value=wx? Math.min(2.6,.45+wx.w/5):1; SKYU.tsun.value.copy(TRUESUN); SKYU.night.value=1-THREE.MathUtils.smoothstep(el,-.16,.02); SKYU.sunC.value.copy(SUNW).lerp(SUNY,THREE.MathUtils.smoothstep(el,.05,.4)); NIGHTU.value=1-THREE.MathUtils.smoothstep(el,-.09,.10);
   return day;
 }
 
@@ -783,14 +854,6 @@ function rainMesh(){
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(p,3));
   const m=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#dfe7ee',transparent:true,opacity:.4,depthWrite:false}));
   m.frustumCulled=false; m.visible=false; scene.add(m); return m;
-}
-function clouds(){
-  const c=document.createElement('canvas'); c.width=c.height=128; const k=c.getContext('2d');
-  for(let i=0;i<7;i++){ const x=30+Math.random()*68,y=50+Math.random()*30,r=22+Math.random()*26; const g=k.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,'rgba(255,255,255,.9)'); g.addColorStop(1,'rgba(255,255,255,0)'); k.fillStyle=g; k.fillRect(0,0,128,128); }
-  const t=new THREE.CanvasTexture(c), list=[];
-  for(let i=0;i<46;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,fog:false,opacity:.85}));
-    const sz=900+Math.random()*1600; s.scale.set(sz,sz*.45,1); s.position.set((Math.random()-.5)*Math.max(W,9000)*1.4,900+Math.random()*700,(Math.random()-.5)*Math.max(H,9000)*1.4); s.userData.r=Math.random(); scene.add(s); list.push(s); }
-  return list;
 }
 
 // ---------- Lokala detaljer när man går i land ----------
@@ -1098,7 +1161,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const yAt=t=>{ const f=t*(level.prof.length-1), i=Math.floor(f), j=Math.min(level.prof.length-1,i+1); const h=level.prof[i].h+(level.prof[j].h-level.prof[i].h)*(f-i); return (h-1.2-baseH)*EX+.02; };
   const terrain=buildTerrain(level,tex); buildTrees(tex); try{ buildPiers(); }catch(e){ window.__pe=String(e.stack||e); } for(const f of [buildHouses,buildQuays,buildBridges]) try{ f(); }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); } drawMiniBg();
   const skyMesh=buildSky(); skyMat=skyMesh.material; scene.add(skyMesh);
-  const rain=rainMesh(), cloudList=clouds();
+  const rain=rainMesh(), veils=mistVeils(tex);
 
   const markAt=(lat,lon,c,l,tnt,info)=>{ const [x,z]=toXZ(lat,lon); const y=Math.max(terrainY(x,z),0); const sp=pin(x,z,y,c,l); sp.userData={...(info||{}),x,z,lat,lon}; if(tnt) tent(x+4,z+3,y); };
   markAt(S.pts[0][0],S.pts[0][1],'#1f8a4c','S',false,{t:'Start',d:'Här börjar ni paddla.'});
@@ -1132,7 +1195,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   $('hDateI').addEventListener('pointerdown',e=>e.stopPropagation());
   $('hDateI').addEventListener('change',()=>{ const v=$('hDateI').value; if(!v) return; cfg.date=v;
     try{ localStorage.setItem('paddla.cfg',JSON.stringify(cfg)); const st=JSON.parse(localStorage.getItem('paddla.set')||'{}'); st.date=v; localStorage.setItem('paddla.set',JSON.stringify(st)); }catch(e){}
-    setBaseDate(); loadWX(); showHDate();
+    setBaseDate(); loadWX(); showHDate(); SEASON.value=SEAS[new Date(v+'T12:00').getMonth()];
     if(CAMP){ CAMP.sun=Sol.times(campDate(CAMP.d,12),CAMP.la,CAMP.lo); const st=CAMP.sun; if(st.set){ CAMP.rel=((st.setBearing-CAMP.vb+540)%360)-180; } CAMP.infoSet=false; if(FOTO && fotoOn) fotoShow(...fotoPick()); }
     toast('Datum ändrat – sol och väder följer med'); });
 
@@ -1306,7 +1369,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm;
     const inCamp = (mode==='camp'||mode==='walk') && CAMP;
     const hour = inCamp ? campHour() : START+inDay/SPEED, dayI = inCamp? CAMP.d : d;
-    const wx = WX? Vader.now(WX,dayI,hour) : null;
+    const wx = window.__wx||(WX? Vader.now(WX,dayI,hour) : null);
     const sunNow = Sol.pos(campDate(dayI,hour), inCamp? CAMP.la : lat0, inCamp? CAMP.lo : lon0);
     setLight(hour, wx, sunNow);
 
@@ -1353,6 +1416,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     rib.visible=mode==='boat'&&!overview&&dist<120; ribFar.visible=mode==='boat'&&!rib.visible;
     const wxFog = wx? (1+Math.min(3,wx.p*1.2)+wx.c*.4) : 1;
     scene.fog.density=(overview?0.00004/Math.max(1,ovZ*.8):mode==='camp'?.00007:mode==='walk'?.00012:Math.min(.00028,.00028*60/Math.max(60,dist)))*wxFog;
+    { const q=Vader.dis(wx,hour), k=Math.min(1,dt*.8); DIM.f+=(q.f-DIM.f)*k; DIM.m+=(q.m-DIM.m)*k; const a=overview?.12:1; scene.fog.density=scene.fog.density+DIM.f*DIM.f*.0075*a+Math.round(63*Math.min(1,DIM.m)*a); SKYU.fog.value=Math.min(1,Math.max(DIM.f,DIM.m*.55)); }
     sun.position.copy(focus).addScaledVector(SUNDIR,1200); sun.target.position.copy(focus);
     const sh=mode==='walk'?70:Math.max(260,dist*3); sun.shadow.camera.left=sun.shadow.camera.bottom=-sh; sun.shadow.camera.right=sun.shadow.camera.top=sh; sun.shadow.camera.updateProjectionMatrix();
     if(campFire){ const night=1-THREE.MathUtils.smoothstep(Math.max(0,SUNDIR.y),.02,.3); FIREB.value=1.1+night*.6; campFire.intensity=(mode==='walk'||mode==='camp'?1:0)*(.2+night*9)*(1+.25*Math.sin(tt*13)+.15*Math.sin(tt*7.3)); }
@@ -1360,7 +1424,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     // regn och moln
     const rp = wx? wx.p:0; rain.visible = rp>0.05 && !overview;
     if(rain.visible){ rain.position.set(cam.position.x, cam.position.y-12, cam.position.z); rain.material.opacity=Math.min(.6,.15+rp*.35); const a=rain.geometry.attributes.position.array, fall=dt*(9+rp); for(let i=0;i<a.length;i+=6){ a[i+1]-=fall; a[i+4]-=fall; if(a[i+1]<0){ a[i+1]+=40; a[i+4]+=40; } } rain.geometry.attributes.position.needsUpdate=true; }
-    const cc = wx? wx.c : .2; for(const c of cloudList){ c.visible=c.userData.r<cc+.05; c.material.color.setScalar(1-.45*cc); }
+    const cc = wx? wx.c : .28; SKYU.cov.value+=(cc-SKYU.cov.value)*Math.min(1,dt*.8); { const wd=wx?(wx.dir+180)*Math.PI/180:.8, sp=(wx?.4+wx.w*.12:.8)*dt*.0011; SKYU.drift.value.x-=Math.sin(wd)*sp; SKYU.drift.value.y+=Math.cos(wd)*sp; veils.tick(overview||mode==='camp'?0:DIM.m,Math.sin(wd)*(.4+(wx?wx.w:1)*.25),-Math.cos(wd)*(.4+(wx?wx.w:1)*.25),tt); }
 
     // HUD
     if(inCamp){ const hm=Sol.hm(campDate(dayI,hour)); const dt0=campDate(dayI,12);
@@ -1374,7 +1438,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
         $('sunInfo').innerHTML=t+' <span class="more" style="opacity:.75">Dra för att se dig om.</span> <span class="tap">ⓘ</span>'; $('sunInfo').onclick=()=>$('sunInfo').classList.toggle('open'); } }
     else{ $('hClock').textContent=km>=totKm?'Framme!':`Dag ${d+1} · ${String(Math.floor(hour)%24).padStart(2,'0')}:${String(Math.floor((hour%1)*60)).padStart(2,'0')}`;
       $('hKm').textContent=`${km.toFixed(1).replace('.',',')} av ${totKm.toFixed(1).replace('.',',')} km`; }
-    if(wx){ const txt=`${Math.round(wx.t)}° · ${Vader.r1(wx.w)} m/s ${Vader.compass(wx.dir)}${wx.p>0.05?' · regn':''}`; if(txt!==lastWxTxt){ $('hWx').textContent=txt+' · Open-Meteo'; $('hWx').classList.toggle('warn',wx.w>=8||wx.g>=12); lastWxTxt=txt; } }
+    if(wx){ const txt=`${Math.round(wx.t)}° · ${Vader.r1(wx.w)} m/s ${Vader.compass(wx.dir)}${wx.p>0.05?' · regn':DIM.f>.45?' · dimma':DIM.m>.4?' · dis över vattnet':''}`; if(txt!==lastWxTxt){ $('hWx').textContent=txt+' · Open-Meteo'; $('hWx').classList.toggle('warn',wx.w>=8||wx.g>=12); lastWxTxt=txt; } }
     if(mode==='boat') drawMini(p,tan);
     if(campLook && fotoOn && FOTO && FOTO.ready){ const sh=CAMP.sun&&CAMP.sun.set? CAMP.sun.set.getHours()+CAMP.sun.set.getMinutes()/60 : 22;
       const LK=dayLook(hour); FOTO.render(dt,{...LK, rain: FOTO.cur.mood==='regn'? 1 : rainAmt(wx), wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); }

@@ -369,7 +369,7 @@ function terrainMaterial(tex){
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uM1,uM2; uniform float uOuter; uniform vec2 uSize; uniform float uTime, uWind, uSea, uCov, uDim; uniform vec3 uSun, uZen, uHor; uniform vec4 uHole; varying vec2 vW; varying vec3 vWN; varying float vH; varying float vWL; float gWater;'+NOISE+(GFX&&GL.wn?GFX.vattenPars:''))
       .replace('#include <color_fragment>',`#include <color_fragment>
         if(uHole.z>-2.){ vec2 dd=vW-uHole.xy; float cz=cos(uHole.z), sz=sin(uHole.z); float lx=dd.x*cz-dd.y*sz, lz=dd.x*sz+dd.y*cz;   // inget vatten inne i kanoten
-          float u=abs(lx)/2.38; if(u<1. && abs(lz)<.43*pow(max(0.,1.-pow(u,2.3)),.62)-.035) discard; }
+          float u=abs(lx)/${GFX?'2.14':'2.38'}; if(u<1. && abs(lz)<.43*pow(max(0.,1.-pow(u,2.3)),.62)-.035) discard; }
         if(uOuter>.5){ float ed=min(uSize.x*.5-abs(vW.x),uSize.y*.5-abs(vW.y)); if(hash(floor(gl_FragCoord.xy))>smoothstep(80.,700.,ed)) discard; }
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
@@ -1068,7 +1068,7 @@ async function loadModels(){
     const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'); const L=new GLTFLoader(); if(GFX){ const T2=new THREE.TextureLoader(), l=(n,srgb)=>new Promise(r=>T2.load('models/'+n,t=>{ if(srgb) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; r(t); },undefined,()=>r(null))); [GL.trad,GL.tradn,GL.mark,GL.markn]=await Promise.all([l('trad.webp',1),l('tradn.webp',0),l('mark.webp',1),l('markn.webp',0)]); }
     const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js'); L.setMeshoptDecoder(MeshoptDecoder);
     const TL=new THREE.TextureLoader(); for(const n of ['tall_sprite','tall_sprite2','gran_sprite']) GL[n]=await new Promise(r=>TL.load(`models/${n}.png`,t=>{ t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; r(t); },undefined,()=>r(null)));
-    await Promise.all(['Mathias','Kompis','sup','kajak','kanot','lager2','skog','kopp'].map(n=>new Promise(r=>L.load(`models/${n}.glb`,g=>{ prep(g.scene); GL[n]=g; r(); },undefined,()=>r()))));
+    await Promise.all(['Mathias','Kompis','sup','kajak','kanot','lager2','skog','kopp'].map(n=>new Promise(r=>L.load(`models/${n}.glb?v=2`,g=>{ prep(g.scene); GL[n]=g; r(); },undefined,()=>r()))));
     try{ const [a,b,c,d,e,f]=await Promise.all(['objects/Sky.js','objects/Water.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js'].map(x=>import('three/addons/'+x)));
       Object.assign(GL,{Sky:a.Sky,Water:b.Water,EffectComposer:c.EffectComposer,RenderPass:d.RenderPass,Bloom:e.UnrealBloomPass,OutputPass:f.OutputPass});
       GL.wn=await new Promise(r=>TL.load('models/vattennormal.jpg',t=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; if(GFX) GFX.U.wn.value=t; r(t); },undefined,()=>r(null)));
@@ -1088,13 +1088,13 @@ const TOONGRAD=(()=>{ const t=new THREE.DataTexture(new Uint8Array([105,105,105,
 const OUTLINE=new THREE.MeshBasicMaterial({color:'#15181c',side:THREE.BackSide});
 OUTLINE.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normalize(normal)*0.012;'); };
 const SWIM={Mathias:'#16a3c4',Kompis:'#f06a2a'};
-function verklig(m,namn){ const n=m.name||'', hud=/hud/.test(n), blank=/_rail|_däck|_skrov|_top/.test(n); const t=new THREE.MeshPhysicalMaterial({color:m.color.clone(),map:m.map||null,transparent:m.transparent,opacity:m.opacity,roughness:hud?.55:blank?.28:Math.max(.45,m.roughness??.7),metalness:0,clearcoat:blank?.8:0,clearcoatRoughness:.12}); return t; }
+function verklig(m,namn){ const n=m.name||'', hud=/hud/.test(n), blank=/_rail|_däck|_skrov|_top/.test(n); const t=new THREE.MeshPhysicalMaterial({color:m.color.clone(),map:m.map||null,transparent:m.transparent,opacity:m.opacity,roughness:m.roughness??.7,metalness:m.metalness||0,vertexColors:!!m.vertexColors,envMapIntensity:hud?.6:1,clearcoat:blank?.8:0,clearcoatRoughness:.12}); return t; }
 function celify(root,name){
   const outl=[]; let skin=null; root.traverse(o=>{ if(o.isMesh&&o.material&&o.material.name==='hud') skin=o.material.color.clone(); });
   root.traverse(o=>{ if(!o.isMesh) return; const m=o.material; if(!m||m.userData.toon) return;
     if(/_shirt$/.test(m.name) && /tröja/.test(o.name)){ o.visible=false; return; }   // t-shirten av
     if(m.name==='droppring') return;
-    let col=m.color.clone(); if(/_shorts$/.test(m.name)) col.set(SWIM[name]||'#2a7fd4'); if(/_shirt$/.test(m.name)&&skin) col.copy(skin);   // bar överkropp
+    let col=m.color.clone(); if(/_shorts$/.test(m.name)&&!/^tyg_/.test(m.name)) col.set(SWIM[name]||'#2a7fd4'); if(/_shirt$/.test(m.name)&&skin) col.copy(skin);   // bar överkropp
     const t=GFX? verklig(m,name) : new THREE.MeshToonMaterial({color:col,gradientMap:TOONGRAD,map:m.map||null,transparent:m.transparent,opacity:m.opacity}); t.color.copy(col); t.name=m.name; t.userData.toon=true; o.material=t; o.castShadow=true;
     if(!GFX&&!/solglas/.test(m.name)) outl.push(o); });
   for(const o of outl){ if(!o.isSkinnedMesh){ const k=new THREE.Mesh(o.geometry,OUTLINE); o.add(k); continue; } const k=new THREE.SkinnedMesh(o.geometry,OUTLINE); o.userData.ol=k; k.bind(o.skeleton,o.bindMatrix); k.frustumCulled=false; o.parent.add(k); k.position.copy(o.position); k.quaternion.copy(o.quaternion); k.scale.copy(o.scale); }
@@ -1106,7 +1106,7 @@ function person(name){
   const pad={sup:root.getObjectByName('PaddelSUP'), kajak:root.getObjectByName('PaddelKajak'), kanot:root.getObjectByName('PaddelKanot')};
   let cur=null;
   const P={root,mixer,acts,pad,play(n,fade=.25){ const a=acts[n]; if(!a||cur===a) return; a.reset().play(); if(cur) cur.crossFadeTo(a,fade,false); cur=a; P.cur=n; },
-    paddles(k){ for(const n in pad) if(pad[n]){ pad[n].visible=k===n; pad[n].traverse(c=>{ if(c!==pad[n]) c.visible=k===n; }); if(pad[n].userData.ol) pad[n].userData.ol.visible=k===n; } }};
+    paddles(k){ const be=root.getObjectByName('Ben'), va=root.getObjectByName('Vast'); if(be) be.visible=k!=='kajak'; if(va) va.visible=!!cfg.vast; for(const n in pad) if(pad[n]){ pad[n].visible=k===n; pad[n].traverse(c=>{ if(c!==pad[n]) c.visible=k===n; }); if(pad[n].userData.ol) pad[n].userData.ol.visible=k===n; } }};
   return P;
 }
 function craftModel(kind,color){
@@ -1115,13 +1115,13 @@ function craftModel(kind,color){
   celify(m,'båt'); return m;
 }
 // var paddlaren sitter och vilket paddeltag som spelas
-const SEAT={sup:{p:[0,.15,-.25],clip:'sup'}, kajak:{p:[0,-1.01,-.36],clip:'kajak'}, kanot:{p:[0,-.84,-1.80],clip:'kanotH'}, kanotF:{p:[0,-.84,1.50],clip:'kanotV'}};
+const SEAT={sup:{p:[0,.15,-.25],clip:'sup'}, kajak:{p:[0,-.93,-.36],clip:'kajak'}, kanot:{p:[0,-.72,-1.80],clip:'kanotH'}, kanotF:{p:[0,-.72,1.50],clip:'kanotV'}};
 function seatIn(P,kind,front){ const s=SEAT[kind==='kanot'&&front?'kanotF':kind]||SEAT.kajak; P.root.rotation.set(0,0,0); P.root.position.set(...s.p); P.paddles(kind); P.play(s.clip,.1); }
 // båt i appens koordinater: +x framåt, y upp
 function glBoat(kind,who,color){
   const P=person(who), C=craftModel(kind,color); if(!P||!C) return null;
   const g=new THREE.Group(), inner=new THREE.Group(); inner.rotation.y=Math.PI/2; g.add(inner); inner.add(C);
-  inner.position.y=kind==='sup'?-.07:kind==='kanot'?-.03:-.02;   // kajakens sittbrunn en bit bakom mitten: den långa delen är fören
+  inner.position.y=kind==='sup'?-.07:kind==='kanot'?-.03:-.035;   // kajakens sittbrunn en bit bakom mitten: den långa delen är fören
   inner.add(P.root); seatIn(P,kind,false);
   g.userData={gl:true,P:P.root,person:P,inner,kind};
   return g;

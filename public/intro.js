@@ -1,4 +1,4 @@
-// Introfilmen: visas av sig själv första gången, och när som helst via "Se introfilmen"
+// Introfilmen: visas av sig själv första gången, och när som helst via "Så funkar det"
 (() => {
   const KEY = 'flyt.intro', ls = k => { try { return localStorage.getItem(k); } catch (e) { return '1'; } };
   const seen = () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} };

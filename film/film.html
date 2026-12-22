@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><style>
 @font-face{font-family:Ov;font-weight:400;src:url(overpass-latin-400-normal.woff2)}@font-face{font-family:Ov;font-weight:600;src:url(overpass-latin-600-normal.woff2)}@font-face{font-family:Ov;font-weight:800;src:url(overpass-latin-800-normal.woff2)}body{margin:0;background:#000}</style><canvas id=c></canvas><script>
-const HA=9.6,HL=6.2,HB=10.55,HM=3.9,DUR=50+HL+HM;let TT=0;const FPS=60,C=document.getElementById('c'),X=C.getContext('2d');let W,H,U,P;
+const HA=9.6,HL=6.2,HB=10.55,HM=3.9,H3=6.4,T3=27.2+HL+HM,D3=8.0,DUR=50+HL+HM+H3;let TT=0;let I3=[],F3=60;async function ladda3(dir,n,fps){F3=fps;I3=await Promise.all([...Array(n)].map((_,i)=>img(dir+'/'+String(i).padStart(4,'0')+'.jpg')))}const FPS=60,C=document.getElementById('c'),X=C.getContext('2d');let W,H,U,P;
 const img=s=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(s);i.src=s});
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),L=(a,b,k)=>a+(b-a)*k,sm=k=>{k=cl(k);return k*k*k*(k*(k*6-15)+10)},r=(t,a,b)=>sm((t-a)/(b-a)),vis=(t,a,b,i=1,o=.8)=>r(t,a,a+i)*(1-r(t,b-o,b));
 let I={},tmp,tx,t2,t2x;
@@ -99,10 +99,11 @@ function sShare(t){const kk=r(t,44.4,46.4);lake((t-38.6)*16.6,L(.44,.5,cl((t-38)
  cap(t,39.3,44.9,['Dela turen med en länk'],['Spara den offline innan ni ger er ut.']);
  if(t>45){logo(t,45.5,51.6,H*(P?.145:.135),P?430:360);const v=r(t,46.2,47.6);cap(t,46,51.6,['Hitta ditt flyt'],['Tryck på kartan för att börja.'])}}
 const T1=o=>({});
-function draw(T){TT=T;const t=T<HA?T:T<HA+HL?HA:T-HL<HB?T-HL:T-HL-HM<HB?HB:T-HL-HM;X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';X.fillStyle='#0b1a24';X.fillRect(0,0,W,H);
+function s3d(a){const i=I3[Math.min(I3.length-1,Math.max(0,Math.round(a*F3)))];if(i)X.drawImage(i,0,0,W,H);const g=X.createLinearGradient(0,H*.5,0,H);g.addColorStop(0,'rgba(6,18,28,0)');g.addColorStop(1,'rgba(6,18,28,.5)');X.fillStyle=g;X.fillRect(0,0,W,H);vig(.35);cap(a,1.5,7.2,['Se hela turen i 3D'],['Vatten, öar och skog, som på riktigt.'])}
+function draw(T0){const a=T0-T3;if(a>1.6&&a<H3){X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';s3d(a);return}const D=a>=H3?H3:0,T=T0-D;TT=T;const t=T<HA?T:T<HA+HL?HA:T-HL<HB?T-HL:T-HL-HM<HB?HB:T-HL-HM;X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';X.filter='none';X.fillStyle='#0b1a24';X.fillRect(0,0,W,H);
  const mix=(a,b,A,B)=>{const k=r(t,a,b);if(k<1)A(t);if(k>0){if(k<1){t2x.clearRect(0,0,W,H);t2x.drawImage(C,0,0);B(t);X.save();X.globalAlpha=1-k;X.drawImage(t2,0,0);X.restore()}else B(t)}};
  const s1=t=>{lake(t*24,L(.47,.53,sm(t/6.5)),1+.045*t/6);const g=X.createLinearGradient(0,H*.55,0,H);g.addColorStop(0,'rgba(6,18,28,0)');g.addColorStop(1,'rgba(6,18,28,.55)');X.fillStyle=g;X.fillRect(0,0,W,H);logo(t,.7,5,H*(P?.145:.135),P?430:360);cap(t,1.5,5,['Planera din paddeltur'],['Så här fungerar Flyt.'])};
- if(t<20)mix(4.4,6.2,s1,sMap);else if(t<31)mix(27.2,28.8,sMap,sSun);else if(t<36)mix(32.4,34,sSun,sCamp);else mix(38.2,39.6,sCamp,sShare);
+ if(t<20)mix(4.4,6.2,s1,sMap);else if(t<31)mix(27.2,28.8,D?()=>s3d(a):sMap,D?sSun:()=>s3d(a));else if(t<36)mix(32.4,34,sSun,sCamp);else mix(38.2,39.6,sCamp,sShare);
  const w=Math.exp(-(((t-5.3)/.75)**2))*.55;if(w>.01)mist(t+3,w,3);
  const f=Math.max(1-r(t,0,1.1),r(t,49.1,50));if(f>0){X.fillStyle=`rgba(11,26,36,${f})`;X.fillRect(0,0,W,H)}}
 const grab=(t,q=.92)=>{draw(t);return C.toDataURL('image/jpeg',q)};

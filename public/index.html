@@ -97,7 +97,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tSkydd" class="row on"><span>🌿</span> Skyddad natur<small>reservat och fågelöar</small></button>
   <button id="tHus" class="row on"><span>🏠</span> Hus<small>zon på 100 m runt hus</small></button>
   <b>Hjälp</b>
-  <button data-intro>▶ Se introfilmen</button>
+  <button data-intro>▶ Så funkar det</button>
 </div>
 <div id="expBar" hidden><b id="expT">Paddelvatten i Sverige</b><span id="expS">Tryck på ett län</span><button id="expBack" hidden>← Hela Sverige</button><button id="expX" aria-label="Stäng">×</button><div id="expList"></div></div>
 <div id="hint">Tryck på en sjö för att se fakta om den</div>
@@ -120,6 +120,7 @@ body.side #map,body.side header{right:330px}body.side #tools{right:346px}body.si
 #grab::before{content:"";display:block;margin:auto;width:44px;height:5px;border-radius:3px;background:#c7cabd}
 #sum{display:flex;gap:18px;padding:4px 18px 10px;align-items:baseline;flex-wrap:wrap}
 #sum div{font-size:13px;color:var(--mute)}
+#howto{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 104px);z-index:850;border:0;border-radius:999px;padding:10px 15px;background:var(--land);color:#12283d;font-family:inherit;font-weight:700;font-size:14px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}@media(min-width:900px){#howto{bottom:20px}}
 .idagb{position:relative;z-index:1;margin:-3px -7px -3px 8px;padding:3px 10px;border:0;border-radius:999px;background:#fff;color:#12283d;font:inherit;font-size:12px;cursor:pointer}.idagb[hidden]{display:none}
 .datechip{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 60px);font-size:12.5px!important;padding:5px 11px!important;z-index:900;box-shadow:0 2px 10px rgba(0,0,0,.25);background:var(--route,#d81b7a);color:#fff;font-weight:700;font-size:14px;border-radius:999px;padding:7px 14px;white-space:nowrap}.datechip input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
 #sum b{display:block;font-size:28px;font-weight:800;color:var(--ink);line-height:1.05;letter-spacing:-.5px}
@@ -150,6 +151,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
 .day .meter{height:8px;border-radius:4px;background:var(--route);margin-top:4px}
 </style>
 <label id="sDate" class="datechip"><span id="sDateT">📅 Välj avresedag</span><input id="date2" type="date" aria-label="Avresedag"><button type="button" class="idagb" id="sIdag" hidden>Idag</button></label>
+<button type="button" id="howto" data-intro>▶ Så funkar det</button>
 <section id="sheet" class="min">
   <button id="grab" aria-label="Visa eller dölj panelen"></button>
   <div id="sum">
@@ -200,7 +202,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
       <h3>Sparade turer</h3>
       <div id="trips"></div>
       <p class="note">GPX-filen kan du öppna i Google Earth (Arkiv → Importera) eller i en GPS-klocka.</p>
-      <div class="bar"><button class="btn alt" data-intro>▶ Se introfilmen</button></div>
+      <div class="bar"><button class="btn alt" data-intro>▶ Så funkar det</button></div>
     </div>
   </div>
 </section>

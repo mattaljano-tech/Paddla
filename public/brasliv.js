@@ -34,7 +34,7 @@ export function makeBrasliv(THREE, FOTO, L) {
   for (const s of [L.KS, L.VS]) if (!s.flyttad) { s[0] -= Math.cos(s[3]) * .06; s[1] -= Math.sin(s[3]) * .06; s.flyttad = 1; }      // lite längre in på stocken
   const FRAM = .5, ART = {
     grill: { sida: 0, sak: pinne, sits: L.KS, clip: 'grill', arenden: [{ vag: [[1.25, 2.95], [1.84, 3.5]], mot: [2.55, 3.75], gor: 'packa', tid: 13 }, { vag: [[1.25, 3.05], [1.2, 5.0]], mot: [.75, 6.5], gor: 'idle', tid: 9 }] },
-    kaffe: { sida: 1, sak: kasa, sits: L.VS, clip: 'kaffe', arenden: [{ vag: [[-.88, 4.08], [-1.85, 4.95], [-2.3, 5.75]], mot: [-1.6, 9], gor: 'packa', tid: 7, sen: ['idle', 9] }, { vag: [[-.88, 4.08], [-1.85, 4.95], [-2.3, 5.7]], mot: [-.5, 9], gor: 'idle', tid: 14 }] } };
+    kaffe: { sida: 1, sak: kasa, sits: L.VS, clip: 'kaffe', arenden: [{ vag: [[-.88, 4.08], [-1.7, 4.85], [-1.95, 5.6]], mot: [-1.6, 9], gor: 'packa', tid: 7, sen: ['idle', 9] }, { vag: [[-.88, 4.08], [-1.7, 4.85], [-1.95, 5.55]], mot: [-.5, 9], gor: 'idle', tid: 14 }] } };
   const akt = []; let nasta = 22, tur = 0, t = 0, aktiv = false;
   function spela(A, n, fade = .4, o = {}) { const a = A.P.acts[n]; if (!a) return; if (A.nu === a && !o.om) return; a.enabled = true; a.reset(); a.setLoop(o.en ? THREE.LoopOnce : THREE.LoopRepeat, o.en ? 1 : Infinity); a.clampWhenFinished = !!o.en; a.timeScale = o.fart ?? 1; if (o.bak) { a.time = a.getClip().duration; a.timeScale = -1; } a.setEffectiveWeight(1); a.play(); if (A.nu && A.nu !== a) { if (fade > 0) A.nu.crossFadeTo(a, fade, false); else A.nu.stop(); } A.nu = a; }
   function satt(A) { const r = A.P.root; r.position.set(...S3(A.x, A.y, mz(A.x, A.y) + A.lyft)); r.rotation.set(0, A.v + Math.PI / 2, 0); }

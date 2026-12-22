@@ -422,6 +422,28 @@ function terrainMaterial(tex){
 }
 const SEAS=[1,1,1,.6,.1,0,0,0,.15,.5,.9,1], U={time:{value:0}}, SEASON={value:SEAS[(cfg.date?new Date(cfg.date+'T12:00'):new Date()).getMonth()]}; const HOLE={value:new THREE.Vector4(0,0,-9,0)};
 
+// Vattenytans höjd. Höjddatan är ojämn där broar, hus och båtar stört mätningen, och visar botten i stället för ytan ute i havet.
+// Öppet vatten blir därför helt plant, sund och åmynningar följer med, och bara riktiga älvar lutar.
+function vattenniva(hs,isW,cols,n,NB,cell){
+  const wl=new Float32Array(n), rad=Math.max(1,Math.round(45/cell)); for(let i=0;i<n;i++) wl[i]=isW[i]?Math.max(0,hs[i]):hs[i];
+  // skillnad mellan ena änden och den andra: brus jämnas ut, en riktig lutning syns
+  const lutar=q=>{ let m=0; for(const f of [i=>i%cols,i=>(i/cols)|0]){ let a=1e9,b=-1e9; for(const i of q){ const v=f(i); if(v<a)a=v; if(v>b)b=v; } if(b-a<5) continue; const B=[[],[],[],[],[]]; for(const i of q) B[Math.min(4,Math.floor((f(i)-a)/(b-a+1)*5))].push(wl[i]); const M=B.filter(x=>x.length>q.length*.04).map(x=>x.sort((p,r)=>p-r)[x.length>>1]); m=Math.max(m,Math.max(...M)-Math.min(...M)); } return m; };
+  // öppet vatten: vatten åt alla håll
+  let oppet=Uint8Array.from(isW); for(let r=0;r<rad;r++){ const o=new Uint8Array(n); for(let i=0;i<n;i++) if(oppet[i]){ const N=NB(i); o[i]=N.every(j=>oppet[j])?1:0; } oppet=o; }
+  const id=new Int32Array(n).fill(-1), K=[]; for(let i=0;i<n;i++) if(oppet[i]&&id[i]<0){ const q=[i]; id[i]=K.length; for(let a=0;a<q.length;a++) for(const j of NB(q[a])) if(oppet[j]&&id[j]<0){ id[j]=K.length; q.push(j); }
+    const v=Float32Array.from(q,k=>wl[k]).sort(), p=f=>v[Math.min(v.length-1,Math.floor(v.length*f))]; K.push({n:q.length,h:p(.4),plan:q.length>=6&&(p(.75)-p(.25)<2.5||lutar(q)<3)}); }
+  // sjöar och fjärdar som hänger ihop genom ett sund får samma nivå
+  const far=K.map((_,i)=>i), rot=i=>{ while(far[i]!==i) i=far[i]=far[far[i]]; return i; }, ager=new Int32Array(n).fill(-1), steg=new Uint16Array(n).fill(65535), Q=[];
+  for(let i=0;i<n;i++) if(id[i]>=0&&K[id[i]].plan){ ager[i]=id[i]; steg[i]=0; Q.push(i); }
+  const max=Math.round(900/cell); for(let a=0;a<Q.length;a++){ const i=Q[a]; for(const j of NB(i)) if(isW[j]){ if(ager[j]<0){ if(id[j]>=0||steg[i]>=max) continue; ager[j]=ager[i]; steg[j]=steg[i]+1; Q.push(j); } else { const x=rot(ager[i]), y=rot(ager[j]); if(x!==y&&Math.abs(K[x].h-K[y].h)<2.2){ const A=K[x],B=K[y]; if(A.n>=B.n){ far[y]=x; A.n+=B.n; } else { far[x]=y; B.n+=A.n; } } } } }
+  const niva=i=>K[rot(ager[i])].h, fast=new Uint8Array(n), nara=Math.max(2,Math.round(180/cell));
+  for(let i=0;i<n;i++) if(isW[i]&&ager[i]>=0){ const h=niva(i); if(steg[i]<=nara){ wl[i]=h; fast[i]=1; } else wl[i]=Math.max(h,Math.min(wl[i],h+(steg[i]-nara)*cell*.02)); }
+  // älvar: typvärdet i ett stycke av älven tar bort gupp, sedan mjuk utjämning som behåller fallet
+  const st=Math.max(1,Math.round(75/cell)), ra=Float32Array.from(wl), buf=[], alv=[];
+  for(let i=0;i<n;i++) if(isW[i]&&!fast[i]){ alv.push(i); buf.length=0; const x=i%cols; for(let a=-3;a<=3;a++) for(let b=-3;b<=3;b++){ const k=i+a*st*cols+b*st, y=x+b*st; if(y>=0&&y<cols&&k>=0&&k<n&&isW[k]) buf.push(ra[k]); } if(buf.length>2){ buf.sort((p,q)=>p-q); wl[i]=buf[Math.floor(buf.length*.4)]; } }
+  for(let pass=0;pass<160;pass++){ const bak=pass&1; for(let q=0;q<alv.length;q++){ const i=alv[bak?alv.length-1-q:q]; let s=wl[i],c=1; for(const j of NB(i)) if(isW[j]){ s+=wl[j]; c++; } wl[i]=s/c; } }
+  return wl;
+}
 function buildTerrain(level,tex){
   const seg=420, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
   const g=new THREE.PlaneGeometry(W,H,segX,segZ); g.rotateX(-Math.PI/2);
@@ -429,8 +451,9 @@ function buildTerrain(level,tex){
   for(let i=0;i<n;i++){ const x=pos.getX(i),z=pos.getZ(i),[la,lo]=xzLL(x,z); hs[i]=elev(la,lo); isW[i]=maskAt(tex.w,x,z)>100?1:0; }
   // vattenytan: sjöar blir plana, älvar faller mjukt (min mot grannarnas medel, många varv)
   const cols=segX+1, NB=i=>{ const r=[], x=i%cols; if(x>0) r.push(i-1); if(x<cols-1) r.push(i+1); if(i-cols>=0) r.push(i-cols); if(i+cols<n) r.push(i+cols); return r; };
-  const wl=Float32Array.from(hs);
-  for(let pass=0;pass<30;pass++) for(let i=0;i<n;i++) if(isW[i]){ let s=0,c=0; for(const j of NB(i)) if(isW[j]){s+=wl[j];c++;} if(c) wl[i]=Math.min(wl[i],(s+wl[i])/(c+1)); }
+  const wl=vattenniva(hs,isW,cols,n,NB,W/segX);
+  for(const p of level.prof){ const i=Math.round((p.v.z+H/2)/H*segZ)*cols+Math.round((p.v.x+W/2)/W*segX); if(isW[i]) p.h=wl[i]; else for(const j of NB(i)) if(isW[j]){ p.h=wl[j]; p.w=1; break; } if(isW[i]) p.w=1; }
+  { const v=level.prof.filter(p=>p.w); if(v.length) baseH=Math.min(...v.map(p=>p.h)); }
   // närmaste vattennivå för varje punkt (bredd-först från vattnet)
   const wn=new Float32Array(n).fill(NaN), dist=new Uint16Array(n).fill(65535), Q=[];
   for(let i=0;i<n;i++) if(isW[i]){ wn[i]=wl[i]; dist[i]=0; Q.push(i); }
@@ -1224,6 +1247,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   if(location.hash.includes('mock')) window.__shot=(a,b)=>{ const p=([la,lo,h])=>{ const [x,z]=toXZ(la,lo); return [x,h,z]; }; window.__cv=[p(a),p(b)]; };
 
   const pts=[]; for(let i=0;i<=800;i++){ const t=i/800, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,terrainY(v.x,v.z)+.1,v.z)); }
+  window.__vy=pts.filter(p=>maskAt(tex.w,p.x,p.z)>200&&[0,1,2,3].every(k=>maskAt(tex.w,p.x+[40,-40,0,0][k],p.z+[0,0,40,-40][k])>200)).map(p=>p.y);
   const rib=ribbon(pts,.35,'#ff2f97',.35); scene.add(rib); const ribFar=ribbon(pts.map(v=>v.clone().setY(v.y+.5)),28,'#ff2f97',.7); ribFar.visible=false; scene.add(ribFar);
 
   window.CRAFT=cfg.craft||'kajak'; const CRAFT=window.CRAFT, mkBoat=c=>CRAFT==='sup'? sup(c) : kayak();

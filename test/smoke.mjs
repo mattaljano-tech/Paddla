@@ -46,6 +46,9 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   const km = await pg.evaluate(() => document.getElementById('sKm')?.textContent).catch(() => ''); if (!/5,6/.test(km || '')) errors.push('offline: appen startade inte utan nät');
   await pg.screenshot({ path: 'shots/offline.png' }); await ctx.close(); }
 // 3D
+// Stopp vid Slussen: rutten som korsar varnar, rutten på ena sidan gör det inte
+{ const { pg, ctx } = await page('slussen', '/', init, 3000); const r = await pg.evaluate(async () => { const over = [[59.3232,18.0600],[59.3208,18.0690],[59.3206,18.0790]], mal = [[59.3262,18.0490],[59.3232,18.0600],[59.3214,18.0690]]; const a = await Hinder.find(over), b = await Hinder.find(mal); return [a.list.map(x => x.label), b.list.map(x => x.label)]; });
+  console.log('Hinder i Stockholm:', JSON.stringify(r)); if (!r[0].includes('Stopp – Slussen')) errors.push('Slussen varnar inte'); if (r[1].some(x => x.startsWith('Stopp'))) errors.push('Slussen varnar på fel sida'); await ctx.close(); }
 // Stockholm i 3D: hus, broar och kajer ska komma med
 { const r = JSON.stringify({ id: 2, name: 'Stockholm', pts: [[59.3262,18.0490],[59.3232,18.0600],[59.3214,18.0690],[59.3222,18.0785],[59.3245,18.0800]], park: null, nights: [] });
   const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('stockholm: ' + e.message));

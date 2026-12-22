@@ -9,7 +9,7 @@ window.Hinder = (() => {
   function nearest(P,C,p){ let best=1e9,km=0; for(let i=1;i<P.length;i++) for(let k=0;k<=12;k++){ const d=C[i-1]+(C[i]-C[i-1])*k/12, q=at(P,C,d), x=hav(q,p); if(x<best){best=x;km=d;} } return {km,off:best}; }
 
   const KIND = {
-    dam:'Damm', weir:'Fördämning', waterfall:'Vattenfall', lock_gate:'Sluss', rapids:'Fors', hydro:'Kraftverk', drop:'Höjdskillnad'
+    dam:'Damm', weir:'Fördämning', waterfall:'Vattenfall', lock_gate:'Sluss', rapids:'Fors', hydro:'Kraftverk', drop:'Höjdskillnad', stopp:'Stopp'
   };
   const ADVICE = {
     dam:'Kliv av före dammen och bär runt på land.', weir:'Kliv av och bär runt – fördämningar har farliga bakvatten.',
@@ -17,6 +17,19 @@ window.Hinder = (() => {
     rapids:'Bedöm forsen från land först. Bär runt om ni är osäkra.', hydro:'Kraftverk: kliv av i god tid och bär runt – farlig ström vid intag och utlopp.',
     drop:'Troligen fors, fall eller damm. Kolla platsen i Google Earth och planera att bära runt.'
   };
+
+  // Ställen där det är stopp för paddlare. Linjen går tvärs över vattnet: korsar rutten den får man en varning.
+  // Slussen: Länsstyrelsens föreskrift 01FS 2025:41 (avlyst 1 januari 2026 – 30 april 2027).
+  const STOPP = [
+    {name:'Slussen', a:[59.3223,18.0726], b:[59.3190,18.0726], advice:()=> new Date()<new Date('2027-05-01') ? 'Avlyst för båttrafik till och med 30 april 2027. Håll er på ena sidan: Mälaren eller Saltsjön. Vill ni byta sida går vägen genom Hammarbyslussen, eller bär över land.' : 'Räkna med att det är stopp för kajak, kanot och SUP. Håll er på ena sidan, eller ta Hammarbyslussen. Kolla vad som gäller hos Stockholms Hamnar.'},
+    {name:'Norrström', a:[59.3303,18.0664], b:[59.3258,18.0682], advice:()=>'Här rinner Mälaren ut i Saltsjön och strömmen kan vara stark. Paddla inte igenom. Byt sida genom Hammarbyslussen, eller bär över land.'}
+  ];
+  function stopp(P,C){
+    const ut=[], v=(a,b,c)=>(b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]);
+    for(const s of STOPP) for(let i=1;i<P.length;i++){ const p=P[i-1], q=P[i], d1=v(s.a,s.b,p), d2=v(s.a,s.b,q), d3=v(p,q,s.a), d4=v(p,q,s.b);
+      if((d1>0)!==(d2>0)&&(d3>0)!==(d4>0)){ const t=d1/(d1-d2), x=[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]; ut.push({kind:'stopp',name:s.name,p:x,km:C[i-1]+hav(p,x),off:0,src:'egen',advice:s.advice()}); } }
+    return ut;
+  }
 
   async function osm(P){
     const la=P.map(p=>p[0]), lo=P.map(p=>p[1]), pad=.01;
@@ -68,7 +81,9 @@ window.Hinder = (() => {
       if(med[i]==null||med[i+W]==null) continue;
       if(!wet[i]||!wet[i+W]||!wet[i+(W>>1)]) continue;
       const dz=med[i]-med[i+W];
-      if(Math.abs(dz)>=4){ const mid=samples[i+(W>>1)]; const prev=out[out.length-1];
+      if(Math.abs(dz)>=4){ // höjddatan stör uppåt vid broar, kajer och båtar: jämför de låga värdena en bit före och efter
+        const lag=(a,b)=>{ const w=h.slice(Math.max(0,a),Math.max(0,b)).filter((v,j)=>v!=null&&wet[Math.max(0,a)+j]).sort((p,q)=>p-q); return w.length>3?w[Math.floor(w.length*.2)]:null; }, f=lag(i-16,i+2), e=lag(i+W-1,i+W+17); if(f!=null&&e!=null&&(Math.abs(f-e)<3||Math.sign(f-e)!==Math.sign(dz))) continue;
+        const mid=samples[i+(W>>1)]; const prev=out[out.length-1];
         if(prev && mid.d-prev.km<.6){ if(Math.abs(dz)>Math.abs(prev.drop)){ prev.drop=dz; prev.km=mid.d; prev.p=mid.p; } }
         else out.push({kind:'drop', p:mid.p, km:mid.d, drop:dz, name:'', src:'dem'}); }
     }
@@ -79,15 +94,15 @@ window.Hinder = (() => {
     if(!P || P.length<2) return [];
     const C=cum(P);
     const [o,dd]=await Promise.all([osm(P).catch(()=>null), drops(P,C).catch(()=>[])]);
-    const list=[];
+    const list=stopp(P,C);
     for(const x of (o||[])){ const n=nearest(P,C,x.p); if(n.off<=.15) list.push({...x,km:n.km,off:n.off}); }
     // höjdskillnader som inte redan förklaras av något i OSM
     for(const x of dd){ if(!list.some(y=>Math.abs(y.km-x.km)<.5)) list.push({...x,off:0}); }
     // slå ihop dubbletter (t.ex. damm + kraftverk på samma ställe)
     list.sort((a,b)=>a.km-b.km);
-    const merged=[]; for(const x of list){ const m=merged.find(y=>Math.abs(y.km-x.km)<.25); if(m){ if(x.kind==='hydro'||(!m.name&&x.name)){ m.kind = x.kind==='hydro'?'hydro':m.kind; m.name=m.name||x.name; } } else merged.push({...x}); }
-    merged.forEach(x=>{ x.label=(KIND[x.kind]||'Hinder')+(x.name?' – '+x.name:''); x.advice=ADVICE[x.kind]||ADVICE.drop; });
+    const merged=[]; for(const x of list){ const m=merged.find(y=>Math.abs(y.km-x.km)<.25); if(m){ if(x.kind==='stopp') Object.assign(m,x); else if(m.kind==='stopp') continue; else if(x.kind==='hydro'||(!m.name&&x.name)){ m.kind = x.kind==='hydro'?'hydro':m.kind; m.name=m.name||x.name; } } else merged.push({...x}); }
+    merged.forEach(x=>{ x.label=(KIND[x.kind]||'Hinder')+(x.name?' – '+x.name:''); x.advice=x.advice||ADVICE[x.kind]||ADVICE.drop; });
     return {list:merged, osmOk:!!o};
   }
-  return {find, KIND, ADVICE};
+  return {find, KIND, ADVICE, _stopp:P=>stopp(P,cum(P))};
 })();

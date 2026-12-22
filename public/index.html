@@ -120,6 +120,7 @@ body.side #map,body.side header{right:330px}body.side #tools{right:346px}body.si
 #grab::before{content:"";display:block;margin:auto;width:44px;height:5px;border-radius:3px;background:#c7cabd}
 #sum{display:flex;gap:18px;padding:4px 18px 10px;align-items:baseline;flex-wrap:wrap}
 #sum div{font-size:13px;color:var(--mute)}
+.idagb{position:relative;z-index:1;margin:-3px -7px -3px 8px;padding:3px 10px;border:0;border-radius:999px;background:#fff;color:#12283d;font:inherit;font-size:12px;cursor:pointer}.idagb[hidden]{display:none}
 .datechip{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 60px);font-size:12.5px!important;padding:5px 11px!important;z-index:900;box-shadow:0 2px 10px rgba(0,0,0,.25);background:var(--route,#d81b7a);color:#fff;font-weight:700;font-size:14px;border-radius:999px;padding:7px 14px;white-space:nowrap}.datechip input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
 #sum b{display:block;font-size:28px;font-weight:800;color:var(--ink);line-height:1.05;letter-spacing:-.5px}
 #sum .k b{color:var(--route)}
@@ -148,7 +149,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
 .poiDot{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:800 11px/1 Overpass,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .day .meter{height:8px;border-radius:4px;background:var(--route);margin-top:4px}
 </style>
-<label id="sDate" class="datechip"><span id="sDateT">📅 Välj avresedag</span><input id="date2" type="date" aria-label="Avresedag"></label>
+<label id="sDate" class="datechip"><span id="sDateT">📅 Välj avresedag</span><input id="date2" type="date" aria-label="Avresedag"><button type="button" class="idagb" id="sIdag" hidden>Idag</button></label>
 <section id="sheet" class="min">
   <button id="grab" aria-label="Visa eller dölj panelen"></button>
   <div id="sum">
@@ -177,6 +178,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
       <label class="f">Paddeltimmar per dag<input id="hours" type="number" step="0.5" min="1" max="12" value="5"></label>
       <label class="f">Start på morgonen<input id="startT" type="text" value="09:00" inputmode="numeric"></label>
       <label class="f">Startdatum<input id="date" type="date"></label>
+      <p class="note" id="pIdagP" hidden><button type="button" class="idagb" id="pIdag" style="margin:0;border:1px solid #c7cabd;padding:7px 14px;font-size:14px">Sätt till idag</button></p>
       <label class="f">Extra tid per dag utöver paddling, h<input id="extra" type="number" step="0.5" min="0" max="8" value="1.5"></label>
       <label class="f">Vill vara framme senast<input id="arrive" type="time"></label>
       <p class="note">Extra tid är pauser, lunch, bad och att packa i och ur. Fyller du i "framme senast" räknar jag ut när ni måste ge er av varje dag.</p>
@@ -1073,12 +1075,18 @@ try{ const v=JSON.parse(localStorage.getItem('paddla.set')||'{}'); SETS.forEach(
 const saveSets=()=>{ try{ localStorage.setItem('paddla.set',JSON.stringify(Object.fromEntries(SETS.map(id=>[id,$(id).value])))); }catch(e){} };
 SETS.forEach(id=>$(id).addEventListener('input',()=>{ saveSets(); update(); }));
 // avresedag syns alltid överst i panelen
-const showDate=()=>{ const v=$('date').value; $('date2').value=v;
+const isoIdag=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const showDate=()=>{ const v=$('date').value; $('date2').value=v; $('sIdag').hidden=!v||v===isoIdag(); $('pIdagP').hidden=v===isoIdag();
   if(!v){ $('sDateT').textContent='📅 Välj avresedag'; return; }
   const d=new Date(v+'T12:00'), lead=Math.round((d-new Date(new Date().toDateString()))/864e5);
   $('sDateT').textContent='📅 '+d.toLocaleDateString('sv-SE',{day:'numeric',month:'short'})+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'') + (lead>15?' · normal':lead>=0?' · prognos':' · historik'); };
 $('date2').addEventListener('pointerdown',e=>e.stopPropagation());
-$('date2').addEventListener('input',()=>{ $('date').value=$('date2').value; saveSets(); update(); showDate(); if($('pWx').classList.contains('on')) loadWx(); });
+const setDate=v=>{ $('date').value=v||isoIdag(); saveSets(); update(); showDate(); if($('pWx').classList.contains('on')) loadWx(); };
+$('date2').addEventListener('input',()=>setDate($('date2').value));
+$('date2').addEventListener('click',e=>{ try{ e.target.showPicker(); }catch(x){} });
+$('sIdag').addEventListener('pointerdown',e=>e.stopPropagation());
+$('sIdag').addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); setDate(isoIdag()); });
+$('pIdag').onclick=()=>setDate(isoIdag());
 $('date').addEventListener('input',showDate); showDate();
 $('craft').addEventListener('change',saveSets);
 

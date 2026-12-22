@@ -46,6 +46,7 @@ body.camp #top #hud b{font-size:22px}
 #load a{color:var(--route);font-weight:700}
 #tip{position:fixed;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);background:rgba(19,36,46,.85);color:#fff;padding:7px 14px;border-radius:18px;font-size:14px;transition:opacity .6s;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.idagb{position:relative;z-index:1;margin:-3px -7px -3px 8px;padding:3px 10px;border:0;border-radius:999px;background:#fff;color:#12283d;font:inherit;font-size:12px;cursor:pointer}.idagb[hidden]{display:none}
 .hdate{position:relative;display:inline-block;margin-top:6px;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px;pointer-events:auto}.hdate input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
 #pinCard{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 190px);z-index:50;background:#fff;color:#13242e;border-radius:18px;padding:14px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3)}#pinCard b{font-size:17px}#pinCard p{margin:6px 0 10px;font-size:14px;line-height:1.4}#pinX{position:absolute;right:8px;top:6px;border:0;background:none;font-size:24px;color:#556}#pinGo{border:0;background:#d81b7a;color:#fff;font-weight:800;border-radius:999px;padding:9px 16px;font-size:14px}#pinCard[hidden],#pinGo[hidden]{display:none}
 </style>
@@ -53,7 +54,7 @@ body.camp #top #hud b{font-size:22px}
 <body>
 <canvas id="c"></canvas>
 <style>@media (min-aspect-ratio:5/4){#load{background:url(/splash-wide.jpg) center/cover no-repeat,#16304d!important}}@media (max-aspect-ratio:3/4){#load{background:url(/splash.jpg) center/cover no-repeat,#1e3b5e!important}}</style><div id="load"><div><h1><span class="d3">3D</span></h1><p id="msg">Hämtar terräng och vatten…</p><div id="prog"><i id="pi"></i></div></div></div>
-<div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><label id="hDate" class="hdate"><span id="hDateT">Välj dag</span><input id="hDateI" type="date" aria-label="Avresedag"></label><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
+<div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><label id="hDate" class="hdate"><span id="hDateT">Välj dag</span><input id="hDateI" type="date" aria-label="Avresedag"><button type="button" class="idagb" id="hIdag" hidden>Idag</button></label><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
 <div id="stick"><i></i></div>
 <div id="campTop"><div id="fotoRow"><button id="fPrev" aria-label="Föregående bild">‹</button><span id="fName"></span><button id="fNext" aria-label="Nästa bild">›</button><button id="f3d" hidden>3D</button></div><div id="sunInfo"></div></div><div id="campUI"><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>
 <div id="pinCard" hidden><button id="pinX" aria-label="Stäng">×</button><b id="pinT"></b><p id="pinD"></p><button id="pinGo">Slå läger här</button></div>
@@ -1189,15 +1190,20 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const start=cfg.date? new Date(cfg.date+'T12:00') : new Date(); WX=null;
     Vader.get(la,lo,start,days+1).then(w=>{ WX=w; }).catch(()=>{}); };
   loadWX();
-  const showHDate=()=>{ const d=cfg.date? new Date(cfg.date+'T12:00') : new Date(); $('hDateI').value=cfg.date||'';
+  const isoIdag=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+  const showHDate=()=>{ $('hIdag').hidden=!cfg.date||cfg.date===isoIdag(); const d=cfg.date? new Date(cfg.date+'T12:00') : new Date(); $('hDateI').value=cfg.date||'';
     $('hDateT').textContent='📅 '+d.toLocaleDateString('sv-SE',{day:'numeric',month:'short'})+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''); };
   showHDate();
   $('hDateI').addEventListener('pointerdown',e=>e.stopPropagation());
-  $('hDateI').addEventListener('change',()=>{ const v=$('hDateI').value; if(!v) return; cfg.date=v;
+  const setHDate=v=>{ v=v||isoIdag(); cfg.date=v; // tomt (Rensa i kalendern) betyder idag
     try{ localStorage.setItem('paddla.cfg',JSON.stringify(cfg)); const st=JSON.parse(localStorage.getItem('paddla.set')||'{}'); st.date=v; localStorage.setItem('paddla.set',JSON.stringify(st)); }catch(e){}
     setBaseDate(); loadWX(); showHDate(); SEASON.value=SEAS[new Date(v+'T12:00').getMonth()];
     if(CAMP){ CAMP.sun=Sol.times(campDate(CAMP.d,12),CAMP.la,CAMP.lo); const st=CAMP.sun; if(st.set){ CAMP.rel=((st.setBearing-CAMP.vb+540)%360)-180; } CAMP.infoSet=false; if(FOTO && fotoOn) fotoShow(...fotoPick()); }
-    toast('Datum ändrat – sol och väder följer med'); });
+    toast(v===isoIdag()?'Dagens datum – sol och väder följer med':'Datum ändrat – sol och väder följer med'); };
+  $('hDateI').addEventListener('change',()=>setHDate($('hDateI').value));
+  $('hDateI').addEventListener('click',e=>{ try{ e.target.showPicker(); }catch(x){} });
+  $('hIdag').addEventListener('pointerdown',e=>e.stopPropagation());
+  $('hIdag').addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); setHDate(isoIdag()); });
 
   // läge och kontroller
   let mode='boat', playing=true, speedI=0, overview=false, landHour=20.5; const SPEEDS=[1,20,120,600];

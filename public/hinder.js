@@ -83,6 +83,8 @@ window.Hinder = (() => {
       const dz=med[i]-med[i+W];
       if(Math.abs(dz)>=4){ // höjddatan stör uppåt vid broar, kajer och båtar: jämför de låga värdena en bit före och efter
         const lag=(a,b)=>{ const w=h.slice(Math.max(0,a),Math.max(0,b)).filter((v,j)=>v!=null&&wet[Math.max(0,a)+j]).sort((p,q)=>p-q); return w.length>3?w[Math.floor(w.length*.2)]:null; }, f=lag(i-16,i+2), e=lag(i+W-1,i+W+17); if(f!=null&&e!=null&&(Math.abs(f-e)<3||Math.sign(f-e)!==Math.sign(dz))) continue;
+        // mitt ute på öppet vatten finns inga fall: då är det mätfel
+        const oppet=j=>{ const [la,lo]=samples[Math.max(0,Math.min(samples.length-1,j))].p; let n=0; for(let k=0;k<12;k++) if(isW(la+Math.cos(k*Math.PI/6)*.0009,lo+Math.sin(k*Math.PI/6)*.0009/Math.cos(rad(la)))) n++; return n>=10; }; if(oppet(i+(W>>1))||(oppet(i)&&oppet(i+W))) continue;
         const mid=samples[i+(W>>1)]; const prev=out[out.length-1];
         if(prev && mid.d-prev.km<.6){ if(Math.abs(dz)>Math.abs(prev.drop)){ prev.drop=dz; prev.km=mid.d; prev.p=mid.p; } }
         else out.push({kind:'drop', p:mid.p, km:mid.d, drop:dz, name:'', src:'dem'}); }

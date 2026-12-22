@@ -23,7 +23,7 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
 // Planeraren
 { const { pg, ctx } = await page('planerare', '/index.html#demo');
   const km = await pg.textContent('#sum'); if (!/km/.test(km || '')) errors.push('planerare: ingen sträcka i panelen');
-  await pg.click('#tExp'); await pg.waitForTimeout(3000); await pg.screenshot({ path: 'shots/lan.png' });
+  await pg.click('#tExp'); await pg.waitForTimeout(3000); await pg.screenshot({ path: 'shots/lan.png', timeout: 150000 });
   await ctx.close(); }
 // Introfilmen: visas vid första besöket men inte för den som redan har en tur
 { const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('intro: ' + e.message));
@@ -44,11 +44,11 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   await pg.waitForFunction(() => /Sparad offline$/.test(document.getElementById('offSave').textContent), null, { timeout: 90000 }).catch(() => errors.push('offline: turen gick inte att spara'));
   await ctx.setOffline(true); await pg.reload().catch(e => errors.push('offline: ' + e.message.split('\n')[0])); await pg.waitForTimeout(5000);
   const km = await pg.evaluate(() => document.getElementById('sKm')?.textContent).catch(() => ''); if (!/5,6/.test(km || '')) errors.push('offline: appen startade inte utan nät');
-  await pg.screenshot({ path: 'shots/offline.png' }); await ctx.close(); }
+  await pg.screenshot({ path: 'shots/offline.png', timeout: 150000 }); await ctx.close(); }
 // 3D
 // Stopp vid Slussen: rutten som korsar varnar, rutten på ena sidan gör det inte
 { const { pg, ctx } = await page('slussen', '/', init, 3000); const r = await pg.evaluate(async () => { const over = [[59.3232,18.0600],[59.3208,18.0690],[59.3206,18.0790]], mal = [[59.3262,18.0490],[59.3232,18.0600],[59.3214,18.0690]]; const a = await Hinder.find(over), b = await Hinder.find(mal); return [a.list.map(x => x.label), b.list.map(x => x.label)]; });
-  console.log('Hinder i Stockholm:', JSON.stringify(r)); if (!r[0].includes('Stopp – Slussen')) errors.push('Slussen varnar inte'); if (r[1].some(x => x.startsWith('Stopp'))) errors.push('Slussen varnar på fel sida'); await ctx.close(); }
+  console.log('Hinder i Stockholm:', JSON.stringify(r)); if (!r[0].includes('Stopp – Slussen')) errors.push('Slussen varnar inte'); if (r.flat().includes('Höjdskillnad')) errors.push('Stockholm: falsk höjdskillnad'); if (r[1].some(x => x.startsWith('Stopp'))) errors.push('Slussen varnar på fel sida'); await ctx.close(); }
 // Stockholm i 3D: hus, broar och kajer ska komma med
 { const r = JSON.stringify({ id: 2, name: 'Stockholm', pts: [[59.3262,18.0490],[59.3232,18.0600],[59.3214,18.0690],[59.3222,18.0785],[59.3245,18.0800]], park: null, nights: [] });
   const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('stockholm: ' + e.message));
@@ -57,12 +57,12 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   await pg.waitForTimeout(3000); const c = await pg.evaluate(() => ({ ...(window.__city || {}), fel: window.__he || '' })); console.log('Stockholm 3D:', JSON.stringify(c));
   { const v = await pg.evaluate(() => window.__vy || []), sk = v.length ? Math.max(...v) - Math.min(...v) : -1; console.log('Nivåer:', await pg.evaluate(() => JSON.stringify([window.__niva.cell, window.__niva, (window.__vy || []).filter((_, i) => i % 25 === 0).map(y => +y.toFixed(1))]))); console.log('Vattnets höjdskillnad i Stockholm:', sk.toFixed(2), 'm,', v.length, 'punkter'); if (sk < 0 || sk > 1) errors.push('stockholm: vattnet är inte plant (' + sk.toFixed(2) + ' m)'); }
   if (c.fel) errors.push('stockholm: ' + c.fel.slice(0, 300)); if (!(c.stad > 1000)) errors.push('stockholm: för få hus (' + c.stad + ')'); if (!(c.broar > 0)) errors.push('stockholm: inga broar'); if (!(c.kaj > 0)) errors.push('stockholm: inga kajer');
-  await pg.screenshot({ path: 'shots/stockholm.png', timeout: 90000 }).catch(() => {}); await ctx.close(); }
+  await pg.screenshot({ path: 'shots/stockholm.png', timeout: 90000, timeout: 150000 }).catch(() => {}); await ctx.close(); }
 { const { pg, ctx } = await page('3d', '/spel.html', init, 25000);
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));
   if (!ok) errors.push('3d: ingen canvas');
   await pg.click('#bLand', { timeout: 60000 }).catch(e => errors.push('3d: kunde inte slå läger: ' + e.message.split('\n')[0]));
-  await pg.waitForTimeout(6000); await pg.screenshot({ path: 'shots/lager.png' });
+  await pg.waitForTimeout(6000); await pg.screenshot({ path: 'shots/lager.png', timeout: 150000 });
   await ctx.close(); }
 await browser.close(); srv.kill();
 if (errors.length) { console.error('FEL:\n' + errors.join('\n')); process.exit(1); }

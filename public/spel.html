@@ -431,11 +431,12 @@ function vattenniva(hs,isW,cols,n,NB,cell){
   // öppet vatten: vatten åt alla håll
   let oppet=Uint8Array.from(isW); for(let r=0;r<rad;r++){ const o=new Uint8Array(n); for(let i=0;i<n;i++) if(oppet[i]){ const N=NB(i); o[i]=N.every(j=>oppet[j])?1:0; } oppet=o; }
   const id=new Int32Array(n).fill(-1), K=[]; for(let i=0;i<n;i++) if(oppet[i]&&id[i]<0){ const q=[i]; id[i]=K.length; for(let a=0;a<q.length;a++) for(const j of NB(q[a])) if(oppet[j]&&id[j]<0){ id[j]=K.length; q.push(j); }
-    const v=Float32Array.from(q,k=>wl[k]).sort(), p=f=>v[Math.min(v.length-1,Math.floor(v.length*f))]; K.push({n:q.length,h:p(.4),plan:q.length>=6&&(p(.75)-p(.25)<2.5||lutar(q)<3)}); }
+    const v=Float32Array.from(q,k=>wl[k]).sort(), p=f=>v[Math.min(v.length-1,Math.floor(v.length*f))]; K.push({k:[.05,.25,.4,.5,.75,.95].map(f=>+p(f).toFixed(1)).concat(+lutar(q).toFixed(1)),n:q.length,h:p(.4),plan:q.length>=6&&(p(.75)-p(.25)<2.5||lutar(q)<3)}); }
   // sjöar och fjärdar som hänger ihop genom ett sund får samma nivå
   const far=K.map((_,i)=>i), rot=i=>{ while(far[i]!==i) i=far[i]=far[far[i]]; return i; }, ager=new Int32Array(n).fill(-1), steg=new Uint16Array(n).fill(65535), Q=[];
   for(let i=0;i<n;i++) if(id[i]>=0&&K[id[i]].plan){ ager[i]=id[i]; steg[i]=0; Q.push(i); }
   const max=Math.round(900/cell); for(let a=0;a<Q.length;a++){ const i=Q[a]; for(const j of NB(i)) if(isW[j]){ if(ager[j]<0){ if(id[j]>=0||steg[i]>=max) continue; ager[j]=ager[i]; steg[j]=steg[i]+1; Q.push(j); } else { const x=rot(ager[i]), y=rot(ager[j]); if(x!==y&&Math.abs(K[x].h-K[y].h)<2.2){ const A=K[x],B=K[y]; if(A.n>=B.n){ far[y]=x; A.n+=B.n; } else { far[x]=y; B.n+=A.n; } } } } }
+  window.__niva=K.map((k,i)=>({n:k.n,h:+k.h.toFixed(1),plan:k.plan,g:rot(i),k:k.k})).sort((a,b)=>b.n-a.n).slice(0,12); window.__niva.cell=Math.round(cell);
   const niva=i=>K[rot(ager[i])].h, fast=new Uint8Array(n), nara=Math.max(2,Math.round(180/cell));
   for(let i=0;i<n;i++) if(isW[i]&&ager[i]>=0){ const h=niva(i); if(steg[i]<=nara){ wl[i]=h; fast[i]=1; } else wl[i]=Math.max(h,Math.min(wl[i],h+(steg[i]-nara)*cell*.02)); }
   // älvar: typvärdet i ett stycke av älven tar bort gupp, sedan mjuk utjämning som behåller fallet

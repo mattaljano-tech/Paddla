@@ -1420,7 +1420,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     tickFire(dt,tt,{x:wx?Math.sin((wx.dir+180)*Math.PI/180)*Math.min(1,wx.w/6):.2,z:wx?-Math.cos((wx.dir+180)*Math.PI/180)*Math.min(1,wx.w/6):0});
     if(campLook) tickCup(dt,tt);
 
-    rib.visible=mode==='boat'&&!overview&&dist<120; ribFar.visible=mode==='boat'&&!rib.visible;
+    rib.visible=mode==='boat'&&!overview&&dist<120; ribFar.visible=mode==='boat'&&!rib.visible; ribFar.material.depthTest=!overview;
     const wxFog = wx&&!overview? (1+Math.min(3,wx.p*1.2)+wx.c*.4) : 1;
     scene.fog.density=(overview?0.00004/Math.max(1,ovZ*.8):mode==='camp'?.00007:mode==='walk'?.00012:Math.min(.00028,.00028*60/Math.max(60,dist)))*wxFog;
     { const q=Vader.dis(wx,hour), k=Math.min(1,dt*.8); DIM.f+=(q.f-DIM.f)*k; DIM.m+=(q.m-DIM.m)*k; const a=DIM.syns; scene.fog.density=scene.fog.density+DIM.f*DIM.f*.0075*a+Math.round(63*Math.min(1,DIM.m)*a); SKYU.fog.value=a*Math.min(1,Math.max(DIM.f,DIM.m*.55)); }

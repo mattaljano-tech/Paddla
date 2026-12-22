@@ -15,7 +15,7 @@ async function page(name, url, setup, wait = 8000) {
   if (setup) await pg.addInitScript(setup);
   await pg.goto(B + url);
   await pg.waitForTimeout(wait);
-  await pg.screenshot({ path: `shots/${name, timeout: 150000 }.png` });
+  await pg.screenshot({ path: `shots/${name}.png`, timeout: 150000 });
   return { pg, ctx };
 }
 const route = JSON.stringify({ id: 1, name: 'Test', pts: [[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]], park: null, nights: [] });

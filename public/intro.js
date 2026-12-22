@@ -29,7 +29,7 @@
     // film och skärm har ungefär samma form: fyll ut. Annars visas hela filmen, så att texten aldrig kapas
     if (wide ? r < 1.6 || r > 1.95 : r < .447 || r > .62) el.classList.add('box');
     const f = '/film/intro-' + (wide ? 'dator' : 'mobil');
-    el.innerHTML = `<video muted playsinline preload="auto" poster="${f}.jpg" src="${f}.mp4?v=2"></video><div id="introMid"><button id="introPlay" aria-label="Spela filmen"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 2l18 10L4 22z"/></svg></button><button id="introGo">Börja planera</button><button id="introAgain">Se filmen igen</button></div><button id="introSkip">Hoppa över</button><div id="introBar"><i></i></div>`;
+    el.innerHTML = `<video muted playsinline preload="auto" poster="${f}.jpg" src="${f}.mp4?v=3"></video><div id="introMid"><button id="introPlay" aria-label="Spela filmen"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 2l18 10L4 22z"/></svg></button><button id="introGo">Börja planera</button><button id="introAgain">Se filmen igen</button></div><button id="introSkip">Hoppa över</button><div id="introBar"><i></i></div>`;
     document.body.append(el); const v = el.querySelector('video'), bar = el.querySelector('i'), me = el;
     v.muted = true; mid(null);
     v.onended = () => { seen(); if (el === me) mid('end'); };

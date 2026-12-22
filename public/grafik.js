@@ -161,7 +161,10 @@ export function makeGrafik(THREE) {
     const u = slut.uniforms; u.t.value = main.texture; u.b.value = up.texture; u.d.value = main.depthTexture; u.exp0.value = o.exp; u.disk.value = o.dis; u.natt.value = o.natt; u.glod.value = o.glod ?? .10; u.sunC.value.copy(U.sunC.value).multiplyScalar(U.sunI.value * .3); u.hor.value.copy(o.hor);
     vy.copy(cam.matrixWorldInverse).setPosition(0, 0, 0); u.inv.value.multiplyMatrices(cam.projectionMatrix, vy).invert(); pass(renderer, slut, null); renderer.autoClear = ac;
   };
-  // mät bildtakten: under 40 bilder/s ett tag → en nivå ner
-  let n = 0, sum = 0, vila = 240; G.mat = dt => { if (vila-- > 0) return; if (dt > .25) return; sum += dt; if (++n < 100) return; const m = sum / n; n = sum = 0; if (m > .026 && G.niva > 0) { G.niva--; vila = 120; G.byt && G.byt(G.niva); } };
+  // mät bildtakten i verklig tid: under ungefär 38 bilder/s i ett par sekunder → en nivå ner. Riktigt långsamt → ner direkt
+  let forra = 0, n = 0, start = 0, vila = 0; G.latt = false;
+  const ner1 = nu => { n = 0; vila = nu + 1500; if (G.niva > 0) { G.niva--; G.byt && G.byt(G.niva); } else G.latt = true; };
+  G.mat = () => { const nu = performance.now(), d = nu - forra; forra = nu; if (!vila) { vila = nu + 2500; return; } if (nu < vila || document.hidden || d > 4000) { n = 0; return; }
+    if (!n++) { start = nu; return; } const t = nu - start; if (t < 2500 && !(n > 4 && t / (n - 1) > 160)) return; const m = t / (n - 1); n = 0; if (m > (G.niva ? 26 : 55)) ner1(nu); };
   return G;
 }

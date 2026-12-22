@@ -15,7 +15,7 @@ async function page(name, url, setup, wait = 8000) {
   if (setup) await pg.addInitScript(setup);
   await pg.goto(B + url);
   await pg.waitForTimeout(wait);
-  await pg.screenshot({ path: `shots/${name}.png` });
+  await pg.screenshot({ path: `shots/${name, timeout: 150000 }.png` });
   return { pg, ctx };
 }
 const route = JSON.stringify({ id: 1, name: 'Test', pts: [[59.020,16.880],[59.030,16.905],[59.040,16.930],[59.048,16.960]], park: null, nights: [] });
@@ -62,6 +62,8 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));
   if (!ok) errors.push('3d: ingen canvas');
   await pg.click('#bLand', { timeout: 60000 }).catch(e => errors.push('3d: kunde inte slå läger: ' + e.message.split('\n')[0]));
+  await pg.waitForFunction(() => window.__nara && window.__nara()[1], null, { timeout: 120000 }).catch(() => errors.push('3d: lägret byggdes inte'));
+  console.log('Läger:', await pg.evaluate(() => window.__nara ? JSON.stringify([!!window.__nara()[0]?.N.prylar]) : 'okänt'));
   await pg.waitForTimeout(6000); await pg.screenshot({ path: 'shots/lager.png', timeout: 150000 });
   await ctx.close(); }
 await browser.close(); srv.kill();

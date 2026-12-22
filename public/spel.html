@@ -828,7 +828,7 @@ function terrainY(x,z){
 const SKY={zen:new THREE.Color(), hor:new THREE.Color()}, _c1=new THREE.Color(), _c2=new THREE.Color();
 const C=s=>new THREE.Color(s);
 const NIGHTZ=C('#16233b'), NIGHTH=C('#34405a'), DAYZ=C('#4f9fcf'), DAYH=C('#d9e8ec'), WARM=C('#f1c08e'), GREYZ=C('#8c98a2'), GREYH=C('#c3c8cb'), SUNW=C('#ffad66'), SUNY=C('#fff1d6');
-let skyMat=null, uWind={value:1}; const TRUESUN=new THREE.Vector3(0,1,0), DIM={f:0,m:0};
+let skyMat=null, uWind={value:1}; const TRUESUN=new THREE.Vector3(0,1,0), DIM={f:0,m:0,syns:1};
 function setLight(h, wx, real){
   let az=(h-12)/12*Math.PI,  sh0=Math.sin(Math.PI*(h-3.5)/19), el=sh0>0? .85*Math.pow(sh0,1.8) : sh0*.5;
   if(real){ az=real.az; el=real.alt; }
@@ -840,7 +840,7 @@ function setLight(h, wx, real){
   if(skyMat){ skyMat.uniforms.zen.value=SKY.zen; skyMat.uniforms.hor.value=SKY.hor; skyMat.uniforms.glow.value=(1-c*.75)*day; }
   scene.background=SKY.hor; scene.fog.color.copy(SKY.hor);
   sun.color.copy(SUNW).lerp(SUNY,THREE.MathUtils.smoothstep(el,.05,.4));
-  sun.intensity=2.8*THREE.MathUtils.smoothstep(el,-.02,.15)*(1-.80*c)*(1-.92*DIM.f);
+  sun.intensity=2.8*THREE.MathUtils.smoothstep(el,-.02,.15)*(1-.80*c)*(1-.92*DIM.f*DIM.syns);
   hemi.intensity=.34+1.12*day; for(const m of TRADL) m.emissiveIntensity=.03+.42*day; hemi.color.copy(SKY.zen).lerp(C('#ffffff'),.5);
   scene.environmentIntensity=.15+.5*day;
   uWind.value=wx? Math.min(2.6,.45+wx.w/5):1; SKYU.tsun.value.copy(TRUESUN); SKYU.night.value=1-THREE.MathUtils.smoothstep(el,-.16,.02); SKYU.sunC.value.copy(SUNW).lerp(SUNY,THREE.MathUtils.smoothstep(el,.05,.4)); NIGHTU.value=1-THREE.MathUtils.smoothstep(el,-.09,.10);
@@ -1371,7 +1371,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const hour = inCamp ? campHour() : START+inDay/SPEED, dayI = inCamp? CAMP.d : d;
     const wx = window.__wx||(WX? Vader.now(WX,dayI,hour) : null);
     const sunNow = Sol.pos(campDate(dayI,hour), inCamp? CAMP.la : lat0, inCamp? CAMP.lo : lon0);
-    setLight(hour, wx, sunNow);
+    // översikten är en karta: alltid klart dagsljus, oavsett dimma, regn och tid på dygnet
+    DIM.syns=overview?0:1; if(overview) setLight(13, null, null); else setLight(hour, wx, sunNow);
 
     // gå
     if(mode==='walk'){
@@ -1414,9 +1415,9 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     if(campLook) tickCup(dt,tt);
 
     rib.visible=mode==='boat'&&!overview&&dist<120; ribFar.visible=mode==='boat'&&!rib.visible;
-    const wxFog = wx? (1+Math.min(3,wx.p*1.2)+wx.c*.4) : 1;
+    const wxFog = wx&&!overview? (1+Math.min(3,wx.p*1.2)+wx.c*.4) : 1;
     scene.fog.density=(overview?0.00004/Math.max(1,ovZ*.8):mode==='camp'?.00007:mode==='walk'?.00012:Math.min(.00028,.00028*60/Math.max(60,dist)))*wxFog;
-    { const q=Vader.dis(wx,hour), k=Math.min(1,dt*.8); DIM.f+=(q.f-DIM.f)*k; DIM.m+=(q.m-DIM.m)*k; const a=overview?.12:1; scene.fog.density=scene.fog.density+DIM.f*DIM.f*.0075*a+Math.round(63*Math.min(1,DIM.m)*a); SKYU.fog.value=Math.min(1,Math.max(DIM.f,DIM.m*.55)); }
+    { const q=Vader.dis(wx,hour), k=Math.min(1,dt*.8); DIM.f+=(q.f-DIM.f)*k; DIM.m+=(q.m-DIM.m)*k; const a=DIM.syns; scene.fog.density=scene.fog.density+DIM.f*DIM.f*.0075*a+Math.round(63*Math.min(1,DIM.m)*a); SKYU.fog.value=a*Math.min(1,Math.max(DIM.f,DIM.m*.55)); }
     sun.position.copy(focus).addScaledVector(SUNDIR,1200); sun.target.position.copy(focus);
     const sh=mode==='walk'?70:Math.max(260,dist*3); sun.shadow.camera.left=sun.shadow.camera.bottom=-sh; sun.shadow.camera.right=sun.shadow.camera.top=sh; sun.shadow.camera.updateProjectionMatrix();
     if(campFire){ const night=1-THREE.MathUtils.smoothstep(Math.max(0,SUNDIR.y),.02,.3); FIREB.value=1.1+night*.6; campFire.intensity=(mode==='walk'||mode==='camp'?1:0)*(.2+night*9)*(1+.25*Math.sin(tt*13)+.15*Math.sin(tt*7.3)); }
@@ -1424,7 +1425,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     // regn och moln
     const rp = wx? wx.p:0; rain.visible = rp>0.05 && !overview;
     if(rain.visible){ rain.position.set(cam.position.x, cam.position.y-12, cam.position.z); rain.material.opacity=Math.min(.6,.15+rp*.35); const a=rain.geometry.attributes.position.array, fall=dt*(9+rp); for(let i=0;i<a.length;i+=6){ a[i+1]-=fall; a[i+4]-=fall; if(a[i+1]<0){ a[i+1]+=40; a[i+4]+=40; } } rain.geometry.attributes.position.needsUpdate=true; }
-    const cc = wx? wx.c : .28; SKYU.cov.value+=(cc-SKYU.cov.value)*Math.min(1,dt*.8); { const wd=wx?(wx.dir+180)*Math.PI/180:.8, sp=(wx?.4+wx.w*.12:.8)*dt*.0011; SKYU.drift.value.x-=Math.sin(wd)*sp; SKYU.drift.value.y+=Math.cos(wd)*sp; veils.tick(overview||mode==='camp'?0:DIM.m,Math.sin(wd)*(.4+(wx?wx.w:1)*.25),-Math.cos(wd)*(.4+(wx?wx.w:1)*.25),tt); }
+    const cc = overview? .2 : wx? wx.c : .28; SKYU.cov.value+=(cc-SKYU.cov.value)*(overview?1:Math.min(1,dt*.8)); { const wd=wx?(wx.dir+180)*Math.PI/180:.8, sp=(wx?.4+wx.w*.12:.8)*dt*.0011; SKYU.drift.value.x-=Math.sin(wd)*sp; SKYU.drift.value.y+=Math.cos(wd)*sp; veils.tick(overview||mode==='camp'?0:DIM.m,Math.sin(wd)*(.4+(wx?wx.w:1)*.25),-Math.cos(wd)*(.4+(wx?wx.w:1)*.25),tt); }
 
     // HUD
     if(inCamp){ const hm=Sol.hm(campDate(dayI,hour)); const dt0=campDate(dayI,12);

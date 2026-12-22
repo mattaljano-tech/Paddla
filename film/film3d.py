@@ -5,14 +5,14 @@ SRC=open('/home/claude/paddla/public/spel.html').read()
 def R_(a,b):
     global SRC
     assert SRC.count(a)==1,(SRC.count(a),a); SRC=SRC.replace(a,b)
-R_("let km=0,","let km=window.__km0||0,")
+R_("let km=location.hash.includes('mock')?(window.__km0||0):0,","let km=window.__km0||0,")
 R_("if(window.__cv){","if(window.__camF){ window.__camF(); scene.fog.density/=1+Math.max(0,window.__hojd-40)/60; cam.updateMatrixWorld(); } if(window.__cv){")
 R_("rib.visible=mode==='boat'&&!overview&&dist<120; ribFar.visible=mode==='boat'&&!rib.visible; ribFar.material.depthTest=!overview;","{ const hh=window.__hojd||0; rib.visible=hh<900; rib.material.opacity=.35; ribFar.visible=hh>420; ribFar.scale.setScalar(1); ribFar.material.transparent=true; ribFar.material.opacity=.75*Math.max(0,Math.min(1,(hh-420)/1500)); ribFar.material.depthTest=false; rib.visible=hh<600; }")
 R_("  const hinDone=new Set();\n","  const hinDone=new Set(); scene.children.filter(o=>o.isSprite).forEach(o=>o.visible=false); window.__X={toXZ,terrainY,get boat(){return boat},get buddy(){return buddy},THREE};\n")
-R_("'Mathias','Kompis','sup'","'Mathias','Kompis','Mathias_2','Kompis_2','sup'")
-R_("L.load(`models/${n}.glb`","L.load(`models/${n.replace('_2','')}.glb`")
-R_("const SWIM={","const SWIM={Mathias_2:'#e9b72c',Kompis_2:'#7a4fd0',")
-R_("  const hinDone=new Set();","  const XT=[['kajak','Kompis_2','#f2b51d'],['sup','Mathias_2','#2aa6a0']].map(([k,w,c],i)=>{ const o=glBoat(k,w,c), v=wakeMesh(k); scene.add(o); scene.add(v); if(k==='kajak') o.userData.person.mixer.update(.9); return {o,v,k,i}; });\n  const hinDone=new Set();")
+R_("[...new Set(FIG),'sup'","[...new Set(FIG),'Kompis','Vannen_2','sup'")
+R_("L.load(`models/${n}.glb?v=","L.load(`models/${n.replace('_2','')}.glb?v=")
+R_("prep(g.scene); GL[n]=g; r(); }","prep(g.scene); GL[n]=g; if(n==='Vannen_2') g.scene.traverse(o=>{ if(o.isMesh&&/^tyg_topp/.test(o.material.name)) o.material.color.set('#e0a58a'); }); r(); }")
+R_("  const hinDone=new Set();","  const XT=[['kajak','Kompis','#f2b51d'],['sup','Vannen_2','#2aa6a0']].map(([k,w,c],i)=>{ const o=glBoat(k,w,c), v=wakeMesh(k); scene.add(o); scene.add(v); if(k==='kajak') o.userData.person.mixer.update(.9); return {o,v,k,i}; });\n  const hinDone=new Set();")
 R_("    if(MP){ MP.mixer.update(","    for(const e of XT){ const q=(window.__form||[[-7,2],[7,3]])[e.i], a=tt+1.3+e.i*2.1, sl=.25*Math.sin(a*.35), rx=.616, rz=-.788, x=B1.x+rx*(q[0]+sl)-(.788)*q[1], z=B1.z+rz*(q[0]+sl)-.616*q[1], y=terrainY(x,z), h=B1.hd+.03*Math.sin(a*.3); e.o.position.set(x,y-.012+Math.sin(a*1.6)*.012,z); e.o.rotation.set(Math.sin(a*1.3)*.02+Math.sin(a*4.2)*.015,h+Math.sin(a*4.2)*.025,Math.sin(a*2)*.006); e.v.position.set(x,y+.015,z); e.v.rotation.y=h; const u=e.v.userData.u; u.uT.value=a; u.uSpd.value+=(1-u.uSpd.value)*Math.min(1,dt*1.5); e.o.userData.person.mixer.update(dt*.82); }\n    if(MP){ MP.mixer.update(")
 h0=stad3d.h2
 def h4(r):

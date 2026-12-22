@@ -7,6 +7,7 @@ import * as THREE from 'three';
 export const FOTON = [
   { id:'fram',  namn:'Solnedgång rakt över vattnet', mood:'kväll' },
   { id:'sida',  namn:'Solnedgång snett åt sidan',    mood:'kväll' },
+  { id:'sidah', namn:'Solnedgång snett åt sidan',    mood:'kväll' },
   { id:'bakom', namn:'Solen bakom er',          mood:'kväll' },
   { id:'regn',  namn:'Mulet och regnigt',       mood:'regn' },
 ];
@@ -16,7 +17,7 @@ const FS=`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tPhoto, tPhoto2, tMask, tPit; uniform float uFlip, uHasPit;
-uniform vec2 uView, uImg; uniform float uPan, uT, uEve, uRain, uHor, uWind, uMix, uLate;
+uniform vec2 uView, uImg; uniform float uPan, uPanY, uT, uEve, uRain, uHor, uWind, uMix, uLate;
 uniform vec3 uFire; uniform float uToon; uniform vec2 uSun; uniform float uSunOn, uPitA;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -25,7 +26,7 @@ float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*n2(p); p*=2.03; a
 void main(){
   // bilden täcker skärmen, man kan panorera i sidled
   float va=uView.x/uView.y, ia=uImg.x/uImg.y; vec2 uv=vUv;
-  if(va<ia){ float w=va/ia; uv.x=(1.-w)*uPan+uv.x*w; } else { float h=ia/va; uv.y=(1.-h)*.5+uv.y*h; }
+  if(va<ia){ float w=va/ia; uv.x=(1.-w)*uPan+uv.x*w; } else { float h=ia/va; uv.y=(1.-h)*uPanY+uv.y*h; }
   if(uFlip>.5) uv.x=1.-uv.x;
   vec2 iy=vec2(uv.x,1.-uv.y);                       // bildkoordinater, y nedåt
   vec4 m=texture2D(tMask,uv); float wat=smoothstep(.7,.92,m.r), farL=smoothstep(.3,.42,m.r)*(1.-wat);
@@ -73,7 +74,7 @@ void main(){
   float L=dot(c,vec3(.3,.59,.11));
   float late=uLate; c*=mix(1.,.62,late); c=mix(c,c*vec3(.78,.86,1.22),late);
   // himlen djupnar och några stjärnor
-  float sky=m.a*(1.-m.b);
+  float sky=smoothstep(.62,.95,m.a)*(1.-m.b);
   c=mix(c, c*vec3(.55,.6,.95), sky*uEve*.5);
   float st=step(.9975,h21(floor(iy*vec2(700.*ia,700.))))*sky*smoothstep(.65,1.,uEve)*(.6+.4*sin(t*3.+h21(floor(iy*700.))*20.));
   c+=st*.8;
@@ -97,7 +98,7 @@ void main(){
     float v=(1.-f.y)*.5 - abs(f.x+sway)*.85 - (n2_-.4)*.8*f.y - max(0.,sin(f.x*9.+n*5.-t*1.3))*.12*f.y;
     float a=smoothstep(0.,.07,v)*smoothstep(-.12,.04,f.y);
     vec3 fc=mix(vec3(.95,.18,.02),vec3(1.,.55,.08),smoothstep(.03,.18,v)); fc=mix(fc,vec3(1.,.86,.45),smoothstep(.16,.33,v)); fc=mix(fc,vec3(1.,.98,.9),smoothstep(.32,.5,v));
-    float dayK=.5+.5*uEve; c=mix(c,c*.5+fc*1.25,a*smoothstep(.0,.2,v+.05)*.85*dayK); c+=fc*a*.35*dayK*dayK; }
+    float dayK=.82+.18*uEve; c=mix(c,c*.5+fc*1.25,a*smoothstep(.0,.2,v+.05)*.85*dayK); c+=fc*a*.35*dayK*dayK; }
   // gnistor
   for(int i=0;i<14;i++){ float fi=float(i), ph=fract(t*.32+h21(vec2(fi,3.)));
     vec2 sp=fp+vec2((h21(vec2(fi,1.))-.5)*fw*.5+sin(ph*6.+fi)*fw*.12, -fw*ia*(.25+ph*2.4));
@@ -116,31 +117,33 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function makeFotoLager(renderer){
+// bild som saknas för en solriktning lånas: mitt på dagen och på natten syns ingen skillnad
+const LAN={ sida_dag:'fram_dag', sidah_dag:'fram_dag', sida_morgon:'fram_morgon', sidah_morgon:'fram_morgon', sidah_bla:'fram_bla', bakom_morgon:'fram_morgon', bakom_dag:'fram_dag', sida_bla:'fram_bla', bakom_bla:'fram_bla', regn_morgon:'regn_dag' };
+export function makeFotoLager(renderer,bat='kajak'){ const MAPP='foto/lager/'; if(!['kajak','sup','kanot'].includes(bat)) bat='kajak';
   const TL=new THREE.TextureLoader(), scene=new THREE.Scene(), cam=new THREE.Camera();
   const U={ tPhoto:{value:null}, tMask:{value:null}, tPit:{value:null}, uView:{value:new THREE.Vector2(1,1)}, uImg:{value:new THREE.Vector2(16,9)},
-    uPan:{value:.5}, uT:{value:0}, uEve:{value:0}, uMix:{value:0}, uLate:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
+    uPan:{value:.5}, uPanY:{value:.52}, uT:{value:0}, uEve:{value:0}, uMix:{value:0}, uLate:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
     uSun:{value:new THREE.Vector2(.5,.4)}, uToon:{value:1}, tPhoto2:{value:null}, uFlip:{value:0}, uHasPit:{value:0}, uSunOn:{value:0}, uPitA:{value:395/611} };
   const mat=new THREE.ShaderMaterial({ vertexShader:VS, fragmentShader:FS, uniforms:U, depthTest:false, depthWrite:false });
   const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat); q.frustumCulled=false; scene.add(q);
   
   const cache={}; let cur=null, ready=false;
-  let INFO=null; const infoP=fetch('foto/kv/info.json').then(r=>r.json()).then(j=>INFO=j).catch(()=>INFO={});
+  let INFO=null; const infoP=fetch(MAPP+'info.json').then(r=>r.json()).then(j=>INFO=j).catch(()=>INFO={});
   const TIDER=['morgon','dag','guld','bla'];
   function load(i,flip=false){ const F=FOTON[i]; cur=F; ready=false; U.uFlip.value=flip?1:0;
-    const key=F.id; if(!cache[key]) cache[key]={tex:{},mask:null};
+    const key=F.id+bat; if(!cache[key]) cache[key]={tex:{},mask:null};
     const C=cache[key];
     const go=()=>{ if(cur!==F||!C.mask||!C.tex.guld||!C.tex.bla) return; const I=(INFO&&INFO[F.id])||{fire:[.4,.6,.25],hor:.43,sun:null};
       U.tMask.value=C.mask; U.uImg.value.set(C.tex.guld.image.width,C.tex.guld.image.height);
-      U.uFire.value.set(...I.fire); U.uHor.value=I.hor; U.uSunOn.value=I.sun&&F.id!=='regn'?1:0; if(I.sun) U.uSun.value.set(...I.sun); U.uPan.value=.5; ready=true; };
+      U.uFire.value.set(...I.fire); U.uHor.value=I.hor; U.uSunOn.value=I.sun&&F.id!=='regn'?1:0; if(I.sun) U.uSun.value.set(...I.sun); { const v=innerWidth/innerHeight, w=Math.min(1,v/(U.uImg.value.x/U.uImg.value.y)), fx=flip?1-I.fire[0]:I.fire[0]; U.uPan.value=w<1?Math.min(1,Math.max(0,(fx+.015*(flip?-1:1)-w/2)/(1-w))):.5; } ready=true; };
     const ld=(u,cb,srgb)=>TL.load(u,x=>{ x.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; x.minFilter=THREE.LinearFilter; x.generateMipmaps=false; cb(x); infoP.then(go); });
-    if(!C.mask) ld(`foto/kv/mask_${key}.png`,x=>C.mask=x,false);
-    TIDER.forEach(t=>{ if(!C.tex[t]) ld(`foto/kv/${key}_${t}.jpg`,x=>C.tex[t]=x,true); });
+    if(!C.mask) ld(`${MAPP}mask_${bat}.png`,x=>C.mask=x,false);
+    TIDER.forEach(t=>{ if(!C.tex[t]) ld(`${MAPP}${LAN[F.id+'_'+t]||F.id+'_'+t}_${bat}.jpg`,x=>C.tex[t]=x,true); });
     go();
   }
   return {
     FOTON, load, get info(){return INFO;}, get cur(){return cur;}, get ready(){return ready;}, U,
-    render(dt,{eve=0,rain=0,wind=1,a='guld',b='bla',mix=0,late=0}={}){ const C=cur&&cache[cur.id]; if(C){ const A=C.tex[a]||C.tex.guld, B=C.tex[b]||C.tex.bla||A; U.tPhoto.value=A; U.tPhoto2.value=B; }
+    render(dt,{eve=0,rain=0,wind=1,a='guld',b='bla',mix=0,late=0}={}){ const C=cur&&cache[cur.id+bat]; if(C){ const A=C.tex[a]||C.tex.guld, B=C.tex[b]||C.tex.bla||A; U.tPhoto.value=A; U.tPhoto2.value=B; }
       U.uMix.value=mix; U.uLate.value+=(late-U.uLate.value)*Math.min(1,dt*3); U.uT.value+=dt; U.uEve.value+=(eve-U.uEve.value)*Math.min(1,dt*3); U.uRain.value=rain; U.uWind.value=wind;
       const s=renderer.getSize(new THREE.Vector2()); U.uView.value.copy(s); renderer.render(scene,cam); },
     pan(dx){ U.uPan.value=Math.min(1,Math.max(0,U.uPan.value+dx)); }

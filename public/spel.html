@@ -1389,6 +1389,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   try{
     renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    if(GFX){ const pr=[1.1,1.6,2], tel=matchMedia('(pointer:coarse)').matches; GFX.niva=tel?1:2; GFX.byt=n=>{ renderer.setPixelRatio(Math.min(devicePixelRatio,pr[n])); resize(); if(n===0){ sun.shadow.mapSize.set(1024,1024); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } for(const t of TREES) t.mesh.castShadow=false; } }; renderer.setPixelRatio(Math.min(devicePixelRatio,pr[GFX.niva])); }
     renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const env=new THREE.Scene(); env.add(buildSky()); const pm=new THREE.PMREMGenerator(renderer); if(GFX){ SKYU.lin.value=1; renderer.info.autoReset=true; } scene.environment=pm.fromScene(env,0,1,40000).texture;

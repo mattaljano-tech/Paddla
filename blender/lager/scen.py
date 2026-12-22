@@ -213,7 +213,7 @@ if BAT!='ingen':
     for o in hamta(f'/tmp/fig/{BAT}.blend',[{'kajak':'Kajak','sup':'SUP','kanot':'Kanot'}[BAT]]): o.parent=bt
     d=Vector((math.sin(BP[2]),-math.cos(BP[2]))); a=[z1(BP[0]+d.x*q,BP[1]+d.y*q) for q in(-1.6,0,1.6)]; bt.location=(BP[0],BP[1],max(a[1],(a[0]+a[2])/2)+{'kajak':.075,'kanot':.10,'sup':.0}[BAT]); bt.rotation_euler=(math.atan2(a[0]-a[2],3.2)*1,BP[3][0],BP[2])
 # ---------- himmel och ljus
-SOL={'fram':10,'sida':-42,'bakom':166,'regn':0}[vrt]+{'guld':0,'bla':0,'morgon':150,'dag':85}[tid]; HO={'guld':3.2,'bla':-3.2,'morgon':9.,'dag':38.}[tid]
+SOL={'fram':10,'sida':-42,'sidah':58,'bakom':166,'regn':0}[vrt]+{'guld':0,'bla':0,'morgon':150,'dag':85}[tid]; HO={'guld':3.2,'bla':-3.2,'morgon':9.,'dag':38.}[tid]
 w=bpy.data.worlds.new('himmel'); sc.world=w; w.use_nodes=True; nt=w.node_tree; N,L=nt.nodes,nt.links; bg=N['Background']; tc=N.new('ShaderNodeTexCoord')
 def moln(skala,tr,f0,f1):              # molnslöjor på ett plan ovanför
     sp=N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Generated'],sp.inputs[0]); mx=N.new('ShaderNodeMath'); mx.operation='MAXIMUM'; mx.inputs[1].default_value=0; L.new(sp.outputs[2],mx.inputs[0]); ad=N.new('ShaderNodeMath'); ad.operation='ADD'; ad.inputs[1].default_value=.10; L.new(mx.outputs[0],ad.inputs[0]); cb=N.new('ShaderNodeCombineXYZ')

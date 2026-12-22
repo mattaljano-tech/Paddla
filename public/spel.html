@@ -1338,7 +1338,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     // gå in en bit från stranden till lägret
     let cx=best.x, cz=best.z; for(let r=0;r<18;r+=2){ const x=best.x+dx*r, z=best.z+dz*r; if(maskAt(tex.w,x,z)>15) break; cx=x; cz=z; }
     if(maskAt(CMASK,cx,cz)>120){ toast('Mitt i stan går det inte att slå läger – paddla vidare till en lugnare strand'); return; }
-    const info=buildLocal(tex,cx,cz,dx,dz);
+    const info=buildLocal(tex,cx,cz,dx,dz); window.__lager=info.ny?'nytt':'enkelt';
     if(KP && info.L){ // kompisen sätter sig på stocken vid brasan
       info.L.add(KP.root); if(info.ny){ const p=info.toW(-1.75,0,.75); KP.root.position.set(-1.75,terrainY(p.x,p.z)-info.L.position.y+(window.KPY??-.16),.75); KP.root.rotation.set(0,Math.atan2(1.75,.65),0); } else { KP.root.position.set(1.95,-.16,1.3); KP.root.rotation.set(0,-Math.PI/2,0); } KP.paddles(null); KP.play('sit',.1); buddy.visible=false; }
     wk.x=info.seat.x+dx*1.5; wk.z=info.seat.z+dz*1.5; wk.dir=Math.atan2(-dz,-dx); dist=9;

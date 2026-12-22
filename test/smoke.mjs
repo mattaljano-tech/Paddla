@@ -57,13 +57,13 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   await pg.waitForTimeout(3000); const c = await pg.evaluate(() => ({ ...(window.__city || {}), fel: window.__he || '' })); console.log('Stockholm 3D:', JSON.stringify(c));
   { const v = await pg.evaluate(() => window.__vy || []), sk = v.length ? Math.max(...v) - Math.min(...v) : -1; console.log('Nivåer:', await pg.evaluate(() => JSON.stringify([window.__niva.cell, window.__niva, (window.__vy || []).filter((_, i) => i % 25 === 0).map(y => +y.toFixed(1))]))); console.log('Vattnets höjdskillnad i Stockholm:', sk.toFixed(2), 'm,', v.length, 'punkter'); if (sk < 0 || sk > 1) errors.push('stockholm: vattnet är inte plant (' + sk.toFixed(2) + ' m)'); }
   if (c.fel) errors.push('stockholm: ' + c.fel.slice(0, 300)); if (!(c.stad > 1000)) errors.push('stockholm: för få hus (' + c.stad + ')'); if (!(c.broar > 0)) errors.push('stockholm: inga broar'); if (!(c.kaj > 0)) errors.push('stockholm: inga kajer');
-  await pg.screenshot({ path: 'shots/stockholm.png', timeout: 90000, timeout: 150000 }).catch(() => {}); await ctx.close(); }
+  await pg.screenshot({ path: 'shots/stockholm.png', timeout: 150000 }).catch(() => {}); await ctx.close(); }
 { const { pg, ctx } = await page('3d', '/spel.html', init, 25000);
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));
   if (!ok) errors.push('3d: ingen canvas');
   await pg.click('#bLand', { timeout: 60000 }).catch(e => errors.push('3d: kunde inte slå läger: ' + e.message.split('\n')[0]));
-  await pg.waitForFunction(() => window.__nara && window.__nara()[1], null, { timeout: 120000 }).catch(() => errors.push('3d: lägret byggdes inte'));
-  console.log('Läger:', await pg.evaluate(() => window.__nara ? JSON.stringify([!!window.__nara()[0]?.N.prylar]) : 'okänt'));
+  await pg.waitForFunction(() => document.body.classList.contains('camp') && window.__lager, null, { timeout: 120000 }).catch(() => errors.push('3d: lägret byggdes inte'));
+  console.log('Läger:', await pg.evaluate(() => window.__lager));
   await pg.waitForTimeout(6000); await pg.screenshot({ path: 'shots/lager.png', timeout: 150000 });
   await ctx.close(); }
 await browser.close(); srv.kill();

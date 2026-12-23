@@ -21,10 +21,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-      - run: curl -fsSL --retry 5 --retry-delay 20 -o /tmp/sverige.osm.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf && ls -la /tmp/sverige.osm.pbf
-      - name: Plocka ut det som rör paddling
+      # När skriptet körs flera gånger samma vecka används den nedladdade landsfilen igen
+      - id: vecka
+        run: echo "v=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - id: urval
+        uses: actions/cache@v4
+        with:
+          path: /tmp/urval.geojsonseq
+          key: urval-${{ steps.vecka.outputs.v }}-${{ hashFiles('.github/workflows/data.yml') }}
+      - name: Plocka ut det som rör paddling ur Sverigekartan
+        if: steps.urval.outputs.cache-hit != 'true'
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          curl -fsSL --retry 5 --retry-delay 20 -o /tmp/sverige.osm.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf
           osmium tags-filter -o /tmp/urval.osm.pbf /tmp/sverige.osm.pbf nwr/waterway=dam,weir,waterfall,lock_gate,rapids nwr/natural=waterfall nwr/man_made=dam w/lock=yes nwr/whitewater=rapid,hazard nwr/plant:source=hydro nwr/generator:source=hydro nwr/amenity=parking,boat_rental nwr/shop=boat_rental,canoe_hire,rental,outdoor,sports nwr/rental nwr/canoe_rental nwr/kayak_rental nwr/standup_paddleboard_rental nwr/sport=canoe,kayak
           osmium export -f geojsonseq -o /tmp/urval.geojsonseq /tmp/urval.osm.pbf
           rm /tmp/sverige.osm.pbf

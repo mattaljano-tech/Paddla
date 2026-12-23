@@ -125,7 +125,9 @@ window.Flyt = (() => {
       if (lander && ![[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].some(([a, b]) => land([(ky + b) * .15, (kx + a) * .25]) === 'Sverige')) return Object.assign([], { utland: true });
       const A = await skyddHamta(kx, ky); if (A.some(o => o.okand)) setTimeout(() => skyddCache.delete(k), 60000); return A; })().catch(() => { setTimeout(() => skyddCache.delete(k), 15000); return Object.assign([], { fail: true }); });
     skyddCache.set(k, pr); return pr; }
-  function inGeom(g, lon, lat) { const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; for (const P of polys) { if (P[0] && iRing(P[0], lon, lat) && !P.slice(1).some(h => iRing(h, lon, lat))) return true; } return false; }
+  const lador = new WeakMap();   // ram runt varje område, så att punkter långt utanför sållas direkt
+  const lada = g => { let b = lador.get(g); if (!b) { b = [1e9, 1e9, -1e9, -1e9]; for (const P of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) for (const [x, y] of P[0] || []) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; } lador.set(g, b); } return b; };
+  function inGeom(g, lon, lat) { const b = lada(g); if (lon < b[0] || lon > b[2] || lat < b[1] || lat > b[3]) return false; const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; for (const P of polys) { if (P[0] && iRing(P[0], lon, lat) && !P.slice(1).some(h => iRing(h, lon, lat))) return true; } return false; }
   function nearGeom(g, lon, lat, m) { const k = Math.cos(rad(lat)); for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; if (inGeom(g, lon + Math.cos(t) * m / (111320 * k), lat + Math.sin(t) * m / 111320)) return true; } return false; }
   // gäller förbudet ett visst datum? perioder skrivs som "1/4" till "31/7". null = beror på datumet
   function banOn(f, date) { if (!f.fran || !f.till) return true; if (!date) return null; const [d1, m1] = f.fran.split('/').map(Number), [d2, m2] = f.till.split('/').map(Number), v = (date.getMonth() + 1) * 100 + date.getDate(), a = m1 * 100 + d1, b = m2 * 100 + d2; return a <= b ? v >= a && v <= b : v >= a || v <= b; }

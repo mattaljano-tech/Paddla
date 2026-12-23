@@ -6,7 +6,7 @@
 <title>Flyt – 3D</title>
 <link rel="icon" href="/favicon.png">
 <meta name="theme-color" content="#9fd3e6">
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=14">
 <style>
 :root{--route:#d6127e;--ink:#13242e;--land:#fbfbf2;--brown:#a8551b}
 *{box-sizing:border-box}
@@ -44,7 +44,9 @@ body.camp #top #hud b{font-size:22px}
 #prog{width:min(320px,80vw);height:6px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden;margin:auto}
 #prog i{display:block;height:100%;width:0;background:var(--route);transition:width .2s}
 #load a{color:var(--route);font-weight:700}
-#tip{position:fixed;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);background:rgba(19,36,46,.85);color:#fff;padding:7px 14px;border-radius:18px;font-size:14px;transition:opacity .6s;pointer-events:none}
+#tip{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 138px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(88vw,440px);text-align:center;z-index:4;background:rgba(19,36,46,.85);color:#fff;padding:7px 14px;border-radius:18px;font-size:14px;transition:opacity .6s;pointer-events:none}
+body.walk #tip{bottom:calc(env(safe-area-inset-bottom) + 240px)}body.camp #tip{bottom:auto;top:calc(env(safe-area-inset-top) + 205px)}@media(min-width:900px){#tip{bottom:calc(env(safe-area-inset-bottom) + 84px)}}
+#lagVarn{margin-top:8px;max-width:560px}#lagVarn:empty{display:none}#lagVarn span{display:block;background:rgba(160,40,20,.9);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.35;text-shadow:none;margin-top:6px}#lagVarn span.gul{background:rgba(19,36,46,.82)}#lagVarn a{color:#fff}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .idagb{position:relative;z-index:1;margin:-3px -7px -3px 8px;padding:3px 10px;border:0;border-radius:999px;background:#fff;color:#12283d;font:inherit;font-size:12px;cursor:pointer}.idagb[hidden]{display:none}
 .hdate{position:relative;display:inline-block;margin-top:6px;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px;pointer-events:auto}.hdate input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
@@ -52,18 +54,18 @@ body.camp #top #hud b{font-size:22px}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c" role="img" aria-label="Turen i 3D"></canvas>
 <style>@media (min-aspect-ratio:5/4){#load{background:url(/splash-wide.jpg) center/cover no-repeat,#16304d!important}}@media (max-aspect-ratio:3/4){#load{background:url(/splash.jpg) center/cover no-repeat,#1e3b5e!important}}</style><div id="load"><div><h1><span class="d3">3D</span></h1><p id="msg">Hämtar terräng och vatten…</p><div id="prog"><i id="pi"></i></div></div></div>
-<small id="kalla" style="position:fixed;right:6px;bottom:2px;z-index:5;font:500 9.5px/1.2 Overpass,sans-serif;color:#fff;opacity:.65;text-shadow:0 1px 2px #000;pointer-events:none">Karta © OpenStreetMap</small>
+<a id="kalla" href="/?visa=kallor" style="position:fixed;right:6px;bottom:1px;z-index:5;font:600 11px/1.2 Overpass,sans-serif;color:#fff;opacity:.85;text-shadow:0 1px 2px #000;text-decoration:none">© OpenStreetMap · Källor</a>
 <div id="top"><a id="back" href="./">← Karta</a><div id="hud"><b id="hClock">Dag 1 · 09:00</b><span id="hKm">0 km</span><label id="hDate" class="hdate"><span id="hDateT">Välj dag</span><input id="hDateI" type="date" aria-label="Avresedag"><button type="button" class="idagb" id="hIdag" hidden>Idag</button></label><div id="hWx" title="Väder: Open-Meteo.com"></div></div></div>
 <div id="stick"><i></i></div>
-<div id="campTop"><div id="fotoRow"><button id="fPrev" aria-label="Föregående bild">‹</button><span id="fName"></span><button id="fNext" aria-label="Nästa bild">›</button><button id="f3d" hidden>3D</button></div><div id="sunInfo"></div></div><div id="campUI"><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>
+<div id="campTop"><div id="fotoRow"><button id="fPrev" aria-label="Föregående bild">‹</button><span id="fName"></span><button id="fNext" aria-label="Nästa bild">›</button><button id="f3d" hidden>3D</button></div><div id="sunInfo"></div><div id="lagVarn" role="status"></div></div><div id="campUI"><div id="tRow"><span id="tLabel">21:00</span><input id="tSlider" type="range" min="0" max="1000" value="350" aria-label="Tid på kvällen"></div></div>
 <div id="pinCard" hidden><button id="pinX" aria-label="Stäng">×</button><b id="pinT"></b><p id="pinD"></p><button id="pinGo">Slå läger här</button></div>
-<div id="tip">Dra för att vrida kameran · nyp för att zooma</div>
+<div id="tip" role="status">Dra för att vrida kameran · nyp för att zooma</div>
 <canvas id="mini" width="240" height="240"></canvas>
 <div id="bar">
   <button id="bPlay" class="on">❚❚ Paus</button>
-  <button id="bSpeed">Fart 1×</button>
+  <button id="bSpeed" aria-label="Uppspelningens fart">Fart 20×</button>
   <button id="bView">Översikt</button>
   <button id="bLand">Slå läger</button>
   <button id="bWalk" hidden>Gå runt</button>
@@ -74,8 +76,9 @@ body.camp #top #hud b{font-size:22px}
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script src="vader.js"></script>
-<script src="sol.js"></script>
+<script src="/gemensam.js?v=14"></script>
+<script src="/vader.js?v=14"></script>
+<script src="/sol.js?v=14"></script>
 <script type="module">
 const say = t => { const m=document.getElementById('msg'); if(m) m.textContent=t; };
 let THREE, VectorTile, Pbf;
@@ -98,7 +101,9 @@ if(!S || !S.pts || S.pts.length<2){ fail('Rita en rutt i <a href="./">planeraren
 let HIN=[]; try{ const h=JSON.parse(localStorage.getItem('paddla.hinder')||'null'); if(h && h.key===JSON.stringify(S.pts)) HIN=h.list||[]; }catch(e){}
 let cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('paddla.cfg')||'{}'); } catch(e){}
-const SPEED = cfg.eff || 5.5, HOURS = cfg.hours || 5, START = cfg.start ?? 9;
+// samma gränser som i planeraren, även om det som ligger sparat är gammalt eller konstigt
+const SPEED = Math.max(.5,Math.min(20,+cfg.eff||5.5)), HOURS = Flyt.tal(cfg.hours,'hours'), START = Number.isFinite(cfg.start)?Math.max(0,Math.min(23.9,cfg.start)):9; cfg.date=Flyt.datum(cfg.date);
+await Flyt.laddaLander(); Sol.zon=Flyt.tidzon(S.pts[0]);   // klockslag på platsen, inte i telefonen
 
 // ---------- Geo ----------
 const lats = S.pts.map(p=>p[0]), lons = S.pts.map(p=>p[1]);
@@ -1317,7 +1322,6 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const tex=maskTextures();
   baseH=Math.min(...R.map(p=>elev(p.lat,p.lon)));
   const level=routeLevel();
-  const yAt=t=>{ const f=t*(level.prof.length-1), i=Math.floor(f), j=Math.min(level.prof.length-1,i+1); const h=level.prof[i].h+(level.prof[j].h-level.prof[i].h)*(f-i); return (h-1.2-baseH)*EX+.02; };
   const terrain=buildTerrain(level,tex); buildTrees(tex); try{ buildPiers(); }catch(e){ window.__pe=String(e.stack||e); } for(const f of [buildHouses,buildQuays,buildBridges]) try{ f(); }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); }
   try{ const d=cfg.date?new Date(cfg.date+'T12:00'):new Date(), n=byggHamnbatar({THREE,scene,PIERS,HAMN,R,W,H,vatten:(x,z)=>maskAt(WMASK,x,z),yta:terrainY,tid:U.time,manad:d.getMonth(),lat:lat0,lag:matchMedia('(pointer:coarse)').matches}); if(window.__city) window.__city.batar=n; }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); } drawMiniBg();
   const skyMesh=buildSky(); skyMat=skyMesh.material; scene.add(skyMesh);
@@ -1344,12 +1348,15 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   if(CRAFT!=='kanot') RUTTMATT.value.set(...(CRAFT==='sup'?[1.85,.47,5]:[2.7,.36,2.1]));
   const MP=boat.userData.person, KP=buddy.userData.person; window.__MP=MP;
   const totM=level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
+  // samma dagsetapper som i planeraren: nattlägren bestämmer var dagarna slutar
+  const ETAPP=(()=>{ const C=Flyt.cum(S.pts), T=C[C.length-1]||1, E=Flyt.etapper(T,dayKm,Flyt.lagerKm(S.pts,C,S.nights||[],S.hem)); return (E.length?E:[[0,T,-1]]).map(([a,b,l])=>[a*totKm/T,b*totKm/T,l]); })();
+  const etapp=x=>{ let i=0; while(i<ETAPP.length-1&&x>ETAPP[i][1]+1e-6) i++; return i; };
 
   // väder
   let WX=null;
-  const loadWX=()=>{ const mid=level.curve.getPointAt(.5), [la,lo]=xzLL(mid.x,mid.z), days=Math.max(1,Math.ceil(totKm/dayKm-1e-9));
+  const loadWX=()=>{ const pts=ETAPP.map(([a,b])=>{ const v=level.curve.getPointAt(Math.min(1,(a+b)/2/totKm)); return xzLL(v.x,v.z); }), days=ETAPP.length;
     const start=cfg.date? new Date(cfg.date+'T12:00') : new Date(); WX=null;
-    Vader.get(la,lo,start,days+1).then(w=>{ WX=w; }).catch(()=>{}); };
+    Vader.get(pts,start,days+1).then(w=>{ WX=w; }).catch(e=>console.warn('väder',e)); };
   loadWX();
   const isoIdag=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
   const showHDate=()=>{ $('hIdag').hidden=!cfg.date||cfg.date===isoIdag(); const d=cfg.date? new Date(cfg.date+'T12:00') : new Date(); $('hDateI').value=cfg.date||'';
@@ -1367,7 +1374,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   $('hIdag').addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); setHDate(isoIdag()); });
 
   // läge och kontroller
-  let mode='boat', playing=true, speedI=0, overview=false, landHour=20.5; const SPEEDS=[1,20,120,600];
+  let mode='boat', playing=true, speedI=1, overview=false, landHour=20.5; const SPEEDS=[1,20,120,600];
   const walker=MP? new THREE.Group() : walkerMesh(); walker.visible=false; scene.add(walker);
   const wk={x:0,z:0,dir:0,v:0,phase:0};
   $('bPlay').onclick=()=>{ playing=!playing; $('bPlay').textContent=playing?'❚❚ Paus':'▶ Spela'; $('bPlay').classList.toggle('on',playing); };
@@ -1405,15 +1412,22 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     // lägrets fakta: riktning mot vattnet, vattennivå, plats
     const vb=((Math.atan2(-dx,dz)*180/Math.PI)+360)%360; // bäring från lägret ut mot vattnet (norr=0)
     let wy=terrainY(info.shore[0]-dx*30,info.shore[1]-dz*30); if(maskAt(tex.w,info.shore[0]-dx*30,info.shore[1]-dz*30)<60) wy=terrainY(info.shore[0],info.shore[1])-.45;
-    const [la,lo]=xzLL(cx,cz); CAMP={info,dx,dz,vb,wy,la,lo,yaw0:0,d:Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999))};
+    const [la,lo]=xzLL(cx,cz); CAMP={info,dx,dz,vb,wy,la,lo,yaw0:0,d:etapp(km-1e-9)}; lagerVarning(la,lo);
     const st=Sol.times(campDate(CAMP.d,12),la,lo); CAMP.sun=st;
     if(st.set){ let rel=((st.setBearing-vb+540)%360)-180; CAMP.rel=rel; CAMP.yaw0=Math.abs(rel)<70? Math.max(-.45,Math.min(.45,rel*Math.PI/180*.6)) : YAWH; }
-    CAMP.sun=st; $('tSlider').value=st.set? sliderAt(hrs(st.set)-.7) : 600;
+    CAMP.sun=st; $('tSlider').value=st.set? sliderAt(hrs(st.set,1)-.7) : 600;
     makeFire(info.fire.clone().setY(terrainY(info.fire.x,info.fire.z)));
     if(location.hash.includes('mock')) window.__dbg=()=>{ const o={}; ['tall_T1','tall_T2','tall_T3','tall_T4','tall_T5','tall_T6','Cylinder','Cylinder.001','Cylinder.002','hm','hm.001','brasa','sittstock','stock2'].forEach(n=>{ const ob=info.L.getObjectByName(n); if(!ob) return; const v=new THREE.Vector3(); ob.getWorldPosition(v); v.project(cam); o[n]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(3)]; }); return o; };
     fotoInit().then(()=>{ fotoShow(...fotoPick()); fotoMode(true); livInit(); });
-    setMode('camp'); toast(st.set?`Solen går ner ${Sol.hm(st.set)} i ${Sol.compassLong(st.setBearing)}`:'Midnattssol – solen går inte ner i natt');
+    setMode('camp'); toast(st.set?`Solen går ner ${Sol.hm(st.set)} i ${Sol.compassLong(st.setBearing)}`:st.polarNight?'Solen går inte upp så här års':'Midnattssol. Solen går inte ner i natt');
   }
+  // samma lägerkoll som i planeraren: hus i närheten, skyddad natur och landets regler för tält
+  async function lagerVarning(la,lo){ const el=$('lagVarn'), p=[la,lo], C=CAMP; el.innerHTML=''; const rad=[], lagg=(t,gul)=>rad.push(`<span${gul?' class="gul"':''}>${t}</span>`), ren=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const T=Flyt.talt(p); if(T&&T.fri<1) lagg(`<b>Tält i ${T.land}:</b> ${T.txt}`);
+    const datum=cfg.date?new Date(campDate(C.d,12)):null, [h,sk]=await Promise.all([Flyt.husCheck(p).catch(()=>null),Flyt.skyddKoll(p,datum).catch(()=>null)]); if(CAMP!==C) return;
+    if(h&&h.st==='r') lagg(`Ett hus ligger bara ${Math.max(10,Math.round(h.d/10)*10)} m bort. Här ska ni inte slå läger på riktigt utan att fråga.`); else if(h&&h.st==='u') lagg('Husen här kunde inte kontrolleras.',1);
+    if(sk) for(const x of sk.hits.slice(0,2)) lagg(`${x.inside?'Inne i':'Precis vid'} ${ren(x.o.n)} (${ren(x.o.t.toLowerCase())}). ${x.bans.length&&x.act!==false?'Tillträdesförbud'+(datum?' på ert datum':' delar av året')+'.':x.o.okand?'Förbuden kunde inte hämtas.':'Kolla reglerna för tält och eld.'}`,!(x.bans.length&&x.act!==false));
+    if(sk&&sk.fail) lagg('Skyddad natur kunde inte kontrolleras.',1); el.innerHTML=rad.join(''); }
   const r0=v=>v && (v[0]||v[1]);
   let CAMP=null, pitch=-.13;
   let FOTO=null, fotoOn=true, fotoI=0;
@@ -1433,10 +1447,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     if(rainAmt(wx0)>.4) return [ix('regn'),false]; return a<25? [ix('fram'),false] : a<110? [ix(rel>0?'sida':'sidah'),false] : [ix('bakom'),false]; }
   function fotoMode(on){ if(!on) livSlut(); fotoOn=on; document.body.classList.toggle('foto',on); $('f3d').textContent=on?'3D':'Foto'; $('fPrev').hidden=$('fNext').hidden=true; $('fName').hidden=!on; if(FX.cup) FX.cup.visible=!on&&mode==='camp'; } const YAWH=window.YAWH??.08;
   let baseDate; const setBaseDate=()=>{ const d=cfg.date? new Date(cfg.date+'T00:00') : new Date(); d.setHours(0,0,0,0); baseDate=d; }; setBaseDate();
-  function campDate(day,hour){ const d=new Date(baseDate.getTime()+day*864e5); d.setHours(0,0,0,0); return new Date(d.getTime()+hour*36e5); }
+  function campDate(day,hour){ return Sol.plats(new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate()+day,12),hour); }   // klockan på platsen
   // dygnet vid lägret: från morgonen till sen kväll, även på vintern när solen går ner tidigt
-  const hrs=d=>d.getHours()+d.getMinutes()/60;
-  function dayRange(){ const st=CAMP&&CAMP.sun; const sr=st&&st.rise?hrs(st.rise):3.5, ss=st&&st.set?hrs(st.set):22.5;
+  const hrs=(d,kvall)=>{ const h=Sol.timme(d); return kvall&&h<12?h+24:h; };   // en solnedgång efter midnatt räknas till kvällen före
+  function dayRange(){ const st=CAMP&&CAMP.sun; const sr=st&&st.rise?hrs(st.rise):3.5, ss=st&&st.set?hrs(st.set,1):22.5;
     return {sr,ss,a:Math.max(4,Math.min(6,sr-.5)),b:Math.min(26,Math.max(23,ss+2.2))}; }
   function campHour(){ const v=+$('tSlider').value/1000, r=dayRange(); return r.a+v*(r.b-r.a); }
   function sliderAt(h){ const r=dayRange(); return Math.round(Math.max(0,Math.min(1,(h-r.a)/(r.b-r.a)))*1000); }
@@ -1524,7 +1538,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
 
   let km=location.hash.includes('mock')?(window.__km0||0):0,last=performance.now(),camOff=new THREE.Vector3(),camLookOff=new THREE.Vector3(),first=true,tt=0, lastWxTxt='';
   const focus=new THREE.Vector3();
+  // När turen är pausad och ingen rör skärmen räcker ett tiotal bilder i sekunden. Det sparar batteri.
+  let rort=performance.now(), sistaBild=0; for(const ev of ['pointerdown','pointermove','wheel','touchmove','keydown','resize','click']) addEventListener(ev,()=>{ rort=performance.now(); },{passive:true,capture:true});
   const loop=now=>{
+    const vila=mode==='boat'&&!playing&&!(LIV&&LIV.aktiv)&&now-rort>2500; if(vila&&now-sistaBild<95){ requestAnimationFrame(loop); return; } sistaBild=now;
     const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt; U.time.value=tt;
     const moving=mode==='boat'&&playing&&km<totKm;
     if(moving) km=Math.min(totKm,km+SPEED/3600*dt*SPEEDS[speedI]);
@@ -1547,7 +1564,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       { const U2=wakeB.userData.u; U2.uT.value=tt+.37; U2.uSpd.value+=((moving?1:0)-U2.uSpd.value)*Math.min(1,dt*1.5); wakeB.position.set(B2.x+side.x,wy2+.015,B2.z+side.z); wakeB.rotation.y=B2.hd; wakeB.visible=mode==='boat'&&CRAFT!=='kanot'; } buddy.rotation.set(moving?Math.sin(tt*4.2+1.4)*.02:0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.006); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
 
     // tid och väder
-    const d=Math.max(0,Math.min(Math.floor(km/dayKm-1e-9),999)), inDay=km-d*dayKm;
+    const d=etapp(km-1e-9), inDay=km-ETAPP[d][0];
     const inCamp = (mode==='camp'||mode==='walk') && CAMP;
     const hour = inCamp ? campHour() : START+inDay/SPEED, dayI = inCamp? CAMP.d : d;
     const wx = window.__wx||(WX? Vader.now(WX,dayI,hour) : null);
@@ -1620,16 +1637,16 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
           t=`<b>Solnedgång ${Sol.hm(st.set)}</b> i ${Sol.compassLong(st.setBearing)} · `;
           t+= a<30? 'rakt ut över vattnet ☀' : a<75? `snett till ${side} över vattnet` : a<120? `långt till ${side}, delvis bakom land` : 'bakom er, över land';
           t+=`<span class="more"><br>Bäring ${Math.round(st.setBearing)}°.${a>=75?` För solnedgång över vattnet: välj en strand som vetter mot ${Sol.compassLong(st.setBearing)}.`:a<30?' Perfekt kvällsläge.':''}${st.rise?` Soluppgång ${Sol.hm(st.rise)} i ${Sol.compassLong(st.riseBearing)}.`:''}</span>`; }
-        else t='<b>Ljus natt</b> – solen går inte ner. ';
+        else t=st.polarNight?'<b>Polarnatt</b>. Solen går inte upp så här års. ':'<b>Ljus natt</b>. Solen går inte ner. ';
         $('sunInfo').innerHTML=t+' <span class="more" style="opacity:.75">Dra för att se dig om.</span> <span class="tap">ⓘ</span>'; $('sunInfo').onclick=()=>$('sunInfo').classList.toggle('open'); } }
     else{ $('hClock').textContent=km>=totKm?'Framme!':`Dag ${d+1} · ${String(Math.floor(hour)%24).padStart(2,'0')}:${String(Math.floor((hour%1)*60)).padStart(2,'0')}`;
       $('hKm').textContent=`${km.toFixed(1).replace('.',',')} av ${totKm.toFixed(1).replace('.',',')} km`; }
-    if(wx){ const txt=`${Math.round(wx.t)}° · ${Vader.r1(wx.w)} m/s ${Vader.compass(wx.dir)}${wx.p>0.05?' · regn':DIM.f>.45?' · dimma':DIM.m>.4?' · dis över vattnet':''}`; if(txt!==lastWxTxt){ $('hWx').textContent=txt+' · Open-Meteo'; $('hWx').classList.toggle('warn',wx.w>=8||wx.g>=12); lastWxTxt=txt; } }
+    if(wx){ const txt=`${Math.round(wx.t)}° · ${Vader.r1(wx.w)} m/s ${Vader.compass(wx.dir)}${wx.p>0.05?' · regn':DIM.f>.45?' · dimma':DIM.m>.4?' · dis över vattnet':''}`; if(txt!==lastWxTxt){ const G=Vader.VIND[CRAFT]||Vader.VIND.kajak; $('hWx').textContent=txt+(WX&&WX.kind==='normal'?' · snitt':'')+' · Open-Meteo'; $('hWx').classList.toggle('warn',wx.w>=G.stanna||wx.g>=G.by); lastWxTxt=txt; } }
     if(mode==='boat') drawMini(p,tan);
-    if(campLook && fotoOn && FOTO && FOTO.ready){ const sh=CAMP.sun&&CAMP.sun.set? CAMP.sun.set.getHours()+CAMP.sun.set.getMinutes()/60 : 22;
+    if(campLook && fotoOn && FOTO && FOTO.ready){ const sh=CAMP.sun&&CAMP.sun.set? hrs(CAMP.sun.set,1) : 22;
       /* natt: först när solen står djupt under horisonten, så sommarnatten förblir ljus */ const LK=dayLook(hour); LK.natt=THREE.MathUtils.smoothstep(-TRUESUN.y,.11,.25); livSync(); FOTO.render(dt,{...LK, rain: FOTO.cur.mood==='regn'? 1 : rainAmt(wx), wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); if(LIV) LIV.render(renderer,dt,LK); }
     else if(campLook && FX.comp) FX.comp.render(); else { if(window.__cv){ cam.position.set(...window.__cv[0]); cam.lookAt(...window.__cv[1]); cam.updateMatrixWorld(); } if(GFX&&GL.wn&&!campLook&&!GFX.trasig&&!GFX.latt){ try{ SKYU.lin.value=1; const u=GFX.U; u.karta.value=overview?1:0; strandSyns(); { const sm=renderer.shadowMap; sm.autoUpdate=GFX.niva>1; if(GFX.niva<2&&(overview||!(GFX.takt()&1)||!GFX.skugga)){ sm.needsUpdate=true; GFX.skugga=1; } } if(overview) u.reflOn.value=0; else GFX.spegla(renderer,scene,cam,vattenY,[rib,ribFar,wakeA,wakeB,rain,...PINS,...veils.alla||[]]);
-          GFX.rita(renderer,scene,cam,{exp:GFX.exp||1.05,dis:overview?0:.00011*(1+(wx?wx.c*.8:0)),natt:GFX.natt||0,hor:SKY.hor,glod:.10+DIM.f*.06}); GFX.mat(dt); }catch(e){ console.warn('grafik av',e); GFX.trasig=true; renderer.setRenderTarget(null); SKYU.lin.value=0; } } else { if(GFX){ SKYU.lin.value=0; GFX.U.reflOn.value=0; } renderer.render(scene,cam); } }
+          GFX.rita(renderer,scene,cam,{exp:GFX.exp||1.05,dis:overview?0:.00011*(1+(wx?wx.c*.8:0)),natt:GFX.natt||0,hor:SKY.hor,glod:.10+DIM.f*.06}); if(vila) GFX.vila(); else GFX.mat(dt); }catch(e){ console.warn('grafik av',e); GFX.trasig=true; renderer.setRenderTarget(null); SKYU.lin.value=0; } } else { if(GFX){ SKYU.lin.value=0; GFX.U.reflOn.value=0; } renderer.render(scene,cam); } }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

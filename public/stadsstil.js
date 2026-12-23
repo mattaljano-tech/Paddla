@@ -39,7 +39,7 @@ const STAD = [
   { p: [60.169, 24.945], r: 9, bas: 'fi', namn: 'Helsingfors', zoner: [] },
   { p: [53.555, 9.995], r: 11, bas: 'de', namn: 'Hamburg', vagg: ['#f0ece2', '#8e4534', '#7a3b2e', '#e3d9c6', '#9b5040', '#efe6d2', '#a55a45', '#d9cbb0'], tak: ['#3a3c3f', '#44464a', '#7d4234', '#33363a', '#5f8a7a'], villa: ['#f0ece2', '#efe6d2', '#8e4534', '#e6dcc8'], villatak: ['#3a3c3f', '#7d4234', '#44464a'], tegel: '#843f30', tornH: 44, zoner: [] },
   { p: [42.6410, 18.1085], r: 6, bas: 'hr', namn: 'Dubrovnik', zoner: [{ p: [42.6408, 18.1088], r: 330, gammal: 1, platt: 0, rund: 1 }] },
-  { p: [54.647, 24.934], r: 5, bas: 'lt', namn: 'Trakai', byt: { '#ffb093': '#a5533b' }, zoner: [{ p: [54.6526, 24.9335], r: 160, gammal: 1, vagg: ['#a5533b'], villa: ['#a5533b'], tak: ['#b0552f', '#a84a2c'], villatak: ['#b0552f'], rund: 1, platt: 0, brant: 1.6 }] },
+  { p: [54.647, 24.934], r: 5, bas: 'lt', namn: 'Trakai', byt: { '#ffb093': '#a5533b' }, zoner: [{ p: [54.6526, 24.9335], r: 160, gammal: 1, vagg: ['#a5533b'], villa: ['#a5533b'], tak: ['#b0552f', '#a84a2c'], villatak: ['#b0552f'], rund: 1, platt: 0, brant: 1.6, borg: 1, minTorn: 30, spira: '#b0552f' }] },
   { p: [67.933, 13.088], r: 12, bas: 'no', namn: 'Reine', villa: ['#9b2419', '#9b2419', '#a62a1c', '#d9a032', '#f0ede4'], tra: ['#9b2419', '#d9a032', '#f0ede4'], zoner: [] },
   { p: [52.738, 6.083], r: 6, bas: 'nl', namn: 'Giethoorn', villatak: ['#7d6f55', '#8a7c60', '#6f634c', '#857759', '#9c5a40'], tak: ['#7d6f55', '#8a7c60', '#9c5a40'], brant: 2, zoner: [] },
   { p: [51.866, 13.985], r: 9, bas: 'de', namn: 'Spreewald', villa: ['#6b4a34', '#e6dcc4', '#7d5a40', '#a8553e', '#efe6d2'], villatak: ['#9b4a34', '#8a7a5c', '#8a4330', '#4a4a4c'], zoner: [] }

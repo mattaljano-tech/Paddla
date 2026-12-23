@@ -6,7 +6,7 @@
 <title>Flyt – 3D</title>
 <link rel="icon" href="/favicon.png">
 <meta name="theme-color" content="#9fd3e6">
-<link rel="stylesheet" href="/lib/font/overpass.css?v=14">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=15">
 <style>
 :root{--route:#d6127e;--ink:#13242e;--land:#fbfbf2;--brown:#a8551b}
 *{box-sizing:border-box}
@@ -76,9 +76,10 @@ body.walk #tip{bottom:calc(env(safe-area-inset-bottom) + 240px)}body.camp #tip{b
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script src="/gemensam.js?v=14"></script>
-<script src="/vader.js?v=14"></script>
-<script src="/sol.js?v=14"></script>
+<script src="/gemensam.js?v=15"></script>
+<script src="/vader.js?v=15"></script>
+<script src="/sol.js?v=15"></script>
+<script>if(!window.Flyt||!window.Vader||!window.Sol){ let n=9; try{ n=+sessionStorage.getItem('flyt.omstart')||0; sessionStorage.setItem('flyt.omstart',n+1); }catch(e){} if(n<5) setTimeout(()=>location.reload(),1000+n*2500); } else try{ sessionStorage.removeItem('flyt.omstart'); }catch(e){}</script>
 <script type="module">
 const say = t => { const m=document.getElementById('msg'); if(m) m.textContent=t; };
 let THREE, VectorTile, Pbf;

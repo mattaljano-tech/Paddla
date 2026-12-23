@@ -1,5 +1,5 @@
 // Paddla – offline: appen, bibliotek och kartplattor sparas i telefonen
-const APP = 'paddla-app-v11', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1', TRIP = 'paddla-trip-v1';   // TRIP = sparade turer, rensas aldrig av sig själv
+const APP = 'paddla-app-v12', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1', TRIP = 'paddla-trip-v1';   // TRIP = sparade turer, rensas aldrig av sig själv
 const SHELL = ['/', '/intro.js', '/lib/leaflet.js', '/lib/leaflet.css', '/lib/vt.js', '/sol.js', '/vader.js', '/hinder.js', '/turer.js', '/service.js', '/vattna.js', '/lan.geojson', '/splash.jpg', '/splash-wide.jpg', '/logo-s.png', '/favicon.png', '/manifest.json'];
 const MAX_TILES = 9000;
 

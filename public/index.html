@@ -1124,7 +1124,7 @@ $('days').addEventListener('click',e=>{ if(e.target.id==='offSave') saveOffline(
 // ---------- Offline ----------
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 const ofmKey=u=>{ const m=u.match(/tiles\.openfreemap\.org\/[^/]+\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/); return m?`https://ofm.offline/${m[1]}/${m[2]}/${m[3]}.pbf`:u; };
-let offBusy=false; const APPCACHE='paddla-app-v11', APPFILES=['/','/intro.js','/lib/leaflet.js','/lib/leaflet.css','/lib/vt.js','/sol.js','/vader.js','/hinder.js','/turer.js','/service.js','/vattna.js','/lan.geojson','/logo-s.png','/splash.jpg','/splash-wide.jpg','/favicon.png','/manifest.json'];
+let offBusy=false; const APPCACHE='paddla-app-v12', APPFILES=['/','/intro.js','/lib/leaflet.js','/lib/leaflet.css','/lib/vt.js','/sol.js','/vader.js','/hinder.js','/turer.js','/service.js','/vattna.js','/lan.geojson','/logo-s.png','/splash.jpg','/splash-wide.jpg','/favicon.png','/manifest.json'];
 async function saveOffline(){ if(offBusy) return; if(S.pts.length<2) return flash('Rita en rutt först'); offBusy=true; const btn=$('offSave');
   try{ await ensureVT(); const P=S.pts, C=cum(P), tot=C[C.length-1], want=new Map();
     const T=(z,lat,lon)=>{ const n=2**z, r=lat*Math.PI/180; return [Math.floor((lon+180)/360*n), Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)]; };

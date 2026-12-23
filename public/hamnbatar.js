@@ -1,7 +1,7 @@
 // Båtar i hamnarna: segelbåtar och motorbåtar förtöjda längs bryggorna i kartan. Varje modell ritas en gång och kopieras.
 export function byggHamnbatar({ THREE, scene, PIERS, HAMN, R, W, H, vatten, yta, tid, manad, lat, lag }) {
   const vinter = lat > 53 && (manad > 9 || manad < 3), host = lat > 53 && (manad === 9 || manad === 3);   // i norr ligger båtarna på land på vintern
-  const full = vinter ? .05 : host ? .4 : .8, MAX = lag ? 380 : 1100, NARA = lag ? 1300 : 2600;
+  const full = vinter ? .15 : host ? .4 : .8, MAX = lag ? 380 : 1100, NARA = lag ? 1300 : 2600;
   let fro = 7; const slump = () => (fro = (fro * 16807) % 2147483647) / 2147483647;
   const dRutt = (x, z) => { let m = 1e12; for (let i = 1; i < R.length; i++) { const a = R[i - 1], b = R[i], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, (a.x + dx * t - x) ** 2 + (a.z + dz * t - z) ** 2); } return Math.sqrt(m); };
   // bryggor i samma hamn: nära en märkt hamn, eller många bryggor tätt ihop

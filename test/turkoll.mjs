@@ -13,3 +13,4 @@ for (const id of ids) { if (bara.length && !bara.includes(id)) continue;
   if (r.fel) { fel.push(`${id}: ${r.fel}`); continue; } if (!r.ok) fel.push(id + ': linjen hittar inte hela vägen i vattnet'); if (Math.abs(r.km - r.sagt) > Math.max(.6, r.sagt * .12)) fel.push(`${id}: ${r.km} km men texten säger ${r.sagt}`);
   for (const n in r.inne) if (r.inne[n] >= 60) fel.push(`${id}: linjen går ${r.inne[n]} m genom ${n}, som har tillträdesförbud`); await pg.waitForTimeout(800); }
 await b.close(); if (fel.length) { console.error('ATT RÄTTA:\n' + fel.join('\n')); process.exit(1); } console.log('Alla turer ok');
+// 2026-12-23: körs även när den här filen ändras

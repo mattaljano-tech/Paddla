@@ -1,4 +1,5 @@
 node_modules/
 shots/
+.wrangler/
 __pycache__/
 *.pyc

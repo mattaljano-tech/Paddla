@@ -2,7 +2,7 @@
 // Kör  node scripts/version.mjs  när någon av filerna har ändrats. Då räknas VERSION upp, ?v= skrivs in i index.html och spel.html
 // och kontrollsummorna i HASH räknas om. Testet säger till om det är glömt.
 self.FLYT_FILER = (() => { const VERSION = 15;
-  const HASH = {"/": "8a18ca10f9bec297", "/gemensam.js": "a88d29bb7962a4d1", "/intro.js": "40499b0ab3683c24", "/lib/leaflet.js": "dc71f8a6880bc3ca", "/lib/leaflet.css": "a783710282418482", "/sol.js": "6de2aa1e0e56f01d", "/vader.js": "38366ba4e0d7b73f", "/hinder.js": "4f2b246c6d154b09", "/turer.js": "0b5c1f8e4de6abde", "/meny.js": "37a5e2b826436ee0", "/service.js": "6ae335b7289a85b5", "/vattna.js": "186d0b054ca77cd7", "/lib/vt.js": "391b80e4f881bc4a", "/hinderrad.js": "4157dc1d3cc0c4f8", "/lib/font/overpass.css": "89c99bd518b1c437"};
+  const HASH = {"/": "5cd02eb7cc278c84", "/gemensam.js": "a88d29bb7962a4d1", "/intro.js": "40499b0ab3683c24", "/lib/leaflet.js": "dc71f8a6880bc3ca", "/lib/leaflet.css": "a783710282418482", "/sol.js": "6de2aa1e0e56f01d", "/vader.js": "38366ba4e0d7b73f", "/hinder.js": "4f2b246c6d154b09", "/turer.js": "0b5c1f8e4de6abde", "/meny.js": "37a5e2b826436ee0", "/service.js": "6ae335b7289a85b5", "/vattna.js": "186d0b054ca77cd7", "/lib/vt.js": "391b80e4f881bc4a", "/hinderrad.js": "4157dc1d3cc0c4f8", "/lib/font/overpass.css": "89c99bd518b1c437"};
   const v = u => u + '?v=' + VERSION;   // samma tillägg står i index.html, så att gamla och nya filer aldrig blandas
   // Hämtar en fil och kontrollerar att det är rätt version. Precis under en publicering kan servern blanda gamla och nya filer,
   // och en sådan blandning får aldrig sparas i telefonen.

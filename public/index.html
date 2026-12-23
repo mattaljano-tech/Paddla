@@ -97,6 +97,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <button id="tSkydd" class="row on"><span>🌿</span> Skyddad natur<small>reservat och fågelöar</small></button>
   <button id="tHus" class="row on"><span>🏠</span> Hus<small>zon på 100 m runt hus</small></button>
   <b>Före turen</b>
+  <button id="tTips" class="row on"><span>⭐</span> Turförslag<small>färdiga rutter</small></button>
   <button id="tHyra" class="row on"><span>🛶</span> Hyra kajak & SUP<small>tider och telefon</small></button>
   <button id="tHandla" class="row on"><span>🛒</span> Handla<small>mat och friluft</small></button>
   <button id="tParkera" class="row on"><span>🅿️</span> Parkering<small>grön ring: dygnspris</small></button>
@@ -208,6 +209,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
       </div>
       <h3>Sparade turer</h3>
       <div id="trips"></div>
+      <div id="foreTips" class="foreL"></div>
       <p class="note">GPX-filen kan du öppna i Google Earth (Arkiv → Importera) eller i en GPS-klocka.</p>
       <div class="bar"><button class="btn alt" data-intro>▶ Så funkar det</button></div>
     </div>
@@ -1209,7 +1211,7 @@ if(!openShared() && saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny 
 if(S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false});
 let touched=/^#(at|lake)=/.test(location.hash); for(const ev of ['pointerdown','wheel']) $('map').addEventListener(ev,()=>{ touched=true; },{once:true,passive:true});
 addEventListener('load',()=>setTimeout(()=>{ map.invalidateSize({pan:false}); if(!touched&&S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false}); },350));
-FORE={map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,flash,setMode,get S(){return S},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
+FORE={map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,flash,setMode,blank,FITP,get S(){return S},set S(v){S=v},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
 update(); tripsList();
 }
 </script>

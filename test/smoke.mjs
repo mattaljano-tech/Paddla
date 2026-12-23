@@ -45,7 +45,8 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   if (!await pg.$('.leaflet-marker-pane .fore.u[title="ArcAdventure Torö"]')) errors.push('före turen: uthyraren saknas på kartan');
   await pg.click('[data-p=pPoi]'); await pg.waitForTimeout(2500); if (!/ArcAdventure Torö/.test(await pg.textContent('#forePoi'))) errors.push('före turen: uthyraren saknas i listan');
   await pg.click('[data-p=pCar]'); await pg.waitForTimeout(2500); await pg.click('#foreCar [data-stall]').catch(() => errors.push('före turen: ingen parkering i listan'));
-  if (!await pg.evaluate(() => !!__fore.A.S.park)) errors.push('före turen: bilen ställdes inte'); await pg.screenshot({ path: 'shots/fore.png', timeout: 150000 }); await ctx.close(); }
+  if (!await pg.evaluate(() => !!__fore.A.S.park)) errors.push('före turen: bilen ställdes inte');
+  await pg.selectOption('#goto', 'tips-natan'); await pg.waitForTimeout(1500); await pg.click('.leaflet-popup [data-tips=natan]').catch(() => errors.push('turförslag: rutan öppnades inte')); if (!await pg.evaluate(() => __fore.A.S.pts.length > 30 && /Natån/.test(__fore.A.S.name))) errors.push('turförslag: rutten lades inte in'); await pg.screenshot({ path: 'shots/fore.png', timeout: 150000 }); await ctx.close(); }
 // Landkoll och offline: spara turen, stäng av nätet, ladda om
 { const { pg, ctx } = await page('land', '/', init, 9000);
   if (!/över land/.test(await pg.evaluate(() => document.getElementById('days').textContent))) errors.push('land: ingen varning fast testrutten går över land');

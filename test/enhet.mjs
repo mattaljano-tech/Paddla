@@ -1,6 +1,7 @@
 // Snabba tester utan webbläsare: uträkningar, regler, versioner och kartdatan.
 import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 const fel = [], ok = (v, t) => { if (!v) fel.push(t); }, las = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
 const win = {}, ctx = vm.createContext({ window: win, self: win, navigator: { onLine: true }, console, setTimeout, clearTimeout, URL, Intl, Date, fetch: async u => ({ ok: true, headers: { get: () => 'application/json' }, json: async () => JSON.parse(las(u.slice(1))) }) });
 for (const f of ['filer.js', 'gemensam.js', 'sol.js', 'vader.js', 'turer.js']) vm.runInContext(las(f) + (f === 'gemensam.js' ? ';var Flyt=window.Flyt;' : f === 'filer.js' ? ';var FLYT_FILER=self.FLYT_FILER;' : ''), ctx);
@@ -11,6 +12,8 @@ const html = las('index.html'), v = [...(html + las('spel.html')).matchAll(/\?v=
 for (const m of html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)) ok([...V.krav, ...V.extra].includes(m[1]), m[1] + ' saknas i filer.js');
 for (const f of [...V.krav, ...V.extra]) if (f !== '/') ok(existsSync(new URL('../public' + f.split('?')[0], import.meta.url)), f + ' finns inte');
 ok(!/fonts\.googleapis/.test(html), 'typsnittet hämtas från Google');
+
+try { execFileSync('node', [new URL('../scripts/version.mjs', import.meta.url).pathname, '--kolla'], { stdio: 'pipe' }); } catch (e) { fel.push(String(e.stderr || e.message).trim()); }
 
 // inställningar som inte får låsa appen
 for (const x of ['1e-7', '0', '-5', '', 'abc', '1e99', 'NaN', '999999']) { const h = F.tal(x, 'hours'); ok(h >= 1 && h <= 14, 'timmar ' + x + ' gav ' + h); ok(F.etapper(300, h * F.tal(x, 'speed')).length <= F.MAXDAGAR, 'för många dagar för ' + x); }

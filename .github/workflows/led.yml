@@ -1,5 +1,5 @@
 name: Underlag för leder
-on: { push: { branches: [prov-bygge], paths: ['hamta.sh', 'lador.json'] } }
+on: { push: { branches: [prov-bygge] } }
 permissions: { contents: write }
 jobs:
   led:

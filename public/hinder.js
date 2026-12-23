@@ -76,6 +76,10 @@ window.Hinder = (() => {
     const wet=samples.map(s=>isW(s.p[0],s.p[1]));
     // median mot brus
     const med=h.map((_,i)=>{ const w=h.slice(Math.max(0,i-2),i+3).filter(v=>v!=null).sort((a,b)=>a-b); return w.length? w[w.length>>1] : null; });
+    // Öppet vatten ger säkra nivåer. Ligger sjön före och sjön efter lika högt kan det inte finnas något fall däremellan:
+    // då är det trädtopparna över en smal å som lurar höjddatan (Natån mellan Naten och Båven).
+    const opp=samples.map((s,j)=>{ if(!wet[j]||h[j]==null) return false; const [la,lo]=s.p; let n=0; for(let k=0;k<12;k++) if(isW(la+Math.cos(k*Math.PI/6)*.0007,lo+Math.sin(k*Math.PI/6)*.0007/Math.cos(rad(la)))) n++; return n>=11; });
+    const niva=(i,dir)=>{ const w=[]; for(let j=i;j>=0&&j<h.length&&w.length<9;j+=dir) if(opp[j]) w.push(h[j]); return w.length>3? w.sort((a,b)=>a-b)[w.length>>1] : null; };
     const out=[], W=7; // ~200 m fönster
     for(let i=0;i+W<med.length;i++){
       if(med[i]==null||med[i+W]==null) continue;
@@ -83,6 +87,7 @@ window.Hinder = (() => {
       const dz=med[i]-med[i+W];
       if(Math.abs(dz)>=4){ // höjddatan stör uppåt vid broar, kajer och båtar: jämför de låga värdena en bit före och efter
         const lag=(a,b)=>{ const w=h.slice(Math.max(0,a),Math.max(0,b)).filter((v,j)=>v!=null&&wet[Math.max(0,a)+j]).sort((p,q)=>p-q); return w.length>3?w[Math.floor(w.length*.2)]:null; }, f=lag(i-16,i+2), e=lag(i+W-1,i+W+17); if(f!=null&&e!=null&&(Math.abs(f-e)<3||Math.sign(f-e)!==Math.sign(dz))) continue;
+        const fore=niva(i,-1), efter=niva(i+W,1); if(fore!=null&&efter!=null&&Math.abs(fore-efter)<3) continue;
         // mitt ute på öppet vatten finns inga fall: då är det mätfel
         const oppet=j=>{ const [la,lo]=samples[Math.max(0,Math.min(samples.length-1,j))].p; let n=0; for(let k=0;k<12;k++) if(isW(la+Math.cos(k*Math.PI/6)*.0009,lo+Math.sin(k*Math.PI/6)*.0009/Math.cos(rad(la)))) n++; return n>=10; }; if(oppet(i+(W>>1))||(oppet(i)&&oppet(i+W))) continue;
         const mid=samples[i+(W>>1)]; const prev=out[out.length-1];

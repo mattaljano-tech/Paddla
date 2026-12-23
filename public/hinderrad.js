@@ -13,7 +13,7 @@ function glesa(P) { if (P.length < 3) return P; const k = Math.cos(P[0][0] * Mat
   return P.filter((_, i) => keep.has(i)); }
 // taggar + linjer ([[lat, lon], …], …) → rader
 export function rader(t, linjer) { const s = sort(t); if (s < 0) return []; const n = (t['name:sv'] || t.name || '').slice(0, 60); return linjer.filter(l => l.length && l[0][0] != null).map(l => [s, n, koda(glesa(l))]); }
-const VAL = '["waterway"~"^(dam|weir|waterfall|lock_gate|rapids)$"];["lock"="yes"]["waterway"];["whitewater"~"^(rapid|hazard)$"];["power"="plant"]["plant:source"="hydro"];["power"="generator"]["generator:source"="hydro"];["man_made"="dam"]'.split(';');
+export const VAL = '["waterway"~"^(dam|weir|waterfall|lock_gate|rapids)$"];["lock"="yes"]["waterway"];["whitewater"~"^(rapid|hazard)$"];["power"="plant"]["plant:source"="hydro"];["power"="generator"]["generator:source"="hydro"];["man_made"="dam"]'.split(';');
 // fråga till Overpass för en ruta [s, w, n, e]
 export const fraga = (b, tid = 25) => `[out:json][timeout:${tid}][bbox:${b.map(v => +v.toFixed(4)).join()}];(${VAL.map(v => 'nwr' + v + ';').join('')});out tags geom;`;
 export function urOverpass(j) { const ut = []; for (const e of j.elements || []) { const pt = g => g.map(q => q && [q.lat, q.lon]).filter(Boolean), l = e.lat != null ? [[[e.lat, e.lon]]] : e.geometry ? [pt(e.geometry)] : (e.members || []).filter(m => m.geometry && m.role !== 'inner').map(m => pt(m.geometry)); ut.push(...rader(e.tags || {}, l)); } return ut; }

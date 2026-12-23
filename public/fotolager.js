@@ -17,7 +17,7 @@ const FS=`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tPhoto, tPhoto2, tMask, tPit; uniform float uFlip, uHasPit;
-uniform vec2 uView, uImg; uniform float uPan, uPanY, uT, uEve, uRain, uHor, uWind, uMix, uLate;
+uniform vec2 uView, uImg; uniform float uPan, uPanY, uT, uEve, uRain, uHor, uWind, uMix, uLate,uNatt;
 uniform vec3 uFire; uniform float uToon; uniform vec2 uSun; uniform float uSunOn, uPitA;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -63,7 +63,7 @@ void main(){
       vec2 bp=vec2(-.1+ph*1.2, uHor*(.25+.35*h21(vec2(fi,floor(t/per+fi*.37))))+sin(ph*12.+fi)*.01);
       vec2 b=(iy-bp)*vec2(ia,1.)*uView.y; float flap=sin(t*9.+fi*2.)*.6;
       float wing=abs(b.y+abs(b.x)*(.35+flap*.5)); float bird=smoothstep(1.4,.4,wing)*step(abs(b.x),7.);
-      c=mix(c,vec3(.12,.12,.15),bird*(1.-m.b)*.9*(1.-uEve*.5)); }
+      c=mix(c,vec3(.12,.12,.15),bird*(1.-m.b)*.9*(1.-uEve*.5)*(1.-uNatt)); }
     // eldflugor / myggor i skymningen nära marken
     for(int i=0;i<10;i++){ float fi=float(i);
       vec2 fp2=vec2(fract(h21(vec2(fi,5.))+sin(t*.13+fi)*.06), uHor+.05+h21(vec2(fi,7.))*.4+sin(t*.4+fi*2.)*.02);
@@ -81,6 +81,9 @@ void main(){
   // brasans sken på marken och omgivningen
   vec2 fp=vec2(uFire.x,uFire.y); float fw=uFire.z;
   vec2 q=(iy-fp)*vec2(ia,1.)/(fw*ia);
+  // sen natt: becksvart runt om, men brasans ljuskrets är kvar
+  float krets=exp(-dot(q*vec2(.30,.62),q*vec2(.30,.62))*.5); c*=mix(vec3(1.),vec3(.20,.23,.32),uNatt*(1.-min(1.,krets*1.2)*(1.-.92*max(sky,max(m.r,smoothstep(.03,-.02,iy.y-uHor)*.8)))));
+  float st2=step(.9955,h21(floor(iy*vec2(620.*ia,620.))+9.))*sky*uNatt; c+=st2*(.25+.6*h21(floor(iy*620.)+3.))*(.75+.25*sin(t*2.+h21(floor(iy*620.))*20.))*vec3(.92,.95,1.);
   float fl=.85+.1*sin(t*13.)+.08*sin(t*7.3+1.)+.06*n2(vec2(t*5.,0.));
   float lit=exp(-dot(q*vec2(.5,1.1),q*vec2(.5,1.1))*.5)*fl;
   float strength=mix(.1,1.2,uEve);
@@ -122,7 +125,7 @@ const LAN={ sida_dag:'fram_dag', sidah_dag:'fram_dag', sida_morgon:'fram_morgon'
 export function makeFotoLager(renderer,bat='kajak'){ const MAPP='foto/lager2/'; if(!['kajak','sup','kanot'].includes(bat)) bat='kajak';
   const TL=new THREE.TextureLoader(), scene=new THREE.Scene(), cam=new THREE.Camera();
   const U={ tPhoto:{value:null}, tMask:{value:null}, tPit:{value:null}, uView:{value:new THREE.Vector2(1,1)}, uImg:{value:new THREE.Vector2(16,9)},
-    uPan:{value:.5}, uPanY:{value:.52}, uT:{value:0}, uEve:{value:0}, uMix:{value:0}, uLate:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
+    uPan:{value:.5}, uPanY:{value:.52}, uT:{value:0}, uEve:{value:0}, uMix:{value:0}, uLate:{value:0},uNatt:{value:0}, uRain:{value:0}, uHor:{value:.5}, uWind:{value:1}, uFire:{value:new THREE.Vector3(.5,.85,.12)},
     uSun:{value:new THREE.Vector2(.5,.4)}, uToon:{value:1}, tPhoto2:{value:null}, uFlip:{value:0}, uHasPit:{value:0}, uSunOn:{value:0}, uPitA:{value:395/611} };
   const mat=new THREE.ShaderMaterial({ vertexShader:VS, fragmentShader:FS, uniforms:U, depthTest:false, depthWrite:false });
   const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat); q.frustumCulled=false; scene.add(q);
@@ -144,8 +147,8 @@ export function makeFotoLager(renderer,bat='kajak'){ const MAPP='foto/lager2/'; 
   }
   return {
     FOTON, load, get info(){return INFO;}, get cur(){return cur;}, get ready(){return ready;}, U, get djup(){ return cur&&cache[cur.id+bat]?.djup||null; }, MAPP,
-    render(dt,{eve=0,rain=0,wind=1,a='guld',b='bla',mix=0,late=0}={}){ const C=cur&&cache[cur.id+bat]; if(C){ const A=C.tex[a]||C.tex.guld, B=C.tex[b]||C.tex.bla||A; U.tPhoto.value=A; U.tPhoto2.value=B; }
-      U.uMix.value=mix; U.uLate.value+=(late-U.uLate.value)*Math.min(1,dt*3); U.uT.value+=dt; U.uEve.value+=(eve-U.uEve.value)*Math.min(1,dt*3); U.uRain.value=rain; U.uWind.value=wind;
+    render(dt,{eve=0,rain=0,wind=1,a='guld',b='bla',mix=0,late=0,natt=0}={}){ const C=cur&&cache[cur.id+bat]; if(C){ const A=C.tex[a]||C.tex.guld, B=C.tex[b]||C.tex.bla||A; U.tPhoto.value=A; U.tPhoto2.value=B; }
+      U.uMix.value=mix; U.uLate.value+=(late-U.uLate.value)*Math.min(1,dt*3); U.uNatt.value+=(natt-U.uNatt.value)*Math.min(1,dt*3); U.uT.value+=dt; U.uEve.value+=(eve-U.uEve.value)*Math.min(1,dt*3); U.uRain.value=rain; U.uWind.value=wind;
       const s=renderer.getSize(new THREE.Vector2()); U.uView.value.copy(s); renderer.render(scene,cam); },
     pan(dx){ U.uPan.value=Math.min(1,Math.max(0,U.uPan.value+dx)); }
   };

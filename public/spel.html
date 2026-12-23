@@ -430,7 +430,7 @@ function terrainMaterial(tex){
   };
   return mat;
 }
-const SEAS=[1,1,1,.6,.1,0,0,0,.15,.5,.9,1], U={time:{value:0}}, SEASON={value:SEAS[(cfg.date?new Date(cfg.date+'T12:00'):new Date()).getMonth()]}; const HOLE={value:new THREE.Vector4(0,0,-9,0)};
+const SEAS=[1,1,1,.6,.1,0,0,0,.15,.5,.9,1], U={time:{value:0}}, SEASON={value:SEAS[(cfg.date?new Date(cfg.date+'T12:00'):new Date()).getMonth()]}; const HOLE={value:new THREE.Vector4(0,0,-9,0)}, RUTTHAL={value:new THREE.Vector4(0,0,-9,0)}, RUTTMATT={value:new THREE.Vector3(2.45,.47,2.3)};
 
 // Vattenytans höjd. Höjddatan är ojämn där broar, hus och båtar stört mätningen, och visar botten i stället för ytan ute i havet.
 // Öppet vatten blir därför helt plant, sund och åmynningar följer med, och bara riktiga älvar lutar.
@@ -923,9 +923,9 @@ function ribbon(points,width,color,opacity){
     pos.push(p.x+nx,p.y,p.z+nz, p.x-nx,p.y,p.z-nz); if(i) idx.push(2*i-2,2*i-1,2*i, 2*i-1,2*i+1,2*i); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx);
   const m=new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
-  m.onBeforeCompile=sh=>{ sh.uniforms.uHole=HOLE;   // rutten syns inte inne i kanoten
+  m.onBeforeCompile=sh=>{ sh.uniforms.uHole=RUTTHAL; sh.uniforms.uMatt=RUTTMATT;   // rutten ritas inte ovanpå båten eller brädan
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vHW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHW=(modelMatrix*vec4(transformed,1.)).xz;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 uHole; varying vec2 vHW;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uHole.z>-2.){ vec2 dd=vHW-uHole.xy; float cz=cos(uHole.z), sz=sin(uHole.z); float lx=dd.x*cz-dd.y*sz, lz=dd.x*sz+dd.y*cz; float u=abs(lx)/2.45; if(u<1. && abs(lz)<.47*pow(max(0.,1.-pow(u,2.3)),.62)) discard; }'); };
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 uHole; uniform vec3 uMatt; varying vec2 vHW;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uHole.z>-2.){ vec2 dd=vHW-uHole.xy; float cz=cos(uHole.z), sz=sin(uHole.z); float lx=dd.x*cz-dd.y*sz, lz=dd.x*sz+dd.y*cz; float u=abs(lx)/uMatt.x; if(u<1. && abs(lz)<uMatt.y*pow(max(0.,1.-pow(u,uMatt.z)),.62)) discard; }'); };
   return new THREE.Mesh(g,m);
 }
 
@@ -1341,6 +1341,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   let buddy=null;
   if(CRAFT==='kanot' && boat.userData.gl){ const KP0=person(FIGURER()[1]); buddy=new THREE.Group(); buddy.userData={gl:true,inner:boat.userData.inner,person:KP0}; if(KP0){ boat.userData.inner.add(KP0.root); seatIn(KP0,'kanot',true); } }
   else buddy=glBoat(CRAFT,FIGURER()[1],CRAFT==='sup'?'#e0703a':'#3f8f4f'); if(!buddy){ buddy=mkBoat('#e8e3d6'); if(CRAFT!=='sup') buddy.children[0].material=new THREE.MeshStandardMaterial({color:'#3f8f4f',roughness:.45}); } scene.add(buddy); const wakeB=wakeMesh(CRAFT); scene.add(wakeB);
+  if(CRAFT!=='kanot') RUTTMATT.value.set(...(CRAFT==='sup'?[1.85,.47,5]:[2.7,.36,2.1]));
   const MP=boat.userData.person, KP=buddy.userData.person; window.__MP=MP;
   const totM=level.curve.getLength(), totKm=totM/1000, dayKm=SPEED*HOURS;
 
@@ -1433,10 +1434,10 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   function fotoMode(on){ if(!on) livSlut(); fotoOn=on; document.body.classList.toggle('foto',on); $('f3d').textContent=on?'3D':'Foto'; $('fPrev').hidden=$('fNext').hidden=true; $('fName').hidden=!on; if(FX.cup) FX.cup.visible=!on&&mode==='camp'; } const YAWH=window.YAWH??.08;
   let baseDate; const setBaseDate=()=>{ const d=cfg.date? new Date(cfg.date+'T00:00') : new Date(); d.setHours(0,0,0,0); baseDate=d; }; setBaseDate();
   function campDate(day,hour){ const d=new Date(baseDate.getTime()+day*864e5); d.setHours(0,0,0,0); return new Date(d.getTime()+hour*36e5); }
-  // dygnet vid lägret: från morgonen till ett par timmar efter solnedgången
+  // dygnet vid lägret: från morgonen till sen kväll, även på vintern när solen går ner tidigt
   const hrs=d=>d.getHours()+d.getMinutes()/60;
   function dayRange(){ const st=CAMP&&CAMP.sun; const sr=st&&st.rise?hrs(st.rise):3.5, ss=st&&st.set?hrs(st.set):22.5;
-    return {sr,ss,a:Math.max(4,Math.min(6,sr-.5)),b:Math.min(26,ss+2.2)}; }
+    return {sr,ss,a:Math.max(4,Math.min(6,sr-.5)),b:Math.min(26,Math.max(23,ss+2.2))}; }
   function campHour(){ const v=+$('tSlider').value/1000, r=dayRange(); return r.a+v*(r.b-r.a); }
   function sliderAt(h){ const r=dayRange(); return Math.round(Math.max(0,Math.min(1,(h-r.a)/(r.b-r.a)))*1000); }
   // vilka två renderingar som ska blandas vid en viss tid, och hur mörkt det är
@@ -1538,7 +1539,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     const B1=place(boat,t,0,.14);   // båten ligger på linjen, med bara en antydan till slingring
     const wy1=terrainY(B1.x,B1.z); boat.position.set(B1.x,wy1-.012+Math.sin(tt*1.7)*.012,B1.z);
     { const U1=wakeA.userData.u; U1.uT.value=tt; U1.uSpd.value+=((moving?1:0)-U1.uSpd.value)*Math.min(1,dt*1.5); wakeA.position.set(B1.x,wy1+.015,B1.z); wakeA.rotation.y=B1.hd; wakeA.visible=mode==='boat'; }
-    const heading=B1.hd+(moving?Math.sin(tt*(CRAFT==='sup'?4.2:4.2))*.035:0); if(CRAFT==='kanot') HOLE.value.set(B1.x,B1.z,mode==='boat'?heading:-9,0); boat.rotation.set(Math.sin(tt*1.3)*.02+(moving?Math.sin(tt*4.2)*.02:0),heading,Math.sin(tt*2.1)*.006+(moving?Math.sin(tt*3.2)*.004:0));
+    const heading=B1.hd+(moving?Math.sin(tt*(CRAFT==='sup'?4.2:4.2))*.035:0); if(CRAFT==='kanot') HOLE.value.set(B1.x,B1.z,mode==='boat'?heading:-9,0); RUTTHAL.value.set(B1.x,B1.z,mode==='boat'?heading:-9,0); boat.rotation.set(Math.sin(tt*1.3)*.02+(moving?Math.sin(tt*4.2)*.02:0),heading,Math.sin(tt*2.1)*.006+(moving?Math.sin(tt*3.2)*.004:0));
     if(MP&&!(LIV&&LIV.aktiv)){ MP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); if(KP) KP.mixer.update(dt*(mode==='walk'?1:(moving?Math.min(2.5,.8+SPEEDS[speedI]*.004):.25))); }
     else if(!MP){ animatePaddler(boat,tt,moving); boat.userData.P.visible=mode==='boat'; }
     { const tb=Math.min(1,t+9/totM), pb=level.curve.getPointAt(tb), tb2=level.curve.getTangentAt(tb), side=new THREE.Vector3(-tb2.z,0,tb2.x).multiplyScalar(4.5);
@@ -1626,7 +1627,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     if(wx){ const txt=`${Math.round(wx.t)}° · ${Vader.r1(wx.w)} m/s ${Vader.compass(wx.dir)}${wx.p>0.05?' · regn':DIM.f>.45?' · dimma':DIM.m>.4?' · dis över vattnet':''}`; if(txt!==lastWxTxt){ $('hWx').textContent=txt+' · Open-Meteo'; $('hWx').classList.toggle('warn',wx.w>=8||wx.g>=12); lastWxTxt=txt; } }
     if(mode==='boat') drawMini(p,tan);
     if(campLook && fotoOn && FOTO && FOTO.ready){ const sh=CAMP.sun&&CAMP.sun.set? CAMP.sun.set.getHours()+CAMP.sun.set.getMinutes()/60 : 22;
-      const LK=dayLook(hour); livSync(); FOTO.render(dt,{...LK, rain: FOTO.cur.mood==='regn'? 1 : rainAmt(wx), wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); if(LIV) LIV.render(renderer,dt,LK); }
+      /* natt: först när solen står djupt under horisonten, så sommarnatten förblir ljus */ const LK=dayLook(hour); LK.natt=THREE.MathUtils.smoothstep(-TRUESUN.y,.11,.25); livSync(); FOTO.render(dt,{...LK, rain: FOTO.cur.mood==='regn'? 1 : rainAmt(wx), wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); if(LIV) LIV.render(renderer,dt,LK); }
     else if(campLook && FX.comp) FX.comp.render(); else { if(window.__cv){ cam.position.set(...window.__cv[0]); cam.lookAt(...window.__cv[1]); cam.updateMatrixWorld(); } if(GFX&&GL.wn&&!campLook&&!GFX.trasig&&!GFX.latt){ try{ SKYU.lin.value=1; const u=GFX.U; u.karta.value=overview?1:0; strandSyns(); { const sm=renderer.shadowMap; sm.autoUpdate=GFX.niva>1; if(GFX.niva<2&&(overview||!(GFX.takt()&1)||!GFX.skugga)){ sm.needsUpdate=true; GFX.skugga=1; } } if(overview) u.reflOn.value=0; else GFX.spegla(renderer,scene,cam,vattenY,[rib,ribFar,wakeA,wakeB,rain,...PINS,...veils.alla||[]]);
           GFX.rita(renderer,scene,cam,{exp:GFX.exp||1.05,dis:overview?0:.00011*(1+(wx?wx.c*.8:0)),natt:GFX.natt||0,hor:SKY.hor,glod:.10+DIM.f*.06}); GFX.mat(dt); }catch(e){ console.warn('grafik av',e); GFX.trasig=true; renderer.setRenderTarget(null); SKYU.lin.value=0; } } else { if(GFX){ SKYU.lin.value=0; GFX.U.reflOn.value=0; } renderer.render(scene,cam); } }
     requestAnimationFrame(loop);

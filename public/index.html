@@ -220,6 +220,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
 <script src="vader.js"></script>
 <script src="sol.js"></script>
 <script src="hinder.js"></script>
+<script src="vattna.js"></script>
 <script src="service.js"></script>
 <script>
 {
@@ -314,8 +315,8 @@ const LAYERS = [
     new UnderLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'under',keepBuffer:3,updateWhenZooming:false}),
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,pane:'namn',updateWhenZooming:false})
   ])},
-  {name:'Karta', l:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap-bidragsgivare'})},
-  {name:'Terräng', l:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap, SRTM, © OpenTopoMap'})},
+  {name:'Karta', l:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:''})},
+  {name:'Terräng', l:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'SRTM, © OpenTopoMap'})},
   {name:'Offlinekarta', l:null},
 ];
 // underlaget behövs bara medan man rör sig: göm det när de skarpa bitarna är på plats, så syns inga fogar
@@ -340,7 +341,7 @@ const OffLayer=L.GridLayer.extend({ createTile(co,done){ const c=document.create
     lbl('water_name','#2f6f9f'); if(co.z>=11) lbl('place','#333');
     done(null,c); }).catch(()=>done(null,c));
   return c; } });
-LAYERS[3].l=new OffLayer({maxZoom:19,attribution:'© OpenStreetMap-bidragsgivare, OpenFreeMap'});
+LAYERS[3].l=new OffLayer({maxZoom:19,attribution:'OpenFreeMap'});
 let li = 0; LAYERS[0].l.addTo(map);
 
 const icon = (cls,txt='',s=26) => L.divIcon({className:'',html:`<div class="pin ${cls}" style="width:${s}px;height:${s}px">${txt}</div>`,iconSize:[s,s],iconAnchor:[s/2,s/2]});
@@ -574,10 +575,10 @@ async function poiFromTiles(){
 map.createPane('land'); map.getPane('land').style.zIndex=420; map.getPane('land').style.pointerEvents='none'; const landR=L.svg({pane:'land'});
 let LAND=null, landKey='', landT; const gLand=L.layerGroup().addTo(map), waterTiles=new Map();
 function waterTile(x,y){ const k=x+'/'+y; if(waterTiles.has(k)) return waterTiles.get(k);
-  const pr=(async()=>{ await ensureVT(); const r=await fetch(TILEURL.replace('{z}',14).replace('{x}',x).replace('{y}',y)); if(!r.ok) throw 0; const vl=new VT.VectorTile(new VT.Pbf(await r.arrayBuffer())).layers, polys=[], lines=[];
+  const pr=(async()=>{ await ensureVT(); const r=await fetch(TILEURL.replace('{z}',14).replace('{x}',x).replace('{y}',y)); if(!r.ok) throw 0; const vl=new VT.VectorTile(new VT.Pbf(await r.arrayBuffer())).layers, polys=[], lines=[], sma=[];
     const Lw=vl.water; if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3||/pool/.test(f.properties.class||'')) continue; polys.push(f.loadGeometry().map(g=>g.map(q=>[q.x/Lw.extent,q.y/Lw.extent]))); }
-    const Lr=vl.waterway; if(Lr) for(let i=0;i<Lr.length;i++){ const f=Lr.feature(i); if(f.type!==2||/ditch|drain/.test(f.properties.class||'')||f.properties.brunnel==='tunnel') continue; for(const g of f.loadGeometry()) lines.push(g.map(q=>[q.x/Lr.extent,q.y/Lr.extent])); }
-    return {polys,lines}; })().catch(()=>{ waterTiles.delete(k); return null; });
+    const Lr=vl.waterway; if(Lr) for(let i=0;i<Lr.length;i++){ const f=Lr.feature(i); if(f.type!==2||/ditch|drain/.test(f.properties.class||'')||f.properties.brunnel==='tunnel') continue; for(const g of f.loadGeometry()){ lines.push(g.map(q=>[q.x/Lr.extent,q.y/Lr.extent])); sma.push(/stream/.test(f.properties.class||'')); } }
+    return {polys,lines,sma}; })().catch(()=>{ waterTiles.delete(k); return null; });
   waterTiles.set(k,pr); return pr; }
 function onWater(t,u,v,tol){ for(const p of t.polys){ let c=false; for(const r of p) if(skInRing(r,u,v)) c=!c; if(c) return true; }
   for(const g of t.lines) for(let i=1;i<g.length;i++){ const [ax,ay]=g[i-1],[bx,by]=g[i], dx=bx-ax, dy=by-ay, q=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy||1))); if(Math.hypot(u-ax-q*dx,v-ay-q*dy)<tol) return true; }
@@ -596,8 +597,11 @@ async function landCheck(){ const key=JSON.stringify(S.pts); if(key===landKey) r
   gLand.clearLayers(); for(const [f,t] of LAND.runs){ const q=[at(P,C,f)]; C.forEach((c,i)=>{ if(c>f&&c<t) q.push(P[i]); }); q.push(at(P,C,t));
     L.polyline(q,{color:'#111',weight:8,opacity:.9,interactive:false,pane:'land',renderer:landR}).addTo(gLand); L.polyline(q,{color:'#ffd21f',weight:5,dashArray:'9 8',lineCap:'butt',interactive:false,pane:'land',renderer:landR}).addTo(gLand); }
   if(lastR) panels(lastR); }
+let vattnar=false;
+async function vattnaRutten(P){ if(vattnar) return false; vattnar=true; flash('Letar väg genom vattnet…'); try{ const R=await Vattna.vattna(P||S.pts,waterTile); if(!P) snap(); S.pts=R.pts; update(); flash(R.ok?'Klart. Linjen följer vattnet. Ångra med ↶':'En del av rutten saknar vattenväg och är kvar som den var'); return R.ok; }catch(e){ flash('Kunde inte läsa vattnet just nu. Försök igen'); return false; } finally{ vattnar=false; } }
+document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-vattna]')) vattnaRutten(); });
 function landTxt(){ if(!LAND) return ''; const R2=LAND.runs, sum=R2.reduce((x,[f,t])=>x+t-f,0);
-  let h=''; if(R2.length) h+=`<span class="hchk r">⚠️ Rutten går över land på ${R2.length} ${R2.length>1?'ställen':'ställe'}, totalt ${sum<1?Math.round(sum*100)*10+' m':fmtKm(sum)}. ${R2.length>1?'De är gulsvarta':'Det är gulsvart'} på kartan. Lägg fler punkter så att linjen följer vattnet, om ni inte tänker bära båtarna där.<br>${R2.slice(0,6).map(([f,t],i)=>`<a href="#" data-land="${i}" style="display:inline-block;padding:5px 10px 5px 0;font-weight:700">Vid ${fmtKm(f)}</a>`).join('')}</span>`;
+  let h=''; if(R2.length) h+=`<span class="hchk r">⚠️ Rutten går över land på ${R2.length} ${R2.length>1?'ställen':'ställe'}, totalt ${sum<1?Math.round(sum*100)*10+' m':fmtKm(sum)}. ${R2.length>1?'De är gulsvarta':'Det är gulsvart'} på kartan. Lägg fler punkter så att linjen följer vattnet, om ni inte tänker bära båtarna där.<br>${R2.slice(0,6).map(([f,t],i)=>`<a href="#" data-land="${i}" style="display:inline-block;padding:5px 10px 5px 0;font-weight:700">Vid ${fmtKm(f)}</a>`).join('')}<br><button class="btn" style="margin-top:8px" data-vattna>Lägg linjen i vattnet</button></span>`;
   if(LAND.miss>.02) h+='<span class="hchk">⚪ Hela rutten kunde inte jämföras med vattnet – ingen täckning just nu.</span>'; return h; }
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-land]'); if(!a||!LAND) return; e.preventDefault(); const r=LAND.runs[+a.dataset.land]; if(!r) return; const C=cum(S.pts);
   if(innerWidth<900) $('sheet').classList.add('min'); map.fitBounds([at(S.pts,C,r[0]),at(S.pts,C,r[1])],{padding:[90,90],maxZoom:16}); });
@@ -695,7 +699,7 @@ async function drawSkydd(){ if(!skyddOn||map.getZoom()<10){ gSkydd.clearLayers()
     else st={color:'#3fbf6b',weight:1.3,opacity:.85,dashArray:'6 5',fill:false};
     const per=bans.length? (bans[0].fran?`${pd(bans[0].fran)}–${pd(bans[0].till)}`:'hela året'):'';
     L.polygon(lat,{...st,renderer:skR,interactive:true}).bindPopup(`<b>${esc(o.n)}</b><br><small>${esc(o.t)}</small>${bans.length?`<span class="hchk ${banOn(bans[0],date)===false?'y':'r'}">Tillträdesförbud ${per}${bans[0].sub?' ('+esc(bans[0].sub.toLowerCase())+')':''}${/Djur/.test(o.t)?'':' i delar av området'}${date?(banOn(bans[0],date)===false?' – gäller inte ert datum.':' – gäller ert datum!'):'.'}</span>`:'<span class="hchk g">Ni får paddla här. Kolla reservatets regler för tält och eld.</span>'}`).addTo(gSkydd); } }
-map.attributionControl.addAttribution('Skyddad natur: Naturvårdsverket');
+map.attributionControl.addAttribution('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, Skyddad natur: Naturvårdsverket');
 map.on('moveend',()=>{ clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(()=>{}),300); });
 $('tSkydd').onclick=()=>{ skyddOn=!skyddOn; $('tSkydd').classList.toggle('on',skyddOn); drawSkydd().catch(()=>{});
   flash(skyddOn?(map.getZoom()<10?'Zooma in för att se skyddad natur':'Streckat grönt: reservat · rött: fågelöar med förbud ert datum'):'Skyddad natur dold'); };
@@ -1211,7 +1215,7 @@ if(!openShared() && saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny 
 if(S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false});
 let touched=/^#(at|lake)=/.test(location.hash); for(const ev of ['pointerdown','wheel']) $('map').addEventListener(ev,()=>{ touched=true; },{once:true,passive:true});
 addEventListener('load',()=>setTimeout(()=>{ map.invalidateSize({pan:false}); if(!touched&&S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false}); },350));
-FORE={map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,flash,setMode,blank,FITP,get S(){return S},set S(v){S=v},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
+FORE={map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,flash,setMode,blank,FITP,vattnaRutten,waterTile,get S(){return S},set S(v){S=v},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
 update(); tripsList();
 }
 </script>

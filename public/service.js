@@ -44,7 +44,7 @@ const RUTA = { h: [.2, .1], p: [.04, .02] }, cell = new Map(), lager = L.layerGr
 let ko = Promise.resolve();   // en ruta i taget, så att OpenStreetMaps servrar inte belastas
 function hamta(k, x, y) { const id = k + x + ',' + y, h = cell.get(id); if (h && !(h.fel && Date.now() - h.fel > 60000)) return h.pr;
   const o = { data: null, fel: 0 }; cell.set(id, o);
-  o.pr = ko = ko.catch(() => {}).then(async () => { try { const r = await fetch(`/api/service?k=${k}&c=${x},${y}`); const j = r.ok && await r.json(); if (!Array.isArray(j)) throw 0; o.data = j; } catch (e) { o.fel = Date.now(); } });
+  o.pr = ko = ko.catch(() => {}).then(async () => { try { const r = await fetch(`/api/service?v=2&k=${k}&c=${x},${y}`); const j = r.ok && await r.json(); if (!Array.isArray(j)) throw 0; o.data = j; } catch (e) { o.fel = Date.now(); } });
   return o.pr; }
 function rutor(k, b, max) { const [dx, dy] = RUTA[k], c = [(b.w + b.e) / 2 / dx - .5, (b.s + b.n) / 2 / dy - .5], ut = [];
   for (let x = Math.floor(b.w / dx + 1e-9); x <= Math.floor(b.e / dx); x++) for (let y = Math.floor(b.s / dy + 1e-9); y <= Math.floor(b.n / dy); y++) ut.push([x, y]);
@@ -62,7 +62,7 @@ const LANG = /\b(24|48|72|96)\s*(h|t|tim|hour)|\/\s*(day|dag|dygn|24)|dygn|day|w
 function maxTim(s) { const q = /^\s*(\d+(?:[.,]\d+)?)\s*(min|m\b|h|t|d|day|dag|week|vecka)/i.exec(s || ''); if (!q) return null; const n = +q[1].replace(',', '.'), e = q[2].toLowerCase(); return /^m/.test(e) ? n / 60 : /^[ht]/.test(e) ? n : /^d/.test(e) ? n * 24 : n * 168; }
 function park(b) { const ut = [], f = new Set();
   for (const [id, c] of cell) if (id[0] === 'p' && c.data) for (const o of c.data) { const n = o.p.join(); if (f.has(n) || !i(o.p, b)) continue; f.add(n); ut.push({ ...o }); }
-  for (const o of plattP.values()) if (i(o.p, b) && !ut.some(q => m(q.p, o.p) < 45)) ut.push({ ...o });
+  for (const o of plattP.values()) if (i(o.p, b) && !(cell.get('p' + Math.floor(o.p[1] / .04) + ',' + Math.floor(o.p[0] / .02)) || {}).data && !ut.some(q => m(q.p, o.p) < 45)) ut.push({ ...o, okand: 1 });
   for (const q of PINFO) { let tr = 0; for (const o of ut) if (m(q.p, o.p) < q.r && o.f !== 'no' && !/europark/i.test(o.op || '')) { tr = 1; o.txt = q.txt; o.pris = o.pris || q.pris; o.w = o.w || q.w; o.f = o.f || q.f; o.zon = o.zon || q.zon; if (q.n) o.n = o.n || q.n; if (q.ny) break; } if (!tr && q.ny && i(q.p, b)) ut.push({ ...q }); }
   for (const o of ut) { o.kat = 'p'; const t = maxTim(o.max); o.kort = t !== null && t < 24; o.lang = !o.kort && ((t !== null && t >= 24) || LANG.test(o.pris || '')); if (/^\d+$/.test(o.n || '')) { o.zon = o.zon || o.n; o.n = ''; } }
   return ut; }
@@ -84,7 +84,7 @@ const namn = o => o.n || (o.kat === 'p' ? (o.hus ? 'Parkeringshus' : 'Parkering'
 const typ = o => o.typ === 'k' ? 'Paddelklubb. Fråga om de hyr ut.' : o.typ === 'b' ? 'Butik med paddelutrustning' : 'Hyr: ' + ([...(o.v || []), ...(o.extra ? [o.extra] : [])].join(', ') || 'båtar, kolla vilka');
 const se = p => p[0] > 55 && p[0] < 69.2 && p[1] > 10.5 && p[1] < 20.2;
 function pop(o) { const t = o.kat === 'u' ? `<b>${esc(namn(o))}</b><br>${esc(typ(o))}${o.o ? '<br>Öppet: ' + tid(o.o) : ''}${o.info ? `<br><small>${esc(o.info)}</small>` : ''}${o.ung ? '<br><small>Platsen är ungefärlig.</small>' : ''}`
-    : o.kat === 'h' ? `<b>${esc(o.n)}</b><br>${o.sort}` : `<b>${esc(namn(o))}</b>${pRad(o) ? '<br>' + pRad(o) : ''}${o.pr ? '<br>Pendlarparkering' : ''}${o.txt ? `<br><small>${esc(o.txt)}</small>` : ''}<p class="note" style="margin:6px 0 0">${o.lang ? 'Priset gäller hela dygn, men läs skylten för längsta tid.' : o.kort ? 'För kort tid för en tur med övernattning.' : 'Kartan vet inte hur länge man får stå. Läs skylten' + (se(o.p) ? ': på gatan gäller högst 24 timmar på vardagar om inget annat står.' : ' innan ni lämnar bilen över natten.')}</p>`;
+    : o.kat === 'h' ? `<b>${esc(o.n)}</b><br>${o.sort}` : `<b>${esc(namn(o))}</b>${pRad(o) ? '<br>' + pRad(o) : ''}${o.pr ? '<br>Pendlarparkering' : ''}${o.txt ? `<br><small>${esc(o.txt)}</small>` : ''}<p class="note" style="margin:6px 0 0">${o.lang ? 'Priset gäller hela dygn, men läs skylten för längsta tid.' : o.kort ? 'För kort tid för en tur med övernattning.' : o.okand && !o.txt ? 'Kartan vet inte om platsen är öppen för alla eller vad den kostar. Läs skylten.' : 'Kartan vet inte hur länge man får stå. Läs skylten' + (se(o.p) ? ': på gatan gäller högst 24 timmar på vardagar om inget annat står.' : ' innan ni lämnar bilen över natten.')}</p>`;
   const lk = [`<a href="${gnav(o.p)}" target="_blank" rel="noopener">Kör hit</a>`, ...(o.kat === 'h' ? [`<a href="${gmaps(o.p)}" target="_blank" rel="noopener">Google Maps</a>`] : [])]; if (o.w && /^https?:/.test(o.w)) lk.unshift(`<a href="${esc(o.w)}" target="_blank" rel="noopener">${esc(sida(o.w))}</a>`); if (o.tel) lk.push(`<a href="tel:${esc(o.tel.replace(/[^+\d]/g, ''))}">Ring</a>`);
   return t + `<div class="links">${lk.join('')}</div>` + (o.kat === 'p' ? `<button class="btn" style="margin-top:8px;width:100%" data-stall="${o.p}">Ställ bilen här</button>` : o.kat === 'u' && A.S.pts.length < 1 ? `<button class="btn" style="margin-top:8px;width:100%" data-borja="${o.p}">Börja rutten här</button>` : ''); }
 

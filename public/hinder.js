@@ -10,10 +10,10 @@ window.Hinder = (() => {
     dam:'Kliv av före dammen och bär runt på land.', weir:'Kliv av och bär runt. Fördämningar har farliga bakvatten.',
     waterfall:'Kliv av i god tid och bär runt.', lock_gate:'Slussa eller bär runt. Kolla öppettider.',
     rapids:'Bedöm forsen från land först. Bär runt om ni är osäkra.', hydro:'Kraftverk: kliv av i god tid och bär runt. Strömmen är farlig vid intag och utlopp.',
-    drop:'Troligen fors, fall eller damm. Kolla platsen i Google Earth och planera att bära runt.'
+    drop:'Det kan vara en fors, ett fall eller en damm, men också träd eller en bro som stör mätningen. Kolla platsen i Google Earth och på satellitbilden.'
   };
   // så nära linjen (km) räknas det som att rutten går genom hindret. Lite längre bort nämns det som "nära".
-  const NARA = { dam:.05, weir:.05, lock_gate:.05, waterfall:.08, rapids:.1, hydro:.1 }, BORT = .2;
+  const NARA = { dam:.05, weir:.05, lock_gate:.025, waterfall:.08, rapids:.1, hydro:.1 }, BORT = .2;
 
   // Ställen där det är stopp för paddlare. Linjen går tvärs över vattnet: korsar rutten den får man en varning.
   // Slussen: Länsstyrelsens föreskrift 01FS 2025:41 (avlyst 1 januari 2026 – 30 april 2027).

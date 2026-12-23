@@ -1,22 +1,19 @@
 // Hinder längs rutten: dammar, kraftverk, fall, forsar och slussar.
-// Två källor: OpenStreetMap (Overpass) och höjdskillnader i terrängdata längs vattnet.
+// Två källor som kontrolleras var för sig: OpenStreetMap (en egen fil som uppdateras varje vecka) och höjdskillnader i terrängdata längs vattnet.
 window.Hinder = (() => {
-  const R = 6371;
-  const rad = d => d*Math.PI/180;
-  const hav = (a,b) => { const dLa=rad(b[0]-a[0]), dLo=rad(b[1]-a[1]); const h=Math.sin(dLa/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
-  const cum = P => { const c=[0]; for(let i=1;i<P.length;i++) c.push(c[i-1]+hav(P[i-1],P[i])); return c; };
-  const at = (P,C,d) => { if(d<=0) return P[0]; const t0=C[C.length-1]; if(d>=t0) return P[P.length-1]; let i=1; while(C[i]<d) i++; const t=(d-C[i-1])/(C[i]-C[i-1]||1); return [P[i-1][0]+(P[i][0]-P[i-1][0])*t, P[i-1][1]+(P[i][1]-P[i-1][1])*t]; };
-  function nearest(P,C,p){ let best=1e9,km=0; for(let i=1;i<P.length;i++) for(let k=0;k<=12;k++){ const d=C[i-1]+(C[i]-C[i-1])*k/12, q=at(P,C,d), x=hav(q,p); if(x<best){best=x;km=d;} } return {km,off:best}; }
-
+  const { hav, cum, at, avkoda } = Flyt, rad = d => d*Math.PI/180;
+  const SORT = ['dam','weir','waterfall','lock_gate','rapids','hydro'];
   const KIND = {
     dam:'Damm', weir:'Fördämning', waterfall:'Vattenfall', lock_gate:'Sluss', rapids:'Fors', hydro:'Kraftverk', drop:'Höjdskillnad', stopp:'Stopp'
   };
   const ADVICE = {
-    dam:'Kliv av före dammen och bär runt på land.', weir:'Kliv av och bär runt – fördämningar har farliga bakvatten.',
-    waterfall:'Kliv av i god tid och bär runt.', lock_gate:'Slussa eller bär runt – kolla öppettider.',
-    rapids:'Bedöm forsen från land först. Bär runt om ni är osäkra.', hydro:'Kraftverk: kliv av i god tid och bär runt – farlig ström vid intag och utlopp.',
+    dam:'Kliv av före dammen och bär runt på land.', weir:'Kliv av och bär runt. Fördämningar har farliga bakvatten.',
+    waterfall:'Kliv av i god tid och bär runt.', lock_gate:'Slussa eller bär runt. Kolla öppettider.',
+    rapids:'Bedöm forsen från land först. Bär runt om ni är osäkra.', hydro:'Kraftverk: kliv av i god tid och bär runt. Strömmen är farlig vid intag och utlopp.',
     drop:'Troligen fors, fall eller damm. Kolla platsen i Google Earth och planera att bära runt.'
   };
+  // så nära linjen (km) räknas det som att rutten går genom hindret. Lite längre bort nämns det som "nära".
+  const NARA = { dam:.05, weir:.05, lock_gate:.05, waterfall:.08, rapids:.1, hydro:.1 }, BORT = .2;
 
   // Ställen där det är stopp för paddlare. Linjen går tvärs över vattnet: korsar rutten den får man en varning.
   // Slussen: Länsstyrelsens föreskrift 01FS 2025:41 (avlyst 1 januari 2026 – 30 april 2027).
@@ -31,44 +28,64 @@ window.Hinder = (() => {
     return ut;
   }
 
-  async function osm(P){
-    const la=P.map(p=>p[0]), lo=P.map(p=>p[1]), pad=.01;
-    const bb=[Math.min(...la)-pad,Math.min(...lo)-pad*1.8,Math.max(...la)+pad,Math.max(...lo)+pad*1.8].map(v=>v.toFixed(4)).join(',');
-    const q=`[out:json][timeout:25];(nwr["waterway"~"^(dam|weir|waterfall|lock_gate|rapids)$"](${bb});nwr["whitewater"](${bb});nwr["power"~"^(plant|generator)$"]["plant:source"="hydro"](${bb});nwr["power"="generator"]["generator:source"="hydro"](${bb});nwr["man_made"="dam"](${bb}););out center tags;`;
-    for(const u of ['https://overpass-api.de/api/interpreter?data=','https://overpass.kumi.systems/api/interpreter?data=','/api/osm?q=']){
-      try{ const j=await (await fetch(u+encodeURIComponent(q))).json(); if(!j.elements) continue;
-        return j.elements.map(e=>{ const t=e.tags||{}; const p=[e.lat??e.center?.lat, e.lon??e.center?.lon]; if(!p[0]) return null;
-          const kind = t.power ? 'hydro' : t.whitewater ? 'rapids' : (t.waterway||t.man_made==='dam'&&'dam'||'dam');
-          return {kind, p, name:t.name||'', src:'osm'}; }).filter(Boolean);
-      }catch(e){}
-    }
-    return null;
+  // ---------- OpenStreetMap ----------
+  let fil=null; const lasFil=()=>fil=fil||fetch('/data/hinder.json').then(r=>{ if(!r.ok||!/json/.test(r.headers.get('content-type')||'')) throw new Error('hinderfilen saknas'); return r.json(); }).catch(e=>{ console.warn('Hinder:',e.message); fil=null; return null; });
+  const rutCache=new Map();
+  async function ruta(k){ if(rutCache.has(k)) return rutCache.get(k); const r=await fetch('/api/hinder?c='+k); if(!r.ok) throw new Error('hinder '+r.status); const j=await r.json(); if(!Array.isArray(j)) throw new Error('hinder'); rutCache.set(k,j); return j; }
+  async function direkt(ks){ // reserv: fråga OpenStreetMap direkt från telefonen, en gång för hela området
+    const xs=ks.map(k=>k.split(',').map(Number)), b=[Math.min(...xs.map(q=>q[1]))*.15,Math.min(...xs.map(q=>q[0]))*.25,(Math.max(...xs.map(q=>q[1]))+1)*.15,(Math.max(...xs.map(q=>q[0]))+1)*.25];
+    const H=await import('/hinderrad.js'), r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(H.fraga(b)),{signal:AbortSignal.timeout?AbortSignal.timeout(28000):undefined}); if(!r.ok) throw new Error('overpass '+r.status); const j=await r.json(); if(!j.elements||/error|timed out/i.test(j.remark||'')) throw new Error('overpass'); return H.urOverpass(j); }
+  // alla ställen där rutten passerar en damm- eller forslinje: korsning ger 0, annars kortaste avståndet
+  function traffar(P,C,D,max){
+    const kx=111.32*Math.cos(rad(D[0][0])), ky=111.2, o=D[0], xy=p=>[(p[1]-o[1])*kx,(p[0]-o[0])*ky], d=D.map(xy); let w=1e9,e=-1e9,s=1e9,n=-1e9; for(const [x,y] of d){ w=Math.min(w,x); e=Math.max(e,x); s=Math.min(s,y); n=Math.max(n,y); } w-=max; e+=max; s-=max; n+=max;
+    const ps=(p,a,b)=>{ const dx=b[0]-a[0], dy=b[1]-a[1], t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))); return [Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy),t]; };
+    const ut=[]; let q=xy(P[0]);
+    for(let i=1;i<P.length;i++){ const a=q, b=q=xy(P[i]); if(Math.max(a[0],b[0])<w||Math.min(a[0],b[0])>e||Math.max(a[1],b[1])<s||Math.min(a[1],b[1])>n) continue; let bd=1e9, bt=0;
+      for(let j=0;j<d.length;j++){ const [x,t]=ps(d[j],a,b); if(x<bd){ bd=x; bt=t; } if(j){ const c=d[j-1], f=d[j], X=(u,v,z)=>(v[0]-u[0])*(z[1]-u[1])-(v[1]-u[1])*(z[0]-u[0]), g=X(c,f,a), h=X(c,f,b); if((g>0)!==(h>0)&&(X(a,b,c)>0)!==(X(a,b,f)>0)){ bd=0; bt=g/(g-h); break; }
+          const [x1]=ps(a,c,f), [x2]=ps(b,c,f); if(x1<bd){ bd=x1; bt=0; } if(x2<bd){ bd=x2; bt=1; } } }
+      if(bd<=max) ut.push({km:C[i-1]+(C[i]-C[i-1])*bt,off:bd}); }
+    // samma passage ger flera träffar i rad: behåll den närmaste. Passerar rutten stället igen på hemvägen räknas det en gång till.
+    const g=[]; for(const t of ut.sort((a,b)=>a.km-b.km)){ const f=g[g.length-1]; if(f&&t.km-f.slut<.5){ f.slut=t.km; if(t.off<f.off){ f.off=t.off; f.km=t.km; } } else g.push({...t,slut:t.km}); } return g; }
+  // bara första punkten i en kodad linje, så att tusentals rader går snabbt att sålla
+  const forsta=s=>{ let i=0; const t=()=>{ let r=0,k=0,c; do{ c=s.charCodeAt(i++)-63; r|=(c&31)<<k; k+=5; }while(c>=32); return (r&1?~(r>>1):r>>1)/1e5; }; return [t(),t()]; };
+  async function osm(P,C){
+    await Flyt.laddaLander(); const F=await lasFil(), tot=C[C.length-1], ks=new Set(); let R=[], tackt=false;
+    if(F) R=R.concat(F.rader);
+    // delar av rutten som filen inte täcker hämtas ruta för ruta
+    for(let d=0; d<=tot; d+=Math.max(.5,tot/400)){ const p=at(P,C,d); if(F&&((F.sverige&&Flyt.land(p)==='Sverige')||(F.rutor||[]).some(b=>p[0]>=b[0]+.01&&p[0]<=b[2]-.01&&p[1]>=b[1]+.02&&p[1]<=b[3]-.02))){ tackt=true; continue; } ks.add(Math.floor(p[1]/.25)+','+Math.floor(p[0]/.15)); }
+    let status='ok'; const kvar=[...ks]; if(kvar.length>12){ kvar.length=12; status='delvis'; }
+    const fel=[]; for(const k of kvar){ if(fel.length>1){ fel.push(k); continue; } try{ R=R.concat(await ruta(k)); }catch(e){ fel.push(k); } }
+    if(fel.length) try{ R=R.concat(await direkt(fel)); }catch(e){ console.warn('Hinder:',e.message); status=tackt||fel.length<kvar.length?'delvis':'fel'; }
+    const la=P.map(p=>p[0]), lo=P.map(p=>p[1]), b=[Math.min(...la)-.04,Math.max(...la)+.04,Math.min(...lo)-.08,Math.max(...lo)+.08], ut=[], sett=new Set();
+    for(const [s,name,kod] of R){ const id=s+kod; if(sett.has(id)) continue; const f=forsta(kod); if(f[0]<b[0]||f[0]>b[1]||f[1]<b[2]||f[1]>b[3]) continue; sett.add(id);
+      const kind=SORT[s], D=avkoda(kod); for(const t of traffar(P,C,D,BORT)) ut.push({kind,name,p:t.off<.02?at(P,C,t.km):D[Math.floor(D.length/2)],km:t.km,off:t.off,nara:t.off>NARA[kind],src:'osm'}); }
+    return {list:ut,status,at:F&&!ks.size?F.at:null};
   }
 
-  // höjddata (Terrarium) längs rutten
+  // ---------- höjddata (Terrarium) längs rutten ----------
   async function drops(P,C){
     const z=13, n=2**z, tot=C[C.length-1], step=.03, samples=[];
     for(let d=0; d<=tot; d+=step) samples.push({d, p:at(P,C,d)});
     const tx=lon=>(lon+180)/360*n, ty=lat=>{ const r=rad(lat); return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n; };
     const tiles=new Map();
     for(const s of samples){ const k=Math.floor(tx(s.p[1]))+'/'+Math.floor(ty(s.p[0])); if(!tiles.has(k)) tiles.set(k,null); }
-    if(tiles.size>120) return [];
-    await Promise.all([...tiles.keys()].map(k=>new Promise(res=>{ const [x,y]=k.split('/'); const im=new Image(); im.crossOrigin='anonymous';
-      im.onload=()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0); tiles.set(k,g.getImageData(0,0,256,256).data); res(); };
-      im.onerror=()=>res(); im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; })));
+    if(tiles.size>120) return {list:[],ok:false};
+    await Promise.all([...tiles.keys()].map(k=>new Promise(res=>{ const [x,y]=k.split('/'); const im=new Image(); im.crossOrigin='anonymous'; const slut=setTimeout(res,20000);
+      im.onload=()=>{ clearTimeout(slut); const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0); tiles.set(k,g.getImageData(0,0,256,256).data); res(); };
+      im.onerror=()=>{ clearTimeout(slut); res(); }; im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; })));
+    const saknas=[...tiles.values()].filter(v=>!v).length;
     // vattenmask ur OpenStreetMap-plattor: höjdskillnader räknas bara där rutten går på vatten
     const WM=new Map(), HM=new Map();   // HM = bara hav: där är ytan alltid lika hög
     try{
-      const A=await import('/lib/vt.js'), B={default:A.Pbf};
-      const url=(await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+      await Flyt.vt(); const VT=Flyt.VT;
       await Promise.all([...tiles.keys()].map(async k=>{ const [x,y]=k.split('/'); try{
-        const vt=new A.VectorTile(new B.default(await (await fetch(url.replace('{z}',z).replace('{x}',x).replace('{y}',y))).arrayBuffer()));
+        const vt=new VT.VectorTile(new VT.Pbf(await (await fetch(Flyt.plattUrl(z,x,y))).arrayBuffer()));
         const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle=g.strokeStyle='#fff'; g.lineWidth=3; g.lineCap='round';
         const Lw=vt.layers.water, yta=hav=>{ if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3||(hav&&f.properties.class!=='ocean')) continue; g.beginPath(); for(const r of f.loadGeometry()){ r.forEach((p,j)=>{ const X=p.x/Lw.extent*256, Y=p.y/Lw.extent*256; j?g.lineTo(X,Y):g.moveTo(X,Y); }); g.closePath(); } g.fill('evenodd'); } };
         yta(true); HM.set(k,g.getImageData(0,0,256,256).data); yta(false);
         const Ww=vt.layers.waterway; if(Ww) for(let i=0;i<Ww.length;i++){ const f=Ww.feature(i); for(const r of f.loadGeometry()){ g.beginPath(); r.forEach((p,j)=>{ const X=p.x/Ww.extent*256, Y=p.y/Ww.extent*256; j?g.lineTo(X,Y):g.moveTo(X,Y); }); g.stroke(); } }
         WM.set(k,g.getImageData(0,0,256,256).data); }catch(e){} }));
-    }catch(e){}
+    }catch(e){ console.warn('Hinder: vattnet kunde inte läsas',e); }
     const isW=(lat,lon,M=WM)=>{ if(!M.size) return true; const X=tx(lon), Y=ty(lat), d=M.get(Math.floor(X)+'/'+Math.floor(Y)); if(!d) return false; const px=Math.floor((X%1)*256), py=Math.floor((Y%1)*256);
       for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const qx=Math.min(255,Math.max(0,px+a)), qy=Math.min(255,Math.max(0,py+b)); if(d[(qy*256+qx)*4+3]>60) return true; } return false; };
     const H=(lat,lon)=>{ const X=tx(lon), Y=ty(lat), k=Math.floor(X)+'/'+Math.floor(Y), d=tiles.get(k); if(!d) return null; const px=Math.floor((X%1)*256), py=Math.floor((Y%1)*256), i=(py*256+px)*4; return d[i]*256+d[i+1]+d[i+2]/256-32768; };
@@ -101,22 +118,27 @@ window.Hinder = (() => {
         if(prev && mid.d-prev.km<.6){ if(Math.abs(dz)>Math.abs(prev.drop)){ prev.drop=dz; prev.km=mid.d; prev.p=mid.p; } }
         else out.push({kind:'drop', p:mid.p, km:mid.d, drop:dz, name:'', src:'dem'}); }
     }
-    return out;
+    return {list:out, ok:saknas<=tiles.size*.1 && WM.size>=tiles.size*.9};
   }
 
-  async function find(P){
-    if(!P || P.length<2) return [];
-    const C=cum(P);
-    const [o,dd]=await Promise.all([osm(P).catch(()=>null), drops(P,C).catch(()=>[])]);
-    const list=stopp(P,C);
-    for(const x of (o||[])){ const n=nearest(P,C,x.p); if(n.off<=.15) list.push({...x,km:n.km,off:n.off}); }
-    // höjdskillnader som inte redan förklaras av något i OSM
-    for(const x of dd){ if(!list.some(y=>Math.abs(y.km-x.km)<.5)) list.push({...x,off:0}); }
-    // slå ihop dubbletter (t.ex. damm + kraftverk på samma ställe)
-    list.sort((a,b)=>a.km-b.km);
-    const merged=[]; for(const x of list){ const m=merged.find(y=>Math.abs(y.km-x.km)<.25); if(m){ if(x.kind==='stopp') Object.assign(m,x); else if(m.kind==='stopp') continue; else if(x.kind==='hydro'||(!m.name&&x.name)){ m.kind = x.kind==='hydro'?'hydro':m.kind; m.name=m.name||x.name; } } else merged.push({...x}); }
-    merged.forEach(x=>{ x.label=(KIND[x.kind]||'Hinder')+(x.name?' – '+x.name:''); x.advice=x.advice||ADVICE[x.kind]||ADVICE.drop; });
-    return {list:merged, osmOk:!!o};
+  // ---------- allt ihop ----------
+  // delsvar(r) anropas så fort en av källorna är klar. r.osm och r.hojd: null = kollas fortfarande, 'ok', 'delvis' eller 'fel'
+  async function find(P, delsvar){
+    if(!P || P.length<2) return {list:[], osm:'ok', hojd:'ok'};
+    const C=cum(P), S=stopp(P,C); let O=null, D=null;
+    const svar=()=>{ const list=S.slice(); for(const x of O?O.list:[]) list.push({...x});
+      // höjdskillnader som inte redan förklaras av något i OSM
+      for(const x of D?D.list:[]) if(!list.some(y=>!y.nara&&Math.abs(y.km-x.km)<.5)) list.push({...x,off:0});
+      // slå ihop dubbletter (t.ex. damm + kraftverk på samma ställe)
+      list.sort((a,b)=>a.km-b.km); const merged=[];
+      for(const x of list){ const m=merged.find(y=>Math.abs(y.km-x.km)<.25); if(!m){ merged.push(x); continue; }
+        if(m.kind==='stopp') continue; if(x.kind==='stopp'||(m.nara&&!x.nara)){ const namn=m.name; Object.assign(m,x); if(!m.name) m.name=namn; continue; } if(x.nara&&!m.nara) continue;
+        if(x.kind==='hydro') m.kind='hydro'; if(!m.name&&x.name) m.name=x.name; }
+      merged.forEach(x=>{ x.label=(KIND[x.kind]||'Hinder')+(x.name&&x.name.toLowerCase()!==(KIND[x.kind]||'').toLowerCase()?' – '+x.name:''); x.advice=x.advice||ADVICE[x.kind]||ADVICE.drop; });
+      return {list:merged, osm:O?O.status:null, hojd:D?(D.ok?'ok':'fel'):null, at:O&&O.at}; };
+    const sag=()=>{ if(delsvar) try{ delsvar(svar()); }catch(e){ console.warn(e); } };
+    await Promise.all([osm(P,C).catch(e=>{ console.warn('Hinder:',e); return {list:[],status:'fel'}; }).then(r=>{ O=r; sag(); }), drops(P,C).catch(e=>{ console.warn('Höjddata:',e); return {list:[],ok:false}; }).then(r=>{ D=r; sag(); })]);
+    return svar();
   }
-  return {find, KIND, ADVICE, _stopp:P=>stopp(P,cum(P))};
+  return {find, KIND, ADVICE, _stopp:P=>stopp(P,cum(P)), _traffar:traffar};
 })();

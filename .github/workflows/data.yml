@@ -1,0 +1,40 @@
+name: Hämta kartdata
+# Hinder, uthyrare och parkeringar ur OpenStreetMap, en gång i veckan. Hämtas även när skriptet ändras.
+on:
+  schedule:
+    - cron: '17 3 * * 2'
+  workflow_dispatch:
+  push:
+    paths: ['scripts/hamta-data.mjs', '.github/workflows/data.yml', 'public/hinderrad.js', 'src/osm.js']
+permissions:
+  contents: write
+concurrency:
+  group: data-${{ github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  data:
+    if: github.actor != 'github-actions[bot]' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - run: curl -fsSL --retry 5 --retry-delay 20 -o /tmp/sverige.osm.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf && ls -la /tmp/sverige.osm.pbf
+      - name: Plocka ut det som rör paddling
+        run: |
+          osmium tags-filter -o /tmp/urval.osm.pbf /tmp/sverige.osm.pbf nwr/waterway=dam,weir,waterfall,lock_gate,rapids nwr/natural=waterfall nwr/man_made=dam w/lock=yes nwr/whitewater=rapid,hazard nwr/plant:source=hydro nwr/generator:source=hydro nwr/amenity=parking,boat_rental nwr/shop=boat_rental,canoe_hire,rental,outdoor,sports nwr/rental nwr/canoe_rental nwr/kayak_rental nwr/standup_paddleboard_rental nwr/sport=canoe,kayak
+          osmium export -f geojsonseq -o /tmp/urval.geojsonseq /tmp/urval.osm.pbf
+          rm /tmp/sverige.osm.pbf
+      - run: node scripts/hamta-data.mjs /tmp/urval.geojsonseq
+      - name: Spara
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/data
+          git diff --cached --quiet && exit 0
+          git commit -m "Ny kartdata: hinder, uthyrare och parkeringar"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

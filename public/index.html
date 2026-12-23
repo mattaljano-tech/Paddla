@@ -682,7 +682,7 @@ window.__hus={husTile,t14x,t14y,map,husCheck};
 const husLayer=new HusLayer({pane:'hem',minZoom:13,maxNativeZoom:18,updateWhenZooming:false}).addTo(map);
 $('tHus').onclick=()=>{ husOn=!husOn; $('tHus').classList.toggle('on',husOn); if(husOn) husLayer.addTo(map); else map.removeLayer(husLayer);
   flash(husOn?(map.getZoom()<13?'Zooma in för att se hus och hemfridszoner':'Orange zoner: 100 m runt hus – håll er utanför när ni slår läger'):'Hus dolda'); };
-map.on('zoomend',()=>{ if(husOn && map.getZoom()>=13 && map.getZoom()<14 && !window.__husTipped){ window.__husTipped=1; flash('Orange zoner visar 100 m runt hus – tumregel för hemfriden'); } });
+map.on('zoomend',()=>{ if(husOn && map.getZoom()>=13 && map.getZoom()<14 && !window.__husTipped && !document.querySelector('.leaflet-popup')){ window.__husTipped=1; flash('Orange zoner visar 100 m runt hus – tumregel för hemfriden'); } });
 
 // ---------- Skyddad natur (Naturvårdsverket, CC0) ----------
 // Kartlager: Naturvårdsverkets egen karta över reservat, fågel- och sälskydd och tillträdesförbud.
@@ -1216,7 +1216,7 @@ if(!openShared() && saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny 
 if(S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false});
 let touched=/^#(at|lake)=/.test(location.hash); for(const ev of ['pointerdown','wheel']) $('map').addEventListener(ev,()=>{ touched=true; },{once:true,passive:true});
 addEventListener('load',()=>setTimeout(()=>{ map.invalidateSize({pan:false}); if(!touched&&S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false}); },350));
-FORE={map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,flash,setMode,blank,FITP,vattnaRutten,waterTile,get S(){return S},set S(v){S=v},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
+FORE={map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,flash,setMode,blank,FITP,vattnaRutten,waterTile,nyRutt(){ HIN=[]; gHin.clearLayers(); hinKey=''; },get S(){return S},set S(v){S=v},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
 update(); tripsList();
 }
 </script>

@@ -221,6 +221,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
 <script src="sol.js"></script>
 <script src="hinder.js"></script>
 <script src="vattna.js"></script>
+<script src="turer.js"></script>
 <script src="service.js"></script>
 <script>
 {
@@ -699,7 +700,7 @@ async function drawSkydd(){ if(!skyddOn||map.getZoom()<10){ gSkydd.clearLayers()
     else st={color:'#3fbf6b',weight:1.3,opacity:.85,dashArray:'6 5',fill:false};
     const per=bans.length? (bans[0].fran?`${pd(bans[0].fran)}–${pd(bans[0].till)}`:'hela året'):'';
     L.polygon(lat,{...st,renderer:skR,interactive:true}).bindPopup(`<b>${esc(o.n)}</b><br><small>${esc(o.t)}</small>${bans.length?`<span class="hchk ${banOn(bans[0],date)===false?'y':'r'}">Tillträdesförbud ${per}${bans[0].sub?' ('+esc(bans[0].sub.toLowerCase())+')':''}${/Djur/.test(o.t)?'':' i delar av området'}${date?(banOn(bans[0],date)===false?' – gäller inte ert datum.':' – gäller ert datum!'):'.'}</span>`:'<span class="hchk g">Ni får paddla här. Kolla reservatets regler för tält och eld.</span>'}`).addTo(gSkydd); } }
-map.attributionControl.addAttribution('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, Skyddad natur: Naturvårdsverket');
+map.attributionControl.addAttribution('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, Skyddad natur: Naturvårdsverket');
 map.on('moveend',()=>{ clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(()=>{}),300); });
 $('tSkydd').onclick=()=>{ skyddOn=!skyddOn; $('tSkydd').classList.toggle('on',skyddOn); drawSkydd().catch(()=>{});
   flash(skyddOn?(map.getZoom()<10?'Zooma in för att se skyddad natur':'Streckat grönt: reservat · rött: fågelöar med förbud ert datum'):'Skyddad natur dold'); };
@@ -1123,7 +1124,7 @@ $('days').addEventListener('click',e=>{ if(e.target.id==='offSave') saveOffline(
 // ---------- Offline ----------
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 const ofmKey=u=>{ const m=u.match(/tiles\.openfreemap\.org\/[^/]+\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/); return m?`https://ofm.offline/${m[1]}/${m[2]}/${m[3]}.pbf`:u; };
-let offBusy=false; const APPCACHE='paddla-app-v6', APPFILES=['/','/intro.js','/lib/leaflet.js','/lib/leaflet.css','/lib/vt.js','/sol.js','/vader.js','/hinder.js','/lan.geojson','/logo-s.png','/splash.jpg','/splash-wide.jpg','/favicon.png','/manifest.json'];
+let offBusy=false; const APPCACHE='paddla-app-v10', APPFILES=['/','/intro.js','/lib/leaflet.js','/lib/leaflet.css','/lib/vt.js','/sol.js','/vader.js','/hinder.js','/turer.js','/service.js','/vattna.js','/lan.geojson','/logo-s.png','/splash.jpg','/splash-wide.jpg','/favicon.png','/manifest.json'];
 async function saveOffline(){ if(offBusy) return; if(S.pts.length<2) return flash('Rita en rutt först'); offBusy=true; const btn=$('offSave');
   try{ await ensureVT(); const P=S.pts, C=cum(P), tot=C[C.length-1], want=new Map();
     const T=(z,lat,lon)=>{ const n=2**z, r=lat*Math.PI/180; return [Math.floor((lon+180)/360*n), Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)]; };
@@ -1133,7 +1134,7 @@ async function saveOffline(){ if(offBusy) return; if(S.pts.length<2) return flas
     const job=async([z,x,y])=>{ const u=TILEURL.replace('{z}',z).replace('{x}',x).replace('{y}',y), key=ofmKey(u);
       try{ let r=await cache.match(key); if(!r){ r=await old.match(key)||await fetch(u); if(r.ok) await cache.put(key,r.clone()); else fail++; } if(r&&r.ok) bytes+=+(r.headers.get('content-length')||0)||(await r.clone().arrayBuffer()).byteLength; }catch(e){ fail++; }
       done++; if(done%15===0) btn.textContent=`📥 Sparar… ${Math.round(done/list.length*100)} %`; };
-    for(let i=0;i<list.length;i+=10) await Promise.all(list.slice(i,i+10).map(job));
+    for(let i=0;i<list.length;i+=4) await Promise.all(list.slice(i,i+4).map(job));
     // skyddad natur och lägerkoll för området
     const data=await caches.open('paddla-data-v1'), ks=new Set(); let sfail=0; for(const q of pts) ks.add(Math.floor(q[1]/.25)+'/'+Math.floor(q[0]/.15));
     await Promise.all([...ks].map(async k=>{ const [x,y]=k.split('/').map(Number), u=skyddUrl(x,y); try{ const r=await fetch(u); if(!r.ok) throw 0; await data.put(u,r); }catch(e){ if(!await data.match(u)) sfail++; } }));

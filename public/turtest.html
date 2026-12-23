@@ -1,6 +1,6 @@
 <!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Turtest</title><style>body{font:14px/1.4 sans-serif;margin:12px;max-width:1500px}textarea{width:100%;height:90px}canvas{max-width:49.4%;max-height:440px;display:inline-block;vertical-align:top;border:1px solid #999;margin:1px}#txt pre{font-size:11px}pre{white-space:pre-wrap;word-break:break-all;margin:2px 0}</style></head><body>
 <h1>Turtest</h1><textarea id="in" aria-label="kommandon"></textarea><button id="go">Kör</button> <b id="st">vilar</b><div id="ut"></div><div id="txt"></div>
-<script src="/vattna.js"></script><script src="/hinder.js"></script>
+<script src="/turer.js"></script><script src="/vattna.js"></script><script src="/hinder.js"></script>
 <script type="module">
 // G|sökord  ·  K|lat,lon|km  ·  T|id|lat,lon;lat,lon;…
 import * as VT from '/lib/vt.js';
@@ -27,7 +27,7 @@ async function karta(s, n, w, e, rutt, via, titel) { // ritar vatten, namn, rutn
   if (rutt) { g.beginPath(); rutt.forEach((p, i) => i ? g.lineTo(...P(p)) : g.moveTo(...P(p))); g.strokeStyle = '#d6147f'; g.lineWidth = 2.4; g.stroke(); } (via || []).forEach((p, i) => { const a = P(p); g.fillStyle = '#d6147f'; g.beginPath(); g.arc(...a, 4, 0, 7); g.fill(); g.font = 'bold 12px sans-serif'; g.fillText(i + 1, a[0] + 6, a[1] - 5); });
   const tag = []; g.font = '11px sans-serif'; const pr = { place: 0, water_name: 1, poi: 2, park: 3 }; for (const [L, m, a, b] of namn.sort((p, q) => pr[p[0]] - pr[q[0]])) { const d = g.measureText(m).width; if (tag.some(t => Math.abs(t[1] - b) < 12 && a < t[0] + t[2] + 6 && t[0] < a + d + 6)) continue; tag.push([a, b, d]); g.fillStyle = L === 'water_name' ? '#0b4f8a' : L === 'place' ? '#000' : '#5d3a8a'; g.fillText(m, a, b); if (L !== 'water_name') g.fillRect(a - 3, b - 4, 2, 2); }
   if (titel) { g.font = 'bold 20px sans-serif'; const d = g.measureText(titel).width; g.fillStyle = '#fff'; g.fillRect(40, 14, d + 12, 26); g.fillStyle = '#b00'; g.fillText(titel, 46, 34); } $('ut').append(c); }
-$('in').value = await (await fetch('/turtest.txt', { cache: 'reload' })).text();
+$('in').value = TURER.filter(t => t.via).map(t => 'T|' + t.id + '|' + t.via.map(p => p.join()).join(';')).join('\n');
 $('go').onclick = async () => { const R = $('in').value.split(/[\n¤]/).map(s => s.trim()).filter(Boolean); $('ut').textContent = $('txt').textContent = ''; let nr = 0;
   for (const r of R) { $('st').textContent = 'arbetar ' + ++nr + '/' + R.length; const d = r.split('|');
     try { if (d[0] === 'G') { const j = await (await fetch('/api/geo?format=json&limit=4&countrycodes=se&q=' + encodeURIComponent(d[1]))).json(); ut('G ' + d[1] + ' → ' + (j.map(o => (+o.lat).toFixed(4) + ',' + (+o.lon).toFixed(4) + ' ' + o.type + ' ' + o.display_name.split(',').slice(0, 3).join()).join(' ¦ ') || 'inget')); await new Promise(f => setTimeout(f, 1150)); }

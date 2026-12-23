@@ -8,7 +8,9 @@ on:
       turer:
         description: Bara dessa turer (id med komma emellan)
         required: false
+  # vid publicering är den riktiga sidan mitt i ett byte, så där körs kollen inte
   push:
+    branches-ignore: [main]
     paths: ['test/turkoll.mjs', '.github/workflows/turkoll.yml']
 jobs:
   turkoll:

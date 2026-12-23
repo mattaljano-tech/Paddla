@@ -6,9 +6,9 @@ const MAX_TILES = 9000;
 // En ny version tar över först när allt som krävs är hämtat. Går något fel ligger den gamla kvar och webbläsaren försöker igen senare.
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const ny = u => new Request(u, { cache: 'reload' });
-    const c = await caches.open(APP); await c.addAll(FLYT_FILER.krav.map(ny));   // allt eller inget
-    await Promise.all(FLYT_FILER.extra.map(u => c.add(ny(u)).catch(err => console.warn('Flyt: kunde inte spara', u, err))));
+    const { krav, extra, hamta } = FLYT_FILER, R = await Promise.all(krav.map(hamta)), c = await caches.open(APP);   // allt eller inget, och bara rätt version
+    await Promise.all(R.map((r, i) => c.put(krav[i], r)));
+    await Promise.all(extra.map(async u => { try { await c.put(u, await hamta(u)); } catch (err) { console.warn('Flyt: kunde inte spara', u, err); } }));
     await self.skipWaiting();
   })());
 });

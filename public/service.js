@@ -42,7 +42,7 @@ const RUTA = { h: [.2, .1], p: [.04, .02] }, cell = new Map(), lager = L.layerGr
 
 // --- hämta ---
 // Uthyrare och parkeringar ligger i egna filer som uppdateras varje vecka: hela Sverige och runt turerna utomlands. Servern frågas bara utanför det.
-let hyrfil = null; const pfil = new Map(), json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); if (!/json/.test(r.headers.get('content-type') || '')) return null; return r.json(); };
+let hyrfil = null; const pfil = new Map(), json = async u => { const r = await fetch(u); if (r.status === 404) return null; if (!r.ok) throw new Error(u + ' ' + r.status); if (!/json/.test(r.headers.get('content-type') || '')) return null; return r.json(); };
 const lasHyr = () => hyrfil = hyrfil || json('/data/hyra.json').then(j => { if (!j) throw new Error('hyra.json saknas'); return j; }).catch(e => { console.warn('Före turen:', e.message); setTimeout(() => { hyrfil = null; }, 60000); return null; });
 const lasPark = k => { if (!pfil.has(k)) pfil.set(k, json(`/data/park/${k}.json`).then(j => j ? j.rader : []).catch(e => { pfil.delete(k); throw e; })); return pfil.get(k); };
 async function urFil(k, x, y) { const F = await lasHyr(); if (!F) return null; await Flyt.laddaLander(); const [dx, dy] = RUTA[k], b = { w: x * dx, e: (x + 1) * dx, s: y * dy, n: (y + 1) * dy }, mitt = [(b.s + b.n) / 2, (b.w + b.e) / 2];

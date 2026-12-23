@@ -1451,14 +1451,17 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   setTimeout(()=>$('tip').style.opacity=0,4000);
 
   try{
-    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:!GFX,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-    if(GFX){ const pr=[1.1,1.6,2], tel=matchMedia('(pointer:coarse)').matches; GFX.niva=tel?1:2; GFX.byt=n=>{ renderer.setPixelRatio(Math.min(devicePixelRatio,pr[n])); resize(); if(n===0){ sun.shadow.mapSize.set(1024,1024); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } for(const t of TREES) t.mesh.castShadow=false; } }; renderer.setPixelRatio(Math.min(devicePixelRatio,pr[GFX.niva])); }
+    // nivå 0–2: högsta skärpa och ett tak för antalet bildpunkter, så att en stor skärm inte kostar mer än datorn orkar
+    if(GFX){ const pr=[1.1,1.6,2], tak=[1.1e6,1.7e6,5e6], tel=matchMedia('(pointer:coarse)').matches, gl=renderer.getContext(), ex=gl.getExtension('WEBGL_debug_renderer_info'); GFX.kort=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+      GFX.niva=tel||GFX.inbyggd(GFX.kort)?1:2; GFX.grans=tel?26:20.5; GFX.pr=()=>Math.min(devicePixelRatio,pr[GFX.niva],Math.max(.75,Math.sqrt(tak[GFX.niva]/(innerWidth*innerHeight))));
+      GFX.byt=n=>{ resize(); const m=n===0?1024:2048; if(sun.shadow.mapSize.x!==m){ sun.shadow.mapSize.set(m,m); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } } for(const t of TREES) t.mesh.castShadow=n>0; renderer.shadowMap.needsUpdate=true; }; renderer.setPixelRatio(GFX.pr()); }
     renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const env=new THREE.Scene(); env.add(buildSky()); const pm=new THREE.PMREMGenerator(renderer); if(GFX){ SKYU.lin.value=1; renderer.info.autoReset=true; } scene.environment=pm.fromScene(env,0,1,40000).texture;
   }catch(e){ return fail('Din webbläsare kan inte visa 3D (WebGL saknas). Världen byggdes: '+(waterPx()|0)+' vattenpixlar, '+Math.round(totKm*10)/10+' km rutt.'); }
-  const resize=()=>{ renderer.setSize(innerWidth,innerHeight,false); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); if(FX.comp) FX.comp.setSize(innerWidth,innerHeight); };
+  const resize=()=>{ if(GFX&&GFX.pr) renderer.setPixelRatio(GFX.pr()); renderer.setSize(innerWidth,innerHeight,false); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); if(FX.comp) FX.comp.setSize(innerWidth,innerHeight); };
   addEventListener('resize',resize); resize();
   $('load').style.display='none';
 
@@ -1510,6 +1513,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       focus.copy(walker.position);
     } else focus.copy(boat.position);
 
+    renderer.shadowMap.autoUpdate=true;
     if(NARA&&NARA.N.prylar){ const v=inCamp&&(mode==='walk'||!fotoOn); NARA.visa(v); NARA.fokus(focus,mode==='walk'); if(v) NARA.flytta(focus.x,focus.z); if(NARA.N.hart) NARA.N.hart.emissiveIntensity=1.6+.5*Math.sin(tt*7.3)*Math.sin(tt*3.1); }
     // kamera
     let want,look;
@@ -1567,7 +1571,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     if(mode==='boat') drawMini(p,tan);
     if(campLook && fotoOn && FOTO && FOTO.ready){ const sh=CAMP.sun&&CAMP.sun.set? CAMP.sun.set.getHours()+CAMP.sun.set.getMinutes()/60 : 22;
       const LK=dayLook(hour); livSync(); FOTO.render(dt,{...LK, rain: FOTO.cur.mood==='regn'? 1 : rainAmt(wx), wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); if(LIV) LIV.render(renderer,dt,LK); }
-    else if(campLook && FX.comp) FX.comp.render(); else { if(window.__cv){ cam.position.set(...window.__cv[0]); cam.lookAt(...window.__cv[1]); cam.updateMatrixWorld(); } if(GFX&&GL.wn&&!campLook&&!GFX.trasig&&!GFX.latt){ try{ SKYU.lin.value=1; const u=GFX.U; u.karta.value=overview?1:0; strandSyns(); if(overview) u.reflOn.value=0; else GFX.spegla(renderer,scene,cam,vattenY,[rib,ribFar,wakeA,wakeB,rain,...PINS,...veils.alla||[]]);
+    else if(campLook && FX.comp) FX.comp.render(); else { if(window.__cv){ cam.position.set(...window.__cv[0]); cam.lookAt(...window.__cv[1]); cam.updateMatrixWorld(); } if(GFX&&GL.wn&&!campLook&&!GFX.trasig&&!GFX.latt){ try{ SKYU.lin.value=1; const u=GFX.U; u.karta.value=overview?1:0; strandSyns(); { const sm=renderer.shadowMap; sm.autoUpdate=GFX.niva>1; if(GFX.niva<2&&(overview||!(GFX.takt()&1)||!GFX.skugga)){ sm.needsUpdate=true; GFX.skugga=1; } } if(overview) u.reflOn.value=0; else GFX.spegla(renderer,scene,cam,vattenY,[rib,ribFar,wakeA,wakeB,rain,...PINS,...veils.alla||[]]);
           GFX.rita(renderer,scene,cam,{exp:GFX.exp||1.05,dis:overview?0:.00011*(1+(wx?wx.c*.8:0)),natt:GFX.natt||0,hor:SKY.hor,glod:.10+DIM.f*.06}); GFX.mat(dt); }catch(e){ console.warn('grafik av',e); GFX.trasig=true; renderer.setRenderTarget(null); SKYU.lin.value=0; } } else { if(GFX){ SKYU.lin.value=0; GFX.U.reflOn.value=0; } renderer.render(scene,cam); } }
     requestAnimationFrame(loop);
   };

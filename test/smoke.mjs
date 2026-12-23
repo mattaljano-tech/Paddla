@@ -37,6 +37,15 @@ const init = `localStorage.setItem('paddla.cur', ${JSON.stringify(route)}); loca
   if (r.cur.name !== 'Delad' || r.cur.pts.length !== 2) errors.push('dela: länken gav fel tur');
   if (r.trips.length !== 1 || r.trips[0].pts.length !== 4) errors.push('dela: den egna turen sparades inte');
   await ctx.close(); }
+// Före turen: uthyrare syns på kartan, i listan och bilen kan ställas på en parkering
+{ const ctx = await browser.newContext({ viewport: { width: 400, height: 800 }, serviceWorkers: 'block' }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('före turen: ' + e.message));
+  await pg.route('**/api/service**', r => r.fulfill({ contentType: 'application/json', body: r.request().url().includes('k=p') ? '[{"p":[58.80317,17.83456],"n":"70300","f":"yes","ant":30}]' : '[]' }));
+  await pg.addInitScript(`localStorage.setItem('flyt.intro','1'); localStorage.setItem('paddla.cur', ${JSON.stringify(JSON.stringify({ id: 2, name: 'Torö', pts: [[58.8025, 17.8360], [58.8000, 17.8500]], park: null, nights: [] }))});`);
+  await pg.goto(B + '/index.html'); await pg.waitForTimeout(4000); await pg.evaluate(() => __fore.map.setView([58.803, 17.836], 15)); await pg.waitForTimeout(3000);
+  if (!await pg.$('.leaflet-marker-pane .fore.u[title="ArcAdventure Torö"]')) errors.push('före turen: uthyraren saknas på kartan');
+  await pg.click('[data-p=pPoi]'); await pg.waitForTimeout(2500); if (!/ArcAdventure Torö/.test(await pg.textContent('#forePoi'))) errors.push('före turen: uthyraren saknas i listan');
+  await pg.click('[data-p=pCar]'); await pg.waitForTimeout(2500); await pg.click('#foreCar [data-stall]').catch(() => errors.push('före turen: ingen parkering i listan'));
+  if (!await pg.evaluate(() => !!__fore.A.S.park)) errors.push('före turen: bilen ställdes inte'); await pg.screenshot({ path: 'shots/fore.png', timeout: 150000 }); await ctx.close(); }
 // Landkoll och offline: spara turen, stäng av nätet, ladda om
 { const { pg, ctx } = await page('land', '/', init, 9000);
   if (!/över land/.test(await pg.evaluate(() => document.getElementById('days').textContent))) errors.push('land: ingen varning fast testrutten går över land');

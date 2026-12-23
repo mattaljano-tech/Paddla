@@ -5,7 +5,7 @@ export function makeGrafik(THREE) {
     refl: { value: null }, reflOn: { value: 0 }, reflY: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, wn: { value: null }, karta: { value: 0 },
     sun: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color() }, sunI: { value: 1 }, amb: { value: new THREE.Color() }, drag: { value: new THREE.Vector2(1, 0) }, mjuk: { value: 0 }
   };
-  const G = { U, niva: 2, on: false };
+  const G = { U, niva: 2, on: false, takt: () => tick };
 
   // ---------- vattnet ----------
   G.vattenPars = `
@@ -50,11 +50,11 @@ export function makeGrafik(THREE) {
   const tom = new THREE.DataTexture(new Uint8Array([90, 110, 120, 255]), 1, 1); tom.needsUpdate = true; U.refl.value = tom;
   let rt = null, tick = 0; const size = new THREE.Vector2();
   G.spegla = (renderer, scene, cam, y, dolj) => {
-    U.reflY.value = y; if (cam.position.y < y + .2) { U.reflOn.value = 0; return; }
+    U.reflY.value = y; if (cam.position.y < y + .2) { U.reflOn.value = 0; tick++; return; }
     renderer.getDrawingBufferSize(size); const s = [.34, .5, .75][G.niva], w = Math.max(64, Math.round(size.x * s)), h = Math.max(64, Math.round(size.y * s)); U.res.value.copy(size);
     if (!rt) { rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); }
     else if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
-    if (G.niva < 2 && (tick++ & 1) && U.reflOn.value) return;
+    if (G.niva < 2 && (++tick & 1) && U.reflOn.value) return;
     U.refl.value = tom;           // varannan bild på svagare telefoner
     // spegelvänd kameran i vattenplanet: samma skärmläge, så att bilden kan läsas direkt
     mc.fov = cam.fov; mc.aspect = cam.aspect; mc.near = cam.near; mc.far = cam.far; mc.position.set(cam.position.x, 2 * y - cam.position.y, cam.position.z);
@@ -166,10 +166,15 @@ export function makeGrafik(THREE) {
     const u = slut.uniforms; u.t.value = main.texture; u.b.value = up.texture; u.d.value = main.depthTexture; u.exp0.value = o.exp; u.disk.value = o.dis; u.natt.value = o.natt; u.glod.value = o.glod ?? .10; u.sunC.value.copy(U.sunC.value).multiplyScalar(U.sunI.value * .3); u.hor.value.copy(o.hor);
     vy.copy(cam.matrixWorldInverse).setPosition(0, 0, 0); u.inv.value.multiplyMatrices(cam.projectionMatrix, vy).invert(); pass(renderer, slut, null); renderer.autoClear = ac;
   };
-  // mät bildtakten i verklig tid: under ungefär 38 bilder/s i ett par sekunder → en nivå ner. Riktigt långsamt → ner direkt
-  let forra = 0, n = 0, start = 0, vila = 0; G.latt = false;
-  const ner1 = nu => { n = 0; vila = nu + 1500; if (G.niva > 0) { G.niva--; G.byt && G.byt(G.niva); } else G.latt = true; };
+  // Mät bildtakten i verklig tid. Under ungefär 50 bilder/s i ett par sekunder → en nivå ner, riktigt långsamt → ner direkt.
+  // Blev det inte snabbare av att sänka är det något annat som bromsar (energisparläge, skärmen): då går vi tillbaka och låter bli.
+  let forra = 0, n = 0, start = 0, vila = 0, fore = 0, klar = false; G.latt = false;
+  const byt = (niva, nu) => { G.niva = niva; vila = nu + 1500; G.byt && G.byt(niva); };
   G.mat = () => { const nu = performance.now(), d = nu - forra; forra = nu; if (!vila) { vila = nu + 2500; return; } if (nu < vila || document.hidden || d > 4000) { n = 0; return; }
-    if (!n++) { start = nu; return; } const t = nu - start; if (t < 2500 && !(n > 4 && t / (n - 1) > 160)) return; const m = t / (n - 1); n = 0; if (m > (G.niva ? 26 : 55)) ner1(nu); };
+    if (!n++) { start = nu; return; } const t = nu - start; if (t < 2500 && !(n > 4 && t / (n - 1) > 160)) return; const m = t / (n - 1); n = 0; G.ms = m;
+    if (fore) { const hjalpte = m < fore * .9; if (!hjalpte && fore < 45) { fore = 0; klar = true; byt(G.niva + 1, nu); return; } fore = 0; }
+    if (G.niva > 0) { if (!klar && m > (G.grans || 20.5)) { fore = m; byt(G.niva - 1, nu); } } else if (m > 55) G.latt = true; };
+  // datorns inbyggda grafikkrets orkar mycket mindre än ett eget grafikkort
+  G.inbyggd = namn => /Intel|UHD|Iris|Radeon(\(TM\))? (Vega \d+ |\d{3}M )?Graphics|Radeon\(TM\) \d{3}M|Basic Render|SwiftShader|llvmpipe/i.test(namn || '') && !/Arc\(TM\) [AB]\d|RTX|GTX|GeForce|Radeon RX/i.test(namn || '');
   return G;
 }

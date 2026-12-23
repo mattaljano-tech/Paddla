@@ -53,7 +53,7 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
 .lanlbl{background:none;border:0;box-shadow:none;color:#fff;font-weight:800;font-size:12px;text-shadow:0 1px 3px #000,0 0 6px #000}
 .passlbl{background:#ff8a00;color:#fff;border:2px solid #fff;border-radius:50%;font:800 13px/18px system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35),0 1px 4px rgba(0,0,0,.4)}#tMe{font-size:18px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}#tMe small{font-size:11px;font-weight:800}#tMe.on{background:#1a73e8;color:#fff}#shared{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 110px);transform:translateX(-50%);z-index:1400;width:min(320px,86vw);background:var(--land);color:var(--ink);border-radius:16px;box-shadow:0 6px 26px rgba(0,0,0,.45);padding:16px;display:flex;flex-direction:column;gap:6px}#shared[hidden]{display:none}#shName{font-size:20px;font-weight:800;overflow-wrap:anywhere}#shared small{line-height:1.45}
-#layMenu{position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--land);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.4);padding:10px;width:220px;display:flex;flex-direction:column;gap:4px}#layMenu[hidden]{display:none}#layMenu b{font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.6;margin:4px 4px 2px}#layMenu button{display:block;width:100%;position:relative;border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}#layMenu button.cur{background:var(--route);color:#fff}#layMenu .row small{display:block;margin-top:2px;font-weight:500;font-size:11.5px;opacity:.7;margin-left:26px}#layMenu .row span{display:inline-block;width:22px}#layMenu .row{padding-right:40px}#layMenu .row::after{content:'Av';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;opacity:.5}#layMenu .row.on::after{content:'På';opacity:1;color:#2f8f4e}.leaflet-hem-pane{opacity:.32;pointer-events:none}.hchk{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:8px;font-size:13px;line-height:1.35}.hchk.g{background:#e3f4e8;color:#14532d}.hchk.y{background:#fff4d6;color:#7a4d00}.hchk.r{background:#fde2e0;color:#8a1c14}.pin.cg{box-shadow:0 0 0 3px #22a05a,0 1px 4px rgba(0,0,0,.5)}.pin.cy{box-shadow:0 0 0 3px #f2b71b,0 1px 4px rgba(0,0,0,.5)}.pin.cr{box-shadow:0 0 0 3px #e0342a,0 1px 4px rgba(0,0,0,.5)}
+#layMenu{position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--land);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.4);padding:10px;width:220px;display:flex;flex-direction:column;gap:4px}#layMenu{max-height:calc(100dvh - env(safe-area-inset-top) - 84px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}#layMenu>*{flex:none}#layMenu[hidden]{display:none}#layMenu b{font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.6;margin:4px 4px 2px}#layMenu button{display:block;width:100%;position:relative;border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:inherit}#layMenu button.cur{background:var(--route);color:#fff}#layMenu .row small{display:block;margin-top:2px;font-weight:500;font-size:11.5px;opacity:.7;margin-left:26px}#layMenu .row span{display:inline-block;width:22px}#layMenu .row{padding-right:40px}#layMenu .row::after{content:'Av';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;opacity:.5}#layMenu .row.on::after{content:'På';opacity:1;color:#2f8f4e}.leaflet-hem-pane{opacity:.32;pointer-events:none}.hchk{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:8px;font-size:13px;line-height:1.35}.hchk.g{background:#e3f4e8;color:#14532d}.hchk.y{background:#fff4d6;color:#7a4d00}.hchk.r{background:#fde2e0;color:#8a1c14}.pin.cg{box-shadow:0 0 0 3px #22a05a,0 1px 4px rgba(0,0,0,.5)}.pin.cy{box-shadow:0 0 0 3px #f2b71b,0 1px 4px rgba(0,0,0,.5)}.pin.cr{box-shadow:0 0 0 3px #e0342a,0 1px 4px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -96,6 +96,10 @@ header select{margin-left:auto;background:rgba(13,28,36,.85);border:1px solid rg
   <b>Visa på kartan</b>
   <button id="tSkydd" class="row on"><span>🌿</span> Skyddad natur<small>reservat och fågelöar</small></button>
   <button id="tHus" class="row on"><span>🏠</span> Hus<small>zon på 100 m runt hus</small></button>
+  <b>Före turen</b>
+  <button id="tHyra" class="row on"><span>🛶</span> Hyra kajak & SUP<small>tider och telefon</small></button>
+  <button id="tHandla" class="row on"><span>🛒</span> Handla<small>mat och friluft</small></button>
+  <button id="tParkera" class="row on"><span>🅿️</span> Parkering<small>grön ring: dygnspris</small></button>
   <b>Hjälp</b>
   <button data-intro>▶ Så funkar det</button>
 </div>
@@ -169,7 +173,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
   </nav>
   <div id="panes">
     <div class="pane on" id="pRoute"><div id="days"></div></div>
-    <div class="pane" id="pCar"><div id="car"></div></div>
+    <div class="pane" id="pCar"><div id="car"></div><div id="foreCar" class="foreL"></div></div>
     <div class="pane" id="pSet">
       <label class="f">Farkost
         <select id="craft"><option value="4">SUP (≈4 km/h)</option><option value="5.5" selected>Kajak (≈5,5 km/h)</option><option value="4.5">Kanot (≈4,5 km/h)</option><option value="custom">Eget tempo</option></select>
@@ -189,6 +193,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
     </div>
     <div class="pane" id="pWx"><div id="wx"><p class="empty">Rita en rutt först.</p></div></div>
     <div class="pane" id="pPoi">
+      <div id="forePoi" class="foreL"></div>
       <div class="chips" id="poiF"></div>
       <label class="f">Max avstånd från rutten<select id="poiMax"><option value="0.3">300 m</option><option value="0.7" selected>700 m</option><option value="1.5">1,5 km</option><option value="3">3 km</option></select></label>
       <div id="poi"><p class="empty">Rita en rutt först.</p></div>
@@ -213,6 +218,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
 <script src="vader.js"></script>
 <script src="sol.js"></script>
 <script src="hinder.js"></script>
+<script src="service.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -473,7 +479,7 @@ function panels({P,C,tot,k,dayKm,days}){
   }
 }
 
-function update(){ const r=draw(); panels(r); lastR=r; clearTimeout(campT); campT=setTimeout(()=>loadCamps().catch(()=>{}),1100); clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(()=>{}),500); clearTimeout(window.__skT); window.__skT=setTimeout(()=>skyddRoute(r).catch(()=>{}),900); clearTimeout(hinT); hinT=setTimeout(loadHin,1200); clearTimeout(landT); landT=setTimeout(()=>landCheck().catch(()=>{}),600); if($('pWx').classList.contains('on')) wxSoon(); if($('pPoi').classList.contains('on')) { clearTimeout(poiT); poiT=setTimeout(loadPoi,700); } store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
+let FORE=null; function update(){ const r=draw(); panels(r); lastR=r; if(FORE&&FORE.vidAndring) FORE.vidAndring(); clearTimeout(campT); campT=setTimeout(()=>loadCamps().catch(()=>{}),1100); clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(()=>{}),500); clearTimeout(window.__skT); window.__skT=setTimeout(()=>skyddRoute(r).catch(()=>{}),900); clearTimeout(hinT); hinT=setTimeout(loadHin,1200); clearTimeout(landT); landT=setTimeout(()=>landCheck().catch(()=>{}),600); if($('pWx').classList.contains('on')) wxSoon(); if($('pPoi').classList.contains('on')) { clearTimeout(poiT); poiT=setTimeout(loadPoi,700); } store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
 
 // --- Väder ---
 let lastR=null, wxKey='', wxT, poiT;
@@ -965,7 +971,7 @@ const OC=()=>li===0?'#7dd3fc':'#0b3a8c';
 function recolorOutlines(){ [gWater,gLake,gLakes].forEach(g=>g&&g.eachLayer(function st(l){ if(l.eachLayer) l.eachLayer(st); else if(l.setStyle) l.setStyle({color:OC(),weight:li===0?1.6:2.2}); })); }
 function setLayer(i){ map.removeLayer(LAYERS[li].l); li=i; LAYERS[li].l.addTo(map); recolorOutlines(); fillLay(); }
 function fillLay(){ $('layList').innerHTML=LAYERS.map((L2,i)=>`<button data-i="${i}" class="${i===li?'cur':''}">${esc(L2.name)}</button>`).join(''); $('layList').querySelectorAll('button').forEach(b=>b.onclick=()=>setLayer(+b.dataset.i)); }
-$('tLayer').onclick=e=>{ e.stopPropagation(); const m=$('layMenu'); m.hidden=!m.hidden; $('tLayer').classList.toggle('on',!m.hidden); if(!m.hidden) fillLay(); };
+$('tLayer').onclick=e=>{ e.stopPropagation(); const m=$('layMenu'); m.hidden=!m.hidden; $('tLayer').classList.toggle('on',!m.hidden); if(!m.hidden){ fillLay(); if(innerWidth<900) $('sheet').classList.add('min'); } };
 document.addEventListener('pointerdown',e=>{ const m=$('layMenu'); if(!m.hidden && !m.contains(e.target) && e.target!==$('tLayer')){ m.hidden=true; $('tLayer').classList.remove('on'); } });
 let ft, ft2; function flash(t){ const h=$('hint'); h.classList.remove('fade'); h.textContent=t; clearTimeout(ft); clearTimeout(ft2); ft=setTimeout(()=>{ h.textContent=hints[mode]||''; ft2=setTimeout(()=>h.classList.add('fade'),3500); },1600); }
 setTimeout(()=>$('hint').classList.add('fade'),4000);
@@ -1203,6 +1209,7 @@ if(!openShared() && saved&&saved.pts){ S=saved; $('tripName').value=S.name||'Ny 
 if(S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false});
 let touched=/^#(at|lake)=/.test(location.hash); for(const ev of ['pointerdown','wheel']) $('map').addEventListener(ev,()=>{ touched=true; },{once:true,passive:true});
 addEventListener('load',()=>setTimeout(()=>{ map.invalidateSize({pan:false}); if(!touched&&S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false}); },350));
+FORE={map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,flash,setMode,get S(){return S},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
 update(); tripsList();
 }
 </script>

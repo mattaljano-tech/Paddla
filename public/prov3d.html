@@ -572,7 +572,7 @@ function hittaTorn(){ const nara=(K,r)=>HOUSES.filter(H=>(H.x-K[0])**2+(H.z-K[1]
 function stapla(L,K,kyrka){ const G=[]; for(const H of L.sort((a,b)=>b.A-a.A)){ const g=G.find(g=>Math.hypot(g[0].x-H.x,g[0].z-H.z)<Math.sqrt(g[0].A)*.6+1); g?g.push(H):G.push([H]); }
   for(const g of G){ const top=g.reduce((m,H)=>H.h>m.h?H:m), r=Math.sqrt(top.A/Math.PI); if(top.h<20||top.h<r*3.2) continue; if(g.some(H=>H.torn)){ K.klar=1; continue; } K.klar=kyrka;
     // en del per höjd, den bredaste först
-    const steg=[]; for(const H of g.sort((a,b)=>a.h-b.h||b.A-a.A)){ if(steg.length&&H.h-steg.at(-1).h<1.5) { H.bort=1; continue; } if(H.A<3&&H!==top){ H.bort=1; continue; } steg.push(H); }
+    const steg=[]; for(const H of g.sort((a,b)=>b.A-a.A||a.h-b.h)){ if((steg.length&&H.h-steg.at(-1).h<1.5)||(H.A<3&&H!==top)){ H.bort=1; continue; } steg.push(H); }
     const bas=steg[0]; if(steg.length===1){ const lag=HOUSES.reduce((m,H)=>H!==bas&&H.h<bas.h-4&&H.h>m&&Math.hypot(H.x-bas.x,H.z-bas.z)<Math.sqrt(H.A)*.75?H.h:m,0), kr=Math.max(lag+2,bas.h*(K.orto?.72:.6)); bas.torn={fran:kr,nasta:0,lok:K.orto}; continue; }
     for(let i=1;i<steg.length;i++){ const H=steg[i], n=steg[i+1]; H.torn={fran:steg[i-1].h,mork:H.f,nasta:n?Math.min(1,Math.sqrt(n.A/H.A)):0,lok:!n&&K.orto}; } } }
 // det som kartan inte har alls
@@ -585,7 +585,7 @@ function byggExtra(M,X){ const [cx,cz]=toXZ(...X.p); if(Math.abs(cx)>W/2-200||Ma
       const y1=terrainY(...a); svarv(M,c,a[0],a[1],y1-4,[[6,0],[5.4,X.h+7],[5.9,X.h+7.2],[5.9,X.h+8.6],[0,X.h+8.6]],st,14); } } }
 function buildHouses(){
   if(!HOUSES.length) return; hittaTorn(); for(const X of SS.EXTRA) if(X.typ==='klosterruin'){ const [a,b]=toXZ(...X.p); for(const H of HOUSES) if((H.x-a)**2+(H.z-b)**2<1200&&H.A>300) H.bort=1; } const M=mesher(), LOW=matchMedia('(pointer:coarse)').matches, MAX=LOW?9000:16000, C=a=>a.map(c=>new THREE.Color(c));
-  const NYTT=C(['#b9bcbd','#a7a39b','#c9c4b8','#8d8f92','#9c7f6b']), RADHUS=new THREE.Color('#93503a'), PAPP=new THREE.Color('#3c3f42'), GLAS=new THREE.Color('#8fa3ad'), METALL=new THREE.Color('#a3a7a8');
+  const NYTT=C(['#b9bcbd','#a7a39b','#c9c4b8','#8d8f92','#9c7f6b']), RADHUS=new THREE.Color('#93503a'), PAPP=new THREE.Color('#3c3f42'), LJUS=new THREE.Color('#a9a193'), GLAS=new THREE.Color('#8fa3ad'), METALL=new THREE.Color('#a3a7a8');
   const PAL=new Map(), pal=q=>{ let c=PAL.get(q); if(!c){ c={}; for(const k of ['vagg','villa','tra','tak','villatak']) c[k]=C(q[k]); for(const k of ['tegel','betong','sten','kyrka','spira']) c[k]=new THREE.Color(q[k]); PAL.set(q,c); } return c; };
   // kartans färg → husets färg. Rena färgnamn är för skrikiga för ett riktigt hus, så de tonas ner
   const FARG=new Map(), hsl={}, ton=f=>{ let c=FARG.get(f); if(c!==undefined) return c; c=null; if(/^#[0-9a-f]{3,8}$/i.test(f)||THREE.Color.NAMES[f.toLowerCase()]!==undefined){ c=new THREE.Color(f.toLowerCase().slice(0,f[0]==='#'&&f.length>7?7:99)); c.getHSL(hsl,THREE.SRGBColorSpace); const ren=hsl.s>.85&&hsl.l>.2&&hsl.l<.8; let h=hsl.h; if(h>.19&&h<.94) hsl.s=Math.min(hsl.s,ren?.3:.2); if(ren&&h>.14&&h<.2) h=.12; c.setHSL(h,ren?Math.min(.45,hsl.s):Math.min(.55,hsl.s),Math.max(.2,Math.min(.86,ren&&hsl.l<.6?hsl.l*.94+(h>.09&&h<.14?.16:0):hsl.l)),THREE.SRGBColorSpace); } FARG.set(f,c); return c; };
@@ -617,7 +617,7 @@ function buildHouses(){
       const P=(p,yy)=>[p[0],yy,p[1]], yl=ye-.25; M.face(c,[P(qx[0],yl),P(qx[1],yl),P(a1,yt)],tak,true); M.face(c,[P(qx[0],yl),P(a1,yt),P(a2,yt)],tak,true); M.face(c,[P(qx[2],yl),P(qx[3],yl),P(a2,yt)],tak,true); M.face(c,[P(qx[2],yl),P(a2,yt),P(a1,yt)],tak,true);
       M.tri(c,[P(q[1],ye),P(q[2],ye),P(m1,yt)],[(q[2][1]-q[1][1]),0,-(q[2][0]-q[1][0])].map(v=>v/(e(1,2)||1)),wall); M.tri(c,[P(q[3],ye),P(q[0],ye),P(m2,yt)],[(q[0][1]-q[3][1]),0,-(q[0][0]-q[3][0])].map(v=>v/(e(3,0)||1)),wall); }
     else if(rise===2){ rings.forEach((r,j)=>{ for(let i=0;i<r.length;i++){ const a=r[i],b=r[(i+1)%r.length],p=top[j][i],q=top[j][(i+1)%r.length]; M.face(c,[[a[0],ye,a[1]],[b[0],ye,b[1]],[q[0],yt,q[1]]],tak,true); M.face(c,[[a[0],ye,a[1]],[q[0],yt,q[1]],[p[0],yt,p[1]]],tak,true); } }); cap(top,yt,tak); }
-    else cap(rings,yt,PAPP);
+    else cap(rings,yt,flat||!ST.gammal? (ST.brant<.8? LJUS : PAPP) : tak);
   }
   // kyrkor utan torn i kartan får ett eget, i den form som är vanlig i landet
   for(const K of CHURCH){ const b=K.hus; if(!b||K.klar||b.A<70) continue; const ST=stilAt(K[0],K[1]), Q=pal(ST), stad=urbanAt(K[0],K[1]), y0=terrainY(b.x,b.z); if(y0<-50) continue;
@@ -715,7 +715,7 @@ function buildForest(tex){
   const satt=(x,z,sort,s)=>{ o.position.set(x,terrainY(x,z)-.1,z); o.rotation.set((Math.random()-.5)*.05,Math.random()*6.3,(Math.random()-.5)*.05); const b=s*(.88+Math.random()*.26); o.scale.set(b,s,b); o.updateMatrix(); const k=sort+':'+Math.floor(x/RUTA)+':'+Math.floor(z/RUTA); let h=hink.get(k); if(!h) hink.set(k,h={sort,m:[]}); h.m.push(...o.matrix.elements); n++; };
   const place=(x,z)=>{ if(Math.abs(x)>W/2-300||Math.abs(z)>H/2-300) return; const f=maskAt(tex.f,x,z); if(maskAt(tex.w,x,z)>30||maskAt(tex.h,x,z)>30) return; if(nearW(x,z,5)) return; const strand=nearW(x,z,15), nara=strand||nearW(x,z,30), stad=maskAt(CMASK,x,z)>100, park=stad||STIL.namn&&(urbanAt(x,z)||urbanAt(x+200,z)||urbanAt(x-200,z)||urbanAt(x,z+200)||urbanAt(x,z-200));
     if(STIL.namn&&HAMN.some(h=>(h[0]-x)**2+(h[1]-z)**2<5e5)&&smalt(x,z)) return;   // vågbrytare och pirar
-    if(f<120 && Math.random()>(stad?.0012:strand?.42:nara?.22:.03)) return; if(f>=120 && !nara && !nearW(x,z,95) && Math.random()>.38) return;
+    if(f<120 && Math.random()>(stad?.003:strand?.42:nara?.22:.03)) return; if(f>=120 && !nara && !nearW(x,z,95) && Math.random()>.38) return;
     const u=Math.sin(x*.011+Math.sin(z*.007)*2)*Math.cos(z*.013), r=Math.random(), lov=park&&STIL.lov[1]>.3?.93:Math.max(STIL.lov[0]>.3||STIL.lov[1]<.3?0:(strand?.42:nara?.24:0),STIL.lov[f<120?1:0])+(u>.55&&STIL.lov[1]>.3?.22:0);   // björkdungar här och var
     if(r<lov) return satt(x,z,strand&&Math.random()<.55?7:Math.random()<.5?5:6,strand?.5+Math.random()*.55:.65+Math.random()*.5);
     const tallmark=u<-.1?.72:.40; satt(x,z,Math.random()<tallmark?2+Math.floor(Math.random()*3):Math.random()<.5?0:1,.62+Math.pow(Math.random(),.7)*.62); };

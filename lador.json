@@ -1,0 +1,8 @@
+{"sweden":{"url":"europe/sweden","rutor":{"skebokvarn":[16.55,58.95,17.12,59.14],"varend":[14.35,56.35,15.02,57.25],"eman":[14.65,57.0,16.6,57.68],"helgea":[13.65,56.1,14.65,57.0],"svartan":[14.75,57.92,15.8,58.55],"svartalven":[14.05,59.25,14.85,60.1],"nittalven":[14.35,59.5,15.1,60.15],"vansbro":[14.0,60.38,14.85,60.62],"dano":[11.6,58.88,12.7,59.8],"dalalven":[16.05,60.05,17.55,60.72],"nordanstig":[16.4,61.7,17.6,62.25]}},
+"denmark":{"url":"europe/denmark","rutor":{"gudenaen":[9.25,55.75,10.15,56.5]}},
+"finland":{"url":"europe/finland","rutor":{"oravareitti":[27.7,61.7,28.5,62.0]}},
+"estonia":{"url":"europe/estonia","rutor":{"soomaa":[24.45,58.25,25.4,58.6]}},
+"latvia":{"url":"europe/latvia","rutor":{"gaujalang":[24.7,57.08,25.55,57.65]}},
+"mazury":{"url":"europe/poland/warminsko-mazurskie","rutor":{"krutynia":[20.95,53.58,21.7,53.95]}},
+"scotland":{"url":"europe/united-kingdom/scotland","rutor":{"greatglen":[-5.25,56.78,-4.1,57.55]}},
+"rhone":{"url":"europe/france/rhone-alpes","rutor":{"ardechelang":[4.3,44.2,4.75,44.5]}}}

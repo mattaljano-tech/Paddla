@@ -7,12 +7,13 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node test/enhet.mjs
       - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - run: node test/smoke.mjs
       - uses: actions/upload-artifact@v4

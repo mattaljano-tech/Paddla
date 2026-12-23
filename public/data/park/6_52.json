@@ -1,0 +1,9 @@
+{"v":1,"rader":[
+{"p":[52.71897,6.0882],"f":"yes"},
+{"p":[52.71923,6.0883],"f":"yes"},
+{"p":[52.72098,6.07945],"n":"Eendrachtsplein","max":"2 hours"},
+{"p":[52.7215,6.08059],"n":"Langparkeren Dominee J.J. Ketstraat","f":"no"},
+{"p":[52.72216,6.08715],"n":"Meester Henkelplein","f":"no","ant":160,"op":"Gemeenete Steenwijkerland"},
+{"p":[52.7271,6.08799],"n":"Binnenpad","f":"yes","pris":"6 EUR/day"},
+{"p":[52.73602,6.08947],"f":"no"}
+]}

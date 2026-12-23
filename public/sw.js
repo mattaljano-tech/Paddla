@@ -1,10 +1,16 @@
-// Paddla – offline: appen, bibliotek och kartplattor sparas i telefonen
-const APP = 'paddla-app-v13', LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1', TRIP = 'paddla-trip-v1';   // TRIP = sparade turer, rensas aldrig av sig själv
-const SHELL = ['/', '/intro.js', '/lib/leaflet.js', '/lib/leaflet.css', '/lib/vt.js', '/sol.js', '/vader.js', '/hinder.js', '/turer.js', '/meny.js', '/service.js', '/vattna.js', '/lan.geojson', '/splash.jpg', '/splash-wide.jpg', '/logo-s.png', '/favicon.png', '/manifest.json'];
+// Flyt offline: appen, bibliotek och kartplattor sparas i telefonen. Version och fillista står i filer.js.
+importScripts('/filer.js');
+const APP = FLYT_FILER.app, LIB = 'paddla-lib-v1', TILES = 'paddla-tiles-v1', DATA = 'paddla-data-v1', TRIP = 'paddla-trip-v1';   // TRIP = sparade turer, rensas aldrig av sig själv
 const MAX_TILES = 9000;
 
+// En ny version tar över först när allt som krävs är hämtat. Går något fel ligger den gamla kvar och webbläsaren försöker igen senare.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const ny = u => new Request(u, { cache: 'reload' });
+    const c = await caches.open(APP); await c.addAll(FLYT_FILER.krav.map(ny));   // allt eller inget
+    await Promise.all(FLYT_FILER.extra.map(u => c.add(ny(u)).catch(err => console.warn('Flyt: kunde inte spara', u, err))));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('paddla-') && ![APP, LIB, TILES, DATA, TRIP].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -38,12 +44,19 @@ async function networkFirst(req, name, wait = 6000) {
   net.catch(() => {});
   return Promise.race([net.then(r => r.ok ? r : hit).catch(() => hit), new Promise(ok => setTimeout(() => ok(hit), wait))]);
 }
+// Appens egna filer hör ihop version för version. Därför skrivs det sparade aldrig över i smyg: det byts bara ut när en ny version installeras.
+async function egenFil(req, versionerad) {
+  const c = await caches.open(APP), hit = await c.match(req); if (hit && versionerad) return hit;
+  const net = fetch(req); if (!hit) return net; net.catch(() => {});
+  return Promise.race([net.then(r => r.ok ? r : hit).catch(() => hit), new Promise(ok => setTimeout(() => ok(hit), 4000))]);
+}
 // själva sidan: planeraren ligger sparad som '/', oavsett vad som står efter ? i adressen
 async function page(req, url) {
   const planner = url.pathname === '/' || url.pathname === '/index.html', c = await caches.open(APP), home = () => c.match('/');
-  const net = fetch(req).then(r => { if (planner && r.ok && !r.redirected && r.type === 'basic') c.put('/', r.clone()); return r; });
+  const net = fetch(req);
   net.catch(() => {});
-  if (!planner) return net.catch(async () => (await home()) || Response.error());
+  // 3D kräver nät: gå till kartan och säg varför, i stället för att tyst visa fel sida
+  if (!planner) return net.catch(async () => /^\/spel/.test(url.pathname) && await home() ? Response.redirect('/?3d=nat', 302) : (await home()) || Response.error());
   const hit = await home(); if (!hit) return net;
   return Promise.race([net.then(r => r.status < 500 ? r : hit).catch(() => hit), new Promise(ok => setTimeout(() => ok(hit), 4000))]);
 }
@@ -53,14 +66,14 @@ self.addEventListener('fetch', e => {
   const u = req.url, url = new URL(u);
   if (url.origin === location.origin) {
     if (req.mode === 'navigate') return e.respondWith(page(req, url));
-    if (url.pathname.startsWith('/api/skydd') || url.pathname === '/api/service') return e.respondWith(networkFirst(req, DATA));
+    if (/^\/(api\/(skydd|service|hinder)$|data\/)/.test(url.pathname) && url.pathname !== '/data/lander.json') return e.respondWith(networkFirst(req, DATA));
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/film/')) return;   // filmen strömmas direkt
     if (url.pathname.startsWith('/models/') || url.pathname.startsWith('/lager/') || url.pathname.startsWith('/foto/')) return e.respondWith(cacheFirst(req, LIB));
-    return e.respondWith(networkFirst(req, APP, 4000));
+    return e.respondWith(egenFil(req, url.searchParams.has('v')));
   }
   if (/tiles\.openfreemap\.org\/planet$/.test(u)) return e.respondWith(networkFirst(req, DATA));
   if (/tiles\.openfreemap\.org\/.+\.pbf/.test(u)) return e.respondWith(cacheFirst(req, TILES, ofmKey(u)));
   if (/arcgisonline\.com|tile\.openstreetmap\.org|tile\.opentopomap\.org/.test(u)) return e.respondWith(cacheFirst(req, TILES));
-  if (/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(u)) return e.respondWith(cacheFirst(req, LIB));
+  if (/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(u)) return e.respondWith(cacheFirst(req, LIB));
   if (/api\.open-meteo\.com|archive-api\.open-meteo|climate-api\.open-meteo/.test(u)) return e.respondWith(networkFirst(req, DATA));
 });

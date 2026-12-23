@@ -174,6 +174,8 @@ export function makeGrafik(THREE) {
     if (!n++) { start = nu; return; } const t = nu - start; if (t < 2500 && !(n > 4 && t / (n - 1) > 160)) return; const m = t / (n - 1); n = 0; G.ms = m;
     if (fore) { const hjalpte = m < fore * .9; if (!hjalpte && fore < 45) { fore = 0; klar = true; byt(G.niva + 1, nu); return; } fore = 0; }
     if (G.niva > 0) { if (!klar && m > (G.grans || 20.5)) { fore = m; byt(G.niva - 1, nu); } } else if (m > 55) G.latt = true; };
+  // glesare bilder med flit (pausat): räkna inte det som att datorn är långsam
+  G.vila = () => { n = 0; vila = performance.now() + 1200; };
   // datorns inbyggda grafikkrets orkar mycket mindre än ett eget grafikkort
   G.inbyggd = namn => /Intel|UHD|Iris|Radeon(\(TM\))? (Vega \d+ |\d{3}M )?Graphics|Radeon\(TM\) \d{3}M|Basic Render|SwiftShader|llvmpipe/i.test(namn || '') && !/Arc\(TM\) [AB]\d|RTX|GTX|GeForce|Radeon RX/i.test(namn || '');
   return G;

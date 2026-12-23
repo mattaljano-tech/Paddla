@@ -79,7 +79,9 @@ window.Hinder = (() => {
     // Öppet vatten ger säkra nivåer. Ligger sjön före och sjön efter lika högt kan det inte finnas något fall däremellan:
     // då är det trädtopparna över en smal å som lurar höjddatan (Natån mellan Naten och Båven).
     const opp=samples.map((s,j)=>{ if(!wet[j]||h[j]==null) return false; const [la,lo]=s.p; let n=0; for(let k=0;k<12;k++) if(isW(la+Math.cos(k*Math.PI/6)*.0007,lo+Math.sin(k*Math.PI/6)*.0007/Math.cos(rad(la)))) n++; return n>=11; });
-    const niva=(i,dir)=>{ const w=[]; for(let j=i;j>=0&&j<h.length&&w.length<9;j+=dir) if(opp[j]) w.push(h[j]); return w.length>3? w.sort((a,b)=>a-b)[w.length>>1] : null; };
+    // en runda börjar och slutar på samma ställe: leta då vidare runt hörnet
+    const runda=tot>.8&&hav(P[0],P[P.length-1])<.15;
+    const niva=(i,dir)=>{ const w=[], N=h.length; for(let k=0,j=i;k<N&&w.length<9;k++,j+=dir){ if(j<0||j>=N){ if(!runda) break; j=(j+N)%N; } if(opp[j]) w.push(h[j]); } return w.length>3? w.sort((a,b)=>a-b)[w.length>>1] : null; };
     const out=[], W=7; // ~200 m fönster
     for(let i=0;i+W<med.length;i++){
       if(med[i]==null||med[i+W]==null) continue;

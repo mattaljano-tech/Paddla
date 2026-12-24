@@ -87,7 +87,7 @@ export function makeGrafik(THREE) {
           vec3 rot=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz; vSlump=fract(sin(dot(rot.xz,vec2(12.989,78.233)))*43758.5453);
           vRight=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*vec3(normal.z,0.,-normal.x)); vUt=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*vec3(normal.x,0.,normal.z));
           transformed.x+=sin(uTimeT*1.1+rot.x*.05+rot.z*.03)*uv.y*uv.y*.16*uWindT;
-          ${glant ? '{ vec2 ga=uGl.xy, gb=uGl.zw-uGl.xy; float gt=clamp(dot(rot.xz-ga,gb)/max(dot(gb,gb),.001),0.,1.); vGl=uGlR>.5?smoothstep(uGlR*.55,uGlR,length(rot.xz-ga-gb*gt)):1.; }' : ''}`)
+          ${glant ? '{ vec2 ga=uGl.xy, gb=uGl.zw-uGl.xy; float gt=clamp(dot(rot.xz-ga,gb)/max(dot(gb,gb),.001),0.,1.); vGl=uGlR>.5?smoothstep(uGlR*.78,uGlR,length(rot.xz-ga-gb*gt)):1.; }' : ''}`)
         .replace('#include <project_vertex>', '#include <project_vertex>\n vWT=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
           uniform sampler2D tYta; uniform vec3 uSunT,uSunC,uAmb; uniform float uSunI,uHost; varying vec2 vCell; varying float vHoj,vSlump; varying vec3 vWT,vRight,vUt; vec3 gYta; float gLov;${glant ? ' varying float vGl;' : ''}`)

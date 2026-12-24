@@ -39,7 +39,7 @@ window.Vader = (() => {
     let y0 = start.getFullYear(); while(addD(new Date(y0, start.getMonth(), start.getDate()), days-1) > addD(today,-6)) y0--;
     const res = await Promise.all([0,1,2,3,4].map(async k => { const s = new Date(y0-k, start.getMonth(), start.getDate()); try{ return satt(await hamta('archive-api.open-meteo.com/v1/archive', P, s, addD(s, days-1)), ix, days); }catch(e){ return null; } }));
     const ok = res.filter(Boolean); if(!ok.length) throw new Error('inget väder');
-    const n = Math.min(...ok.map(r=>r.t.length)), mitt = k => Array.from({length:n}, (_,i) => { const l = ok.map(r=>r[k][i]??0).sort((a,b)=>a-b); return l[(l.length-1)>>1]; }), avg = k => Array.from({length:n}, (_,i) => ok.reduce((s,r)=>s+(r[k][i]??0),0)/ok.length);
+    const n = Math.min(...ok.map(r=>r.t.length)), mitt = k => Array.from({length:n}, (_,i) => { const l = ok.map(r=>r[k][i]??0).sort((a,b)=>a-b); const m = l[(l.length-1)>>1]; return m >= .2 ? m : 0; }), avg = k => Array.from({length:n}, (_,i) => ok.reduce((s,r)=>s+(r[k][i]??0),0)/ok.length);
     return {kind:'normal', years: ok.length, start, days, lat, platser:P.length, t:avg('t'), p:avg('p'), pm:mitt('p'), w:avg('w'), g:avg('g'), c:avg('c'), rh:avg('rh'), dir:ok[0].dir.slice(0,n), wc:null, ar: ok.map(r => ({w:r.w, g:r.g}))};
   }
 
@@ -109,7 +109,7 @@ window.Vader = (() => {
     return {s, clothes, advice:rad, farligt};
   }
 
-  // aktuellt väder för en tidpunkt (dag i, timme h, decimaler ok). Långt fram används det mittersta av de fem åren för regnet: ett enda blött år ska inte ge regn.
+  // aktuellt väder för en tidpunkt (dag i, timme h, decimaler ok). Långt fram används det mittersta av de fem åren för regnet: ett enda blött år ska inte ge regn, och inte heller några droppar (under 0,2 mm i timmen).
   function now(W, i, h){
     const k = Math.max(0, Math.min(W.t.length-1, i*24+Math.floor(h)));
     return {t:W.t[k], p:(W.pm||W.p)[k], w:W.w[k], g:W.g[k], dir:W.dir[k], c:W.c[k]/100, rh:W.rh?W.rh[k]:75};

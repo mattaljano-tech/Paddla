@@ -7,7 +7,7 @@
 <meta name="description" content="Nödnummer, villkor, integritet och källor för paddelplaneraren Flyt.">
 <link rel="icon" href="/favicon.png">
 <meta name="theme-color" content="#0d1c24">
-<link rel="stylesheet" href="/lib/font/overpass.css?v=25">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=26">
 <style>
 :root{--land:#fbfbf2;--route:#d6127e;--ink:#13242e;--night:#0d1c24;--mute:#4f6069;--line:#d9dccf}
 *{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:var(--land);color:var(--ink);font:1.062rem/1.6 Overpass,system-ui,sans-serif}
@@ -54,7 +54,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--route);outline-offs
 </section>
 <section id="kallor"><h2>Källor</h2><div id="lista"></div><p>3D-figurer, båtar och träd är egna modeller.</p></section>
 </main>
-<script src="/kallor.js?v=25"></script>
+<script src="/kallor.js?v=26"></script>
 <script>
 const $ = id => document.getElementById(id);
 if (window.KALLOR) $('lista').innerHTML = KALLOR.map(([r, t]) => `<h3>${r}</h3><p>${t}</p>`).join('');

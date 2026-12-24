@@ -34,7 +34,7 @@ jobs:
         if: steps.sparat.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-          curl -fsSL --retry 5 --retry-delay 20 -o /tmp/sverige.osm.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf
+          curl -fsSL --retry 8 --retry-delay 20 --retry-all-errors -o /tmp/sverige.osm.pbf https://download.geofabrik.de/europe/sweden-latest.osm.pbf
           osmium tags-filter -e /tmp/filter.txt -o /tmp/vatten.osm.pbf /tmp/sverige.osm.pbf
           # TILLFÄLLIGT: hur är kanalerna och åarna namngivna?
           osmium tags-filter -R -o /tmp/r.osm.pbf /tmp/sverige.osm.pbf r/type=waterway r/route=canoe,boat,canal

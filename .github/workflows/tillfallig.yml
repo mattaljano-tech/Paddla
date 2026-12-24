@@ -9,11 +9,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        del: [0, 1, 2, 3]
+        del: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
-      - run: PROV="$(cat prov.json)" node test/tillfallig-bilder.mjs ${{ matrix.del }} 4
+      - run: PROV="$(cat prov.json)" node test/tillfallig-bilder.mjs ${{ matrix.del }} 16

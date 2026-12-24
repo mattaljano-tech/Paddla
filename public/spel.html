@@ -6,7 +6,7 @@
 <title>Flyt – 3D</title>
 <link rel="icon" href="/favicon.png">
 <meta name="theme-color" content="#9fd3e6">
-<link rel="stylesheet" href="/lib/font/overpass.css?v=22">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=23">
 <style>
 :root{--route:#d6127e;--ink:#13242e;--land:#fbfbf2;--brown:#a8551b}
 *{box-sizing:border-box}
@@ -76,9 +76,9 @@ body.walk #tip{bottom:calc(env(safe-area-inset-bottom) + 240px)}body.camp #tip{b
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script src="/gemensam.js?v=22"></script>
-<script src="/vader.js?v=22"></script>
-<script src="/sol.js?v=22"></script>
+<script src="/gemensam.js?v=23"></script>
+<script src="/vader.js?v=23"></script>
+<script src="/sol.js?v=23"></script>
 <script>if(!window.Flyt||!window.Vader||!window.Sol){ let n=9; try{ n=+sessionStorage.getItem('flyt.omstart')||0; sessionStorage.setItem('flyt.omstart',n+1); }catch(e){} if(n<5) setTimeout(()=>location.reload(),1000+n*2500); } else try{ sessionStorage.removeItem('flyt.omstart'); }catch(e){}</script>
 <script type="module">
 const say = t => { const m=document.getElementById('msg'); if(m) m.textContent=t; };
@@ -468,6 +468,18 @@ function vattenniva(hs,isW,cols,n,NB,cell){
   for(let pass=0;pass<160;pass++){ const bak=pass&1; for(let q=0;q<alv.length;q++){ const i=alv[bak?alv.length-1-q:q]; let s=wl[i],c=1; for(const j of NB(i)) if(isW[j]){ s+=wl[j]; c++; } wl[i]=s/c; } }
   return wl;
 }
+// Marken delas i rutor som delar på samma punkter: det som ligger bakom kameran behöver då inte ritas. Bilden blir exakt densamma.
+function iRutor(g,segX,segZ,mat){
+  const N=10, pos=g.attributes.position, ix=g.index.array;
+  for(let a=0;a<N;a++) for(let b=0;b<N;b++){
+    const x0=Math.round(a*segX/N), x1=Math.round((a+1)*segX/N), z0=Math.round(b*segZ/N), z1=Math.round((b+1)*segZ/N); if(x1<=x0||z1<=z0) continue;
+    const d=new Uint32Array((x1-x0)*(z1-z0)*6), box=new THREE.Box3(), v=new THREE.Vector3(); let k=0;
+    for(let z=z0;z<z1;z++){ const q=(z*segX+x0)*6; d.set(ix.subarray(q,q+(x1-x0)*6),k); k+=(x1-x0)*6; }
+    for(let z=z0;z<=z1;z++) for(let x=x0;x<=x1;x++) box.expandByPoint(v.fromBufferAttribute(pos,z*(segX+1)+x));
+    const r=new THREE.BufferGeometry(); for(const n in g.attributes) r.setAttribute(n,g.attributes[n]); r.setIndex(new THREE.BufferAttribute(d,1)); r.boundingBox=box; r.boundingSphere=box.getBoundingSphere(new THREE.Sphere()); r.boundingSphere.radius+=5;
+    const m=new THREE.Mesh(r,mat); m.receiveShadow=true; scene.add(m);
+  }
+}
 function buildTerrain(level,tex){
   const seg=420, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
   const g=new THREE.PlaneGeometry(W,H,segX,segZ); g.rotateX(-Math.PI/2);
@@ -500,10 +512,9 @@ function buildTerrain(level,tex){
   g.setAttribute('wlev',new THREE.BufferAttribute(wlev,1));
   g.computeVertexNormals();
   TG={segX,segZ,h:Float32Array.from({length:n},(_,i)=>pos.getY(i))};
-  const m=new THREE.Mesh(g,terrainMaterial(tex)); m.receiveShadow=true; scene.add(m);
+  iRutor(g,segX,segZ,terrainMaterial(tex));
   // mark utanför kartan
   const out=new THREE.Mesh(new THREE.PlaneGeometry(200000,200000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#4c6b3c'})); out.position.y=-62; scene.add(out); OUTPLANE=out;
-  return m;
 }
 
 // ---------- Hus, gator, kajer och broar från kartan ----------
@@ -713,9 +724,8 @@ function buildCanopy(tex){
         vec3 c=mix(vec3(.21,.27,.14),vec3(.33,.38,.20),big); c=mix(c*.50,c*1.18,smoothstep(.25,.75,crowns));
         diffuseColor.rgb=pow(c,vec3(2.2));`);
   };
-  const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=true; scene.add(mesh); CANOPY=mesh;
+  iRutor(g,segX,segZ,m);
 }
-let CANOPY=null;
 // lite eget ljus i barren, annars blir skuggsidan kolsvart
 const TRADL=[]; function tradmat(t){ const m=new THREE.MeshLambertMaterial({map:t,alphaTest:.45,side:THREE.DoubleSide,emissive:'#c9d6b4',emissiveMap:t,emissiveIntensity:.3}); TRADL.push(m); return m; }
 // Skogen: åtta sorters träd av barr och löv, i rutor så att bara det som syns ritas
@@ -1529,7 +1539,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const keys={}; addEventListener('keydown',e=>keys[e.key]=1); addEventListener('keyup',e=>keys[e.key]=0);
   setTimeout(()=>$('tip').style.opacity=0,4000); window.__latt=LATT;
   // för testerna: hur mycket som ritas per bild, skuggor och speglingar inräknade
-  window.__tyngd=async()=>{ const I=renderer.info, c=renderer.domElement; I.autoReset=false; I.reset(); const f=BILDER; while(BILDER<f+3) await new Promise(r=>setTimeout(r,50)); const n=BILDER-f, u={latt:LATT, tri:Math.round(I.render.triangles/n), anrop:Math.round(I.render.calls/n), trad:TREES.reduce((a,t)=>a+t.mesh.count,0), px:c.width*c.height}; I.autoReset=true; return u; };
+  window.__tyngd=async stora=>{ const I=renderer.info, c=renderer.domElement; I.autoReset=false; I.reset(); const f=BILDER; while(BILDER<f+3) await new Promise(r=>setTimeout(r,50)); const n=BILDER-f, u={latt:LATT, tri:Math.round(I.render.triangles/n), anrop:Math.round(I.render.calls/n), trad:TREES.reduce((a,t)=>a+t.mesh.count,0), px:c.width*c.height}; I.autoReset=true; if(stora){ const l=[]; scene.traverseVisible(o=>{ const g=o.geometry; if(!o.isMesh||!g) return; l.push([Math.round((g.index?g.index.count:g.attributes.position?g.attributes.position.count:0)/3*(o.isInstancedMesh?o.count:1)),o.name||g.type,o.material&&o.material.type,o.castShadow?'skugga':'',o.isInstancedMesh?o.count:1]); }); u.stora=l.sort((a,b)=>b[0]-a[0]).slice(0,14); } return u; };
 
   try{
     renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:!GFX,powerPreference:'high-performance'});

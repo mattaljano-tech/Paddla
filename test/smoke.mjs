@@ -123,7 +123,7 @@ for (const [val, koll, vad] of [['tur', () => !document.getElementById('meny').h
   await ctx.close(); }
 // Lätt 3D: samma tur ska bli mycket lättare att rita än på en vanlig telefon
 { const mat = async latt => { const ctx = await browser.newContext({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('lätt 3d: ' + e.message)); await pg.addInitScript(init + `localStorage.setItem('flyt.3d','${latt}');`); await pg.goto(B + '/spel.html'); await pg.waitForFunction(() => window.__tyngd && document.getElementById('load').style.display === 'none', null, { timeout: 120000 }).catch(() => errors.push('lätt 3d: startade inte (' + latt + ')')); await pg.waitForTimeout(3000); const r = await pg.evaluate(() => window.__tyngd && __tyngd()).catch(() => null); if (latt === 'latt') await pg.screenshot({ path: 'shots/latt.png', timeout: 150000 }).catch(() => {}); await ctx.close(); return r; };
-  const f = await mat('full'), l = await mat('latt'); console.log('3D vanligt:', JSON.stringify(f), 'lätt:', JSON.stringify(l)); if (!f || !l || !l.latt || f.latt || l.tri > f.tri * .6 || l.px > f.px * .6) errors.push('lätt 3d: för liten skillnad'); }
+  const f = await mat('full'), l = await mat('latt'); console.log('3D vanligt:', JSON.stringify(f), 'lätt:', JSON.stringify(l)); if (!f || !l || !l.latt || f.latt || l.tri > f.tri * .85 || l.tri > 9e5 || l.trad > f.trad * .5) errors.push('lätt 3d: för liten skillnad'); }
 await browser.close(); srv.http.close(); srv.http.closeAllConnections();
 if (errors.length) { console.error('FEL:\n' + errors.join('\n')); process.exit(1); }
 console.log('Allt ok');

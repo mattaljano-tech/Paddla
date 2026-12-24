@@ -76,9 +76,7 @@ export function mjukFall(s, u, g = .02) {
 // Små vatten som ligger högre än vattnen både före och efter på rutten är nästan alltid fel i höjdkartan (hus och träd). De släpps fria.
 // L = vattnen i ordning längs rutten: {h: nivå, n: storlek}. Svaret är vilka som ska släppas.
 export function falskaToppar(L, max = 90) {
-  const bort = L.map(() => false); for (let varv = 0; varv < L.length; varv++) { let andrat = false;
-    for (let i = 0; i < L.length; i++) { if (bort[i] || L[i].n >= max) continue; let a = i - 1, b = i + 1; while (a >= 0 && bort[a]) a--; while (b < L.length && bort[b]) b++; if (a < 0 || b >= L.length) continue;
-      const hog = Math.max(L[a].h, L[b].h); if (L[i].h > hog + .4 && L[i].h < hog + 14 && L[i].n < Math.max(L[a].n, L[b].n)) { bort[i] = true; andrat = true; } }
-    if (!andrat) break; }
-  return bort;
+  // närmaste lägre vatten åt ett håll. Kommer ett stort vatten på samma höjd först är toppen äkta
+  const lagre = (i, d) => { for (let k = i + d; k >= 0 && k < L.length; k += d) { if (L[k].h < L[i].h - .4) return L[k]; if (L[k].n >= max) return null; } return null; };
+  return L.map((v, i) => { if (v.n >= max) return false; const a = lagre(i, -1), b = lagre(i, 1); return !!a && !!b && v.h < Math.max(a.h, b.h) + 14 && v.n < Math.max(a.n, b.n); });
 }

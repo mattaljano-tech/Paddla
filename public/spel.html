@@ -662,7 +662,7 @@ function buildHouses(){
   for(const K of CHURCH){ const b=K.hus; if(!b||K.klar||b.A<70) continue; const ST=stilAt(K[0],K[1]), Q=pal(ST), stad=urbanAt(K[0],K[1]), y0=terrainY(b.x,b.z); if(y0<-50) continue;
     const r=b.rings[0]; let far=r[0],fd=-1e9; for(const p of r){ const q=-(p[0]-b.x)*2-Math.abs(p[1]-b.z)*.4; if(q>fd){fd=q;far=p;} }   // tornet står oftast i väster
     const k=Math.min(1,Math.max(.5,Math.sqrt(b.A)/24)), s=(ST.torn==='liten'?1.7:ST.torn==='spira'?3.6:3.1)*Math.max(.8,k), L=Math.hypot(far[0]-b.x,far[1]-b.z)||1, cx=far[0]+(b.x-far[0])/L*s*1.5, cz=far[1]+(b.z-far[1])/L*s*1.5, y=terrainY(cx,cz), nave=b.H||9, h=Math.max(nave+(ST.torn==='liten'?3:5),K.topp?K.topp-ST.tornH*k*.55:ST.tornH*k*(stad?.9:.55)), c=M.at(cx,cz); if(y<-50) continue;
-    const Q4=[[cx-s,cz-s],[cx+s,cz-s],[cx+s,cz+s],[cx-s,cz+s]], vf=b.f&&!SS.MATERIAL[b.f]&&ton(b.f)||Q.kyrka;
+    const Q4=[[cx-s,cz-s],[cx+s,cz-s],[cx+s,cz+s],[cx-s,cz+s]], vm=SS.MATERIAL[b.f], vf=vm==='tegel'?Q.tegel:vm==='sten'?Q.sten:b.f&&!vm&&ton(b.f)||Q.kyrka;   // tornet i samma tegel eller sten som kyrkan
     for(let i=0;i<4;i++){ const a=Q4[i],d=Q4[(i+1)%4]; M.quad(c,[a[0],y-2,a[1]],[d[0],y-2,d[1]],[d[0],y+h,d[1]],[a[0],y+h,a[1]],vf,null,null,[(d[1]-a[1])/(2*s),0,-(d[0]-a[0])/(2*s)]); }
     hatt(M,c,K.orto?'lok':ST.torn,cx,cz,y+h,s,ST.tornH*k*.55,Q,Q4); spires++; }
   for(const X of SS.EXTRA) try{ byggExtra(M,X); }catch(e){ console.warn('extra',e); }

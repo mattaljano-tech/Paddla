@@ -82,7 +82,7 @@ try { THREE = await import('three'); } catch(e){ say('Kunde inte ladda 3D-motorn
 import * as SS from './stadsstil.js';
 import {byggHamnbatar} from './hamnbatar.js';
 import * as LM from './landmarken.js';
-import {ruttPunkter,plattVatten,iVatten,jamnaNiva} from './rutt3d.js';
+import {ruttPunkter,plattVatten,iVatten,jamnaNiva,mjukFall} from './rutt3d.js';
 let GFX=null; try{ if(!location.hash.includes('enkel')) GFX=(await import('./grafik.js')).makeGrafik(THREE); }catch(e){ console.warn('grafik',e); }
 try { ({VectorTile} = await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm')); Pbf = (await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default; } catch(e){ say('Kunde inte ladda kartavkodaren: '+e.message); throw e; }
 addEventListener('error',e=>say('Fel: '+e.message));
@@ -501,14 +501,14 @@ function ruttNiva(curve,wl,isW,fast,cols,n,NB,cell,segX,segZ){
     if(!isW[c]){ let bd=9; for(const x of [Math.floor(gx),Math.ceil(gx)]) for(const z of [Math.floor(gz),Math.ceil(gz)]){ const k=z*cols+x, d=(x-gx)**2+(z-gz)**2; if(isW[k]&&d<bd){ bd=d; c=k; } } }
     let y=wl[c]; if(!isW[c]){ y=1e9; for(let a=0;a<6;a++) y=Math.min(y,elev(...xzLL(v.x+Math.cos(a*1.047)*12,v.z+Math.sin(a*1.047)*12))); }   // ån är smalare än rutnätet: höjden tas direkt ur höjdkartan
     s.push(i/m*L); h.push(y); f.push(isW[c]&&fast[c]?1:0); ix.push(c); X.push(gx); Z.push(gz); }
-  const u=jamnaNiva(s,h,f), ny=new Float32Array(n).fill(NaN), steg=new Uint16Array(n), Q=[], max=Math.max(3,Math.round(1500/cell)), mj=Math.max(2,Math.round(500/cell));
+  const u=mjukFall(s,jamnaNiva(s,h,f)), ny=new Float32Array(n).fill(NaN), steg=new Uint16Array(n), Q=[], max=Math.max(3,Math.round(1500/cell)), mj=Math.max(2,Math.round(500/cell));
   ix.forEach((c,i)=>{ if(isW[c]&&!fast[c]&&isNaN(ny[c])){ ny[c]=u[i]; Q.push(c); } });
   for(let a=0;a<Q.length;a++){ const i=Q[a]; if(steg[i]>=max) continue; for(const j of NB(i)) if(isW[j]&&!fast[j]&&isNaN(ny[j])){ ny[j]=ny[i]; steg[j]=steg[i]+1; Q.push(j); } }
   for(const i of Q){ const k=Math.max(0,(steg[i]-max+mj)/mj); wl[i]=ny[i]*(1-k)+wl[i]*k; }
   // en å bredvid rutten får inte stå som en vägg av vatten: nära rutten skiljer nivån högst 1,2 procent av avståndet
   const R=Math.min(24,Math.max(2,Math.ceil(400/cell))), av=new Float32Array(n).fill(1e9), nr=new Float32Array(n);
   for(let i=0;i<=m;i++) for(let z=Math.max(0,Math.ceil(Z[i]-R));z<=Math.min(segZ,Z[i]+R);z++) for(let x=Math.max(0,Math.ceil(X[i]-R));x<=Math.min(segX,X[i]+R);x++){ const k=z*cols+x, d=Math.hypot(x-X[i],z-Z[i]); if(d<av[k]){ av[k]=d; nr[k]=u[i]; } }
-  for(let k=0;k<n;k++) if(av[k]<R&&isW[k]&&!fast[k]){ const t=Math.max(0,av[k]-1.5)*cell*.012; wl[k]=Math.min(nr[k]+t,Math.max(nr[k]-t,wl[k])); }
+  for(let k=0;k<n;k++) if(av[k]<R&&isW[k]){ const t=Math.max(0,av[k]-1.5)*cell*.012, y=Math.min(nr[k]+t,Math.max(nr[k]-t,wl[k])), q=Math.min(1,2-2*av[k]/R); wl[k]+=(y-wl[k])*q*q*(3-2*q); }
   return {u,ix,av,nr,vid:t=>{ const q=Math.max(0,Math.min(1,t))*m, a=Math.floor(q), b=Math.min(m,a+1); return u[a]+(u[b]-u[a])*(q-a); }};
 }
 // medelfärgen längs kartans kant: skog, åker eller vatten

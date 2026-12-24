@@ -64,3 +64,10 @@ export function jamnaNiva(s, h, fast) {
     i = e; }
   return ut;
 }
+// Ingen brantare lutning än g: ett hopp i nivån, till exempel vid en damm, delas lika åt båda håll. Linjen vänder fortfarande aldrig i onödan
+export function mjukFall(s, u, g = .02) {
+  const n = s.length, a = Float64Array.from(u), b = Float64Array.from(u);
+  for (let i = 1; i < n; i++) { const d = (s[i] - s[i - 1]) * g; a[i] = Math.min(a[i], a[i - 1] + d); b[i] = Math.max(b[i], b[i - 1] - d); }
+  for (let i = n - 2; i >= 0; i--) { const d = (s[i + 1] - s[i]) * g; a[i] = Math.min(a[i], a[i + 1] + d); b[i] = Math.max(b[i], b[i + 1] - d); }
+  return a.map((x, i) => (x + b[i]) / 2);
+}

@@ -82,7 +82,7 @@ try { THREE = await import('three'); } catch(e){ say('Kunde inte ladda 3D-motorn
 import * as SS from './stadsstil.js';
 import {byggHamnbatar} from './hamnbatar.js';
 import * as LM from './landmarken.js';
-import {ruttPunkter} from './rutt3d.js';
+import {ruttPunkter,plattVatten,iVatten} from './rutt3d.js';
 let GFX=null; try{ if(!location.hash.includes('enkel')) GFX=(await import('./grafik.js')).makeGrafik(THREE); }catch(e){ console.warn('grafik',e); }
 try { ({VectorTile} = await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm')); Pbf = (await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default; } catch(e){ say('Kunde inte ladda kartavkodaren: '+e.message); throw e; }
 addEventListener('error',e=>say('Fel: '+e.message));
@@ -1359,6 +1359,16 @@ function oppnaFarled(){
     if(a===0||i>=P.length||!(l<50||l<120&&tatt)) continue; const m=P[(a+i)>>1]; if(hin.some(h=>Math.hypot(h[0]-m[0],h[1]-m[1])<80+l/2)) continue; bitar.push([Math.max(0,a-3),Math.min(P.length-1,i+2)]); }
   k.save(); k.strokeStyle='#fff'; k.lineCap=k.lineJoin='round'; k.lineWidth=Math.max(1.8,12*sc); for(const [a,e] of bitar){ k.beginPath(); for(let i=a;i<=e;i++) k.lineTo((P[i][0]+W/2)*sc,(P[i][1]+H/2)*sc); k.stroke(); } k.restore(); return bitar.length;
 }
+// På långa turer är 3D-kartan för grov för smala åar, och då ser linjen ut att gå på land. Där den gör det kollas den detaljerade kartan, samma som i planeraren.
+// Finns det vatten ritas det in längs linjen. Riktigt land, som där man bär förbi en damm, rörs inte.
+async function smalaAar(){
+  const k=WATER.getContext('2d'), P=FARPT, torr=[], T=new Map(); WMASK=k.getImageData(0,0,TW,TH).data;
+  P.forEach((p,i)=>{ if(vattenAt(...p)>=.5) return; const [la,lo]=xzLL(...p), X=Flyt.t14x(lo), Y=Flyt.t14y(la), n=Math.floor(X)+'/'+Math.floor(Y); torr.push([i,n,X%1,Y%1,30/(40075016*Math.cos(la*Math.PI/180)/16384)]); T.set(n,null); }); if(!torr.length) return 0;
+  await Flyt.vt(); const L=[...T.keys()]; for(let i=0;i<L.length;i+=12) await Promise.all(L.slice(i,i+12).map(async n=>{ try{ const r=await fetch(Flyt.plattUrl(14,...n.split('/')),{signal:AbortSignal.timeout(8000)}); if(r.ok) T.set(n,plattVatten(new Flyt.VT.VectorTile(new Flyt.VT.Pbf(await r.arrayBuffer())).layers)); }catch(e){} }));
+  const vat=torr.filter(([,n,u,v,tol])=>T.get(n)&&iVatten(T.get(n),u,v,tol)).map(t=>t[0]);
+  k.save(); k.strokeStyle='#fff'; k.lineCap=k.lineJoin='round'; k.lineWidth=Math.max(1.8,12*sc);
+  for(let i=0;i<vat.length;){ let e=i; while(e+1<vat.length&&vat[e+1]-vat[e]<=10) e++; k.beginPath(); for(let q=Math.max(0,vat[i]-3);q<=Math.min(P.length-1,vat[e]+3);q++) k.lineTo((P[q][0]+W/2)*sc,(P[q][1]+H/2)*sc); k.stroke(); i=e+1; } k.restore(); return vat.length;
+}
 function routeLevel(){
   // linjen följer rutten i kartan och rundar bara hörnen, se rutt3d.js
   const N=400, out=[], d=WATER.getContext('2d').getImageData(0,0,TW,TH).data, Q=ruttPunkter(R.map(p=>[p.x,p.z]),(x,z)=>maskAt(d,x,z)/255);
@@ -1375,7 +1385,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
   $('msg').textContent='Bygger världen…'; $('pi').style.width='100%';
   await new Promise(r=>setTimeout(r,30));
-  const level=routeLevel(); byggFarled(level.curve); try{ oppnaFarled(); }catch(e){ console.warn('farled',e); }
+  const level=routeLevel(); byggFarled(level.curve); try{ await smalaAar(); }catch(e){ console.warn('smala åar',e); } try{ oppnaFarled(); }catch(e){ console.warn('farled',e); }
   const tex=maskTextures();
   baseH=Math.min(...R.map(p=>elev(p.lat,p.lon)));
   const terrain=buildTerrain(level,tex); buildTrees(tex); try{ buildPiers(); }catch(e){ window.__pe=String(e.stack||e); } for(const f of [buildHouses,buildQuays,buildBridges]) try{ f(); }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); }

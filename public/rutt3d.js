@@ -27,3 +27,14 @@ export function ruttPunkter(P, vatten) {
     if (!fel.size) break; for (const h of fel) D[h] = Math.max(1, D[h] * .5); B = bygg(); }
   return B.ut;
 }
+
+// Vattnet i en detaljerad kartplatta (z14): ytor och linjer med koordinater 0–1. Samma urval som i planeraren, så att 3D och kartan är överens.
+export function plattVatten(lager) { const polys = [], lines = [], w = lager.water, r = lager.waterway, ta = (l, f) => f.loadGeometry().map(g => g.map(q => [q.x / l.extent, q.y / l.extent]));
+  if (w) for (let i = 0; i < w.length; i++) { const f = w.feature(i); if (f.type === 3 && !/pool/.test(f.properties.class || '')) polys.push(ta(w, f)); }
+  if (r) for (let i = 0; i < r.length; i++) { const f = r.feature(i); if (f.type === 2 && !/ditch|drain/.test(f.properties.class || '') && f.properties.brunnel !== 'tunnel') lines.push(...ta(r, f)); }
+  return { polys, lines }; }
+// Ligger punkten u,v (0–1 i plattan) i vatten, eller högst tol från en å?
+export function iVatten(t, u, v, tol) {
+  for (const p of t.polys) { let c = false; for (const r of p) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > v) !== (r[j][1] > v) && u < (r[j][0] - r[i][0]) * (v - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) return true; }
+  for (const g of t.lines) for (let i = 1; i < g.length; i++) { const [ax, ay] = g[i - 1], dx = g[i][0] - ax, dy = g[i][1] - ay, q = Math.max(0, Math.min(1, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(u - ax - q * dx, v - ay - q * dy) < tol) return true; }
+  return false; }

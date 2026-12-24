@@ -82,6 +82,7 @@ try { THREE = await import('three'); } catch(e){ say('Kunde inte ladda 3D-motorn
 import * as SS from './stadsstil.js';
 import {byggHamnbatar} from './hamnbatar.js';
 import * as LM from './landmarken.js';
+import {ruttPunkter} from './rutt3d.js';
 let GFX=null; try{ if(!location.hash.includes('enkel')) GFX=(await import('./grafik.js')).makeGrafik(THREE); }catch(e){ console.warn('grafik',e); }
 try { ({VectorTile} = await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm')); Pbf = (await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default; } catch(e){ say('Kunde inte ladda kartavkodaren: '+e.message); throw e; }
 addEventListener('error',e=>say('Fel: '+e.message));
@@ -1348,7 +1349,7 @@ const maskAt=(d,X,Zm)=>{ const u=Math.round((X+W/2)*sc), v=Math.round((Zm+H/2)*s
 const vattenAt=(X,Zm)=>{ const u=(X+W/2)*sc-.5, v=(Zm+H/2)*sc-.5, x=Math.floor(u), y=Math.floor(v), a=u-x, b=v-y; if(!WMASK||x<0||y<0||x>=TW-1||y>=TH-1) return 0; const i=(y*TW+x)*4+3, d=WMASK; return ((d[i]*(1-a)+d[i+4]*a)*(1-b)+(d[i+TW*4]*(1-a)+d[i+TW*4+4]*a)*b)/255; };
 // avståndet i meter till linjen som båten följer (99 = långt bort). Växter, stenar och båtar håller sig undan för den.
 const FARLED=new Map(), FARPT=[], farledKey=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30);
-function byggFarled(curve){ const n=R.length-1; for(let k=0;k<n;k++){ const m=Math.max(1,Math.ceil(Math.hypot(R[k+1].x-R[k].x,R[k+1].z-R[k].z)/4)); for(let i=0;i<=m;i++){ const v=curve.getPoint((k+i/m)/n), q=farledKey(v.x,v.z); (FARLED.get(q)||FARLED.set(q,[]).get(q)).push(v.x,v.z); FARPT.push([v.x,v.z]); } } }
+function byggFarled(curve){ const Q=curve.points, n=Q.length-1; for(let k=0;k<n;k++){ const m=Math.max(1,Math.ceil(Q[k].distanceTo(Q[k+1])/4)); for(let i=0;i<=m;i++){ const v=curve.getPoint((k+i/m)/n), q=farledKey(v.x,v.z); (FARLED.get(q)||FARLED.set(q,[]).get(q)).push(v.x,v.z); FARPT.push([v.x,v.z]); } } }
 const ruttAvst=(x,z)=>{ let m=99*99; for(let a=-30;a<=30;a+=30) for(let b=-30;b<=30;b+=30){ const L=FARLED.get(farledKey(x+a,z+b)); if(L) for(let i=0;i<L.length;i+=2){ const d=(L[i]-x)**2+(L[i+1]-z)**2; if(d<m) m=d; } } return Math.sqrt(m); };
 // Går rutten över en kort landbit är det kartans strandlinje som är lite fel. Planeraren varnar först vid 50 meter, och samma gräns gäller här: där ritas en smal farled.
 // Längre bitar öppnas bara om de följer en kanal tätt intill. Vid hinder (dammar, slussar) rörs inget, där ska man bära.
@@ -1359,7 +1360,9 @@ function oppnaFarled(){
   k.save(); k.strokeStyle='#fff'; k.lineCap=k.lineJoin='round'; k.lineWidth=Math.max(1.8,12*sc); for(const [a,e] of bitar){ k.beginPath(); for(let i=a;i<=e;i++) k.lineTo((P[i][0]+W/2)*sc,(P[i][1]+H/2)*sc); k.stroke(); } k.restore(); return bitar.length;
 }
 function routeLevel(){
-  const N=400, out=[]; const curve=new THREE.CatmullRomCurve3(R.map(p=>new THREE.Vector3(p.x,0,p.z)),false,'centripetal',.3);
+  // linjen följer rutten i kartan och rundar bara hörnen, se rutt3d.js
+  const N=400, out=[], d=WATER.getContext('2d').getImageData(0,0,TW,TH).data, Q=ruttPunkter(R.map(p=>[p.x,p.z]),(x,z)=>maskAt(d,x,z)/255);
+  const curve=new THREE.CatmullRomCurve3(Q.map(p=>new THREE.Vector3(p[0],0,p[1])),false,'centripetal'); curve.arcLengthDivisions=Math.min(60000,Math.max(400,Q.length*8));
   for(let i=0;i<=N;i++){ const v=curve.getPointAt(i/N); let mn=1e9; for(let a=0;a<6;a++){ const ang=a/6*Math.PI*2; const [la,lo]=xzLL(v.x+Math.cos(ang)*12,v.z+Math.sin(ang)*12); mn=Math.min(mn,elev(la,lo)); } const [la,lo]=xzLL(v.x,v.z); out.push({v,h:Math.min(mn,elev(la,lo))}); }
   for(let k=0;k<6;k++) for(let i=1;i<N;i++) out[i].h=Math.min(out[i].h,(out[i-1].h+out[i].h+out[i+1].h)/3);
   return {curve,prof:out};
@@ -1389,7 +1392,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const hinDone=new Set();
   if(location.hash.includes('mock')) window.__shot=(a,b)=>{ const p=([la,lo,h])=>{ const [x,z]=toXZ(la,lo); return [x,h,z]; }; window.__cv=[p(a),p(b)]; };
 
-  const pts=[]; for(let i=0;i<=800;i++){ const t=i/800, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,terrainY(v.x,v.z)+.1,v.z)); }
+  const pts=[], nP=Math.max(800,Math.min(6000,Math.ceil(level.curve.getLength()/12))); for(let i=0;i<=nP;i++){ const t=i/nP, v=level.curve.getPointAt(t); pts.push(new THREE.Vector3(v.x,terrainY(v.x,v.z)+.1,v.z)); }
   window.__vy=pts.filter(p=>maskAt(tex.w,p.x,p.z)>200&&[0,1,2,3].every(k=>maskAt(tex.w,p.x+[40,-40,0,0][k],p.z+[0,0,40,-40][k])>200)).map(p=>p.y);
   const rib=ribbon(pts,.35,'#ff2f97',.35); scene.add(rib); const ribFar=ribbon(pts.map(v=>v.clone().setY(v.y+.5)),28,'#ff2f97',.7); ribFar.visible=false; scene.add(ribFar);
 

@@ -640,7 +640,7 @@ function buildHouses(){
     h=Math.max(2.2,Math.min(h,320)); const low=h<7.5&&A<400, base=H.m>1?y+H.m:y-2.2, style=u&&!low||h>10?2:A>18?1:0;
     const ST=stilAt(H.x,H.z), Q=pal(ST), val=a=>a[rnd*a.length|0], f=(ST.byt&&ST.byt[H.f])||H.f, mat=SS.MATERIAL[f]; let sty=style, wall=f&&!mat? ton(f):null;
     if(!wall) wall= mat==='tegel'? Q.tegel : mat==='glas'? GLAS : mat==='tra'? val(Q.tra) : mat==='betong'? Q.betong : mat==='metall'? METALL : mat==='sten'? Q.sten : ST.land==='se'&&u&&style===2&&TOWNHALL.some(t=>(t[0]-H.x)**2+(t[1]-H.z)**2<8100)? RADHUS : style===2? (!ST.gammal&&!mat&&(h>32||A>4500)? val(NYTT) : val(Q.vagg)) : u? val(Q.vagg) : val(Q.villa);
-    if(H.kyrka){ sty=4; if(!f||mat==='puts') wall=Q.kyrka; } else if(mat==='glas'&&h>7) sty=3; else if((ST.borg||H.tornfot)&&sty) sty=4; else if(H.torn) sty=0;
+    if(H.kyrka){ sty=4; if(!f||mat==='puts') wall=Q.kyrka; } else if(mat==='glas'&&h>7) sty=3; else if((ST.borg||H.tornfot)&&sty) sty=4; else if(H.torn||(A<70&&h>26)) sty=0;   // master och skorstenar har inga fönster
     const c=M.at(H.x,H.z); n++; if(u) city++; H.H=h; if(H.torn) H.fc=f&&!mat?wall:null;
     if(ST.rund&&!H.torn&&rings.length===1&&o.length>=7&&A>18&&A<420&&h>6&&o.every(p=>{ const q=Math.hypot(p[0]-H.x,p[1]-H.z), m=Math.sqrt(A/Math.PI); return q>m*.72&&q<m*1.4; })) H.torn={kon:1};
     // takets form: sadeltak på enkla hus, brutet tak på kvarter, platt på höga och stora

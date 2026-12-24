@@ -1661,6 +1661,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     // himmel och vatten i lägret
     const campLook = mode==='camp' && CAMP;
     if(FX.sky){ FX.sky.visible=!!campLook; if(skyMesh) skyMesh.visible=!campLook; if(campLook){ FX.sky.material.uniforms.sunPosition.value.copy(TRUESUN); FX.sky.position.copy(cam.position); } }
+    skyMesh.position.copy(cam.position);   // himlen följer med. Annars tar den slut på långa turer, tre mil från mitten
     if(FX.water){ FX.water.visible=!!campLook; if(campLook){ FX.water.position.set(CAMP.info.shore[0],CAMP.wy,CAMP.info.shore[1]); FX.water.material.uniforms.time.value+=dt*.35; FX.water.material.uniforms.sunDirection.value.copy(TRUESUN).normalize(); } }
     renderer.toneMappingExposure = campLook? .62 : 1.05;
     tickFire(dt,tt,{x:wx?Math.sin((wx.dir+180)*Math.PI/180)*Math.min(1,wx.w/6):.2,z:wx?-Math.cos((wx.dir+180)*Math.PI/180)*Math.min(1,wx.w/6):0});

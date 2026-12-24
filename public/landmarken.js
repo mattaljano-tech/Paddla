@@ -15,8 +15,9 @@ export const KYRKOR = [
   { namn: 'Masthuggskyrkan', p: [57.69722, 11.93750], vrid: 4.1, r: 48, h: 60, tegel: '#9a4a33', tak: '#a14c30', sten: '#8f8579', koppar: '#6d8a80',
     torn: [7.8, -3.9, 6.3], delar: [[-25, 14.2, -29.4, -10.2, 10, 21, 0], [.7, 14.4, -37.6, -19.8, 9.5, 19, 1], [14.2, 21.6, -26.5, -9.4, 8.5, 17.5, 0], [14.4, 19.4, -33.5, -24, 6, 10.5, 1], [-20.2, -16.4, -31.8, -27, 3.4, 6, 1], [0, 21.7, 4.2, 17, 5, 11.5, 0]] }
 ];
-// Segelfartyg som ligger kvar på sin plats. bark = den aktersta masten har inga rår. hojd = masternas höjd, annars räknas den ut från längden
+// Kända fartyg som ligger kvar på sin plats, mest stora segelfartyg. bark = den aktersta masten har inga rår. hojd = masternas höjd, annars räknas den ut från längden
 export const SKEPP = [
+  { namn: 'Marieholm, Göteborg', p: [57.7085, 11.9593], typ: 'angare', skrov: '#ece9e1', skorsten: ['#d6ad55', '#d6ad55'] },
   { namn: 'Viking, Göteborg', p: [57.71274, 11.96538], master: 4, bark: 1 },
   { namn: 'af Chapman, Stockholm', p: [59.3253, 18.0802], master: 3 },
   { namn: 'Suomen Joutsen, Åbo', p: [60.4363, 22.2371], master: 3, botten: '#3f6b52' },
@@ -102,7 +103,7 @@ export function ritaFartyg(M, c, S, y, C, enkelt = false, skrovfarg = null) {
       for (const s of [-1, 1]) for (const k of [0, 1, 2]) lina(P(u - 1 - k * 1.6, s * halv(clamp(t - .02 * k, -.95, .95)) * .97, F * .95), P(u - h * .025, 0, h * (.5 + .04 * k)), .07); if (i) lina(P(topp[i - 1][0], 0, d0 + 1.5), P(u - h * .04, 0, h * .78), .07); });
     const sp = P(H - 1.5, 0, F * 1.12), se = P(H + S.L * .13, 0, F * 1.12 + S.L * .052); stang(sp, se, .42, .16, f(MAST), 6); for (const k of [.6, .78, .95]) lina(blanda(sp, se, k), P(topp[0][0] - topp[0][1] * .045, 0, topp[0][1] * k), .07); return; }
   if (typ === 'angare') { // vitt passagerarfartyg: flera däck med fönster, gul skorsten och två master
-    const F = clamp(S.L * .045 + .7, 2.6, 7), n = S.L < 90 ? 2 : S.L < 130 ? 3 : 5; skrov({ fri: t => F * (1 + .3 * bog(t) + .06 * akt(t)), farg: skrovfarg || (fro < .72 ? '#ece9e1' : S2[0]), botten: '#7b2e27', dack: '#a08c6c', bro: .2, rand: '#e9e6dd' }); let h = F - .2, a = -.88, b = .6; for (let i = 0; i < n; i++) { h = hus(a, b, i ? .84 : .94, h, 2.5, VITT, { f: 1.9, kant: .5 }) + .16; a += .16; b -= .13; } const br = hus(b + .02, b + .15, .62, h, 2.4, VITT, { f: 1.4, fram: .3, kant: .25 }); skorsten(-.06, h, 5.6 + S.L * .03, clamp(S.L * .02, 1.1, 2.6), K[0] === '#25282a' ? SKORSTEN[0] : K); mast(.66, F, S.L * .24, .17, '#e3ddcd'); mast(-.62, h - 1, S.L * .18, .15, '#e3ddcd');
+    const F = clamp(S.L * .045 + .7, 2.6, 7), n = S.L < 90 ? 2 : S.L < 130 ? 3 : 5; skrov({ fri: t => F * (1 + .3 * bog(t) + .06 * akt(t)), farg: K0.skrov || skrovfarg || (fro < .72 ? '#ece9e1' : S2[0]), botten: '#7b2e27', dack: '#a08c6c', bro: .2, rand: '#e9e6dd' }); let h = F - .2, a = -.88, b = .6; for (let i = 0; i < n; i++) { h = hus(a, b, i ? .84 : .94, h, 2.5, VITT, { f: 1.9, kant: .5 }) + .16; a += .16; b -= .13; } const br = hus(b + .02, b + .15, .62, h, 2.4, VITT, { f: 1.4, fram: .3, kant: .25 }); skorsten(-.06, h, 5.6 + S.L * .03, clamp(S.L * .02, 1.1, 2.6), K0.skorsten || (K[0] === '#25282a' ? SKORSTEN[0] : K)); mast(.66, F, S.L * .24, .17, '#e3ddcd'); mast(-.62, h - 1, S.L * .18, .15, '#e3ddcd');
     for (const t of [-.4, -.22, .1]) for (const s of [-1, 1]) { const w = halv(t) * .74 * s, R = (k, q) => [[-1, 0], [-.5, -1], [.5, -1], [1, 0], [.5, 1], [-.5, 1]].map(([x, v]) => P(t * H + x * 3 * k, w + v * .85 * k, q)); kropp(R(.7, h + .25), R(1, h + 1.35), f(VITT), f('#c9773c')); } lina(P(.66 * H, 0, F + S.L * .22), P(b * H, 0, br)); lina(P(-.62 * H, 0, h + S.L * .15), P(-.92 * H, 0, F)); return; }
   if (typ === 'pram') { // pråm eller färja, trubbig i båda ändar
     const F = clamp(S.L * .03 + .5, 1.3, 2.4), q = skrovfarg || S2[0]; skrov({ fri: t => F * (1 + .1 * bog(t)), farg: q, botten: S2[1], dack: '#6b655b', bro: .35, rak: .02, smal: .12, rand: '#cfcabd' }); hus(-.42, .62, .72, F - .35, 1.1, '#6f6a60', { tak: '#7d776b' }); const h = hus(-.84, -.52, .78, F - .35, 2.3, VITT, { f: 2, kant: .2 }); hus(-.74, -.58, .55, h, 2, VITT, { f: 1.5, kant: .2 }); mast(.7, F, 7); return; }
@@ -118,13 +119,15 @@ export function ritaFartyg(M, c, S, y, C, enkelt = false, skrovfarg = null) {
 
 // ---------- Fartyg i kartan ----------
 // Kartan har fartyg som hus. De plockas ut ur HUS och läggs i en egen lista. STRAND = kartans strandlinje, vatten(x,z) = 0–1
-export function hittaFartyg({ HUS, STRAND, vatten, toXZ, land }) {
+export function hittaFartyg({ HUS, STRAND, vatten, toXZ, land, tillLL = (x, z) => [x / 1e5, z / 1e5] }) {
   const nat = new Set(), F = [], nr = (x, z) => (x + 5e4) * 1e5 + z + 5e4; for (const s of STRAND) for (const p of s) nat.add(nr(Math.round(p[0]), Math.round(p[1])));
   const strand = p => { const x = Math.round(p[0]), z = Math.round(p[1]); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (nat.has(nr(x + a, z + b))) return true; return false; }, kand = SKEPP.map(k => ({ ...k, xz: toXZ(...k.p) }));
   for (const H of HUS) { const r = H.rings[0]; if (H.m > 3 || H.rings.length > 1 || r.length < 6) continue; if (!(strand(r[0]) && strand(r[2])) && vatten((r[0][0] + r[r.length >> 1][0]) / 2, (r[0][1] + r[r.length >> 1][1]) / 2) < .5) continue;   // står på land
     const S = skeppsform(r); if (!S || S.L / S.B < 2.3 || S.L < 10) continue;
     const hal = S.ring.filter(strand).length > S.ring.length * .7; let v = 0; if (!hal) { if (!arSkepp(S, false, 1)) continue; for (let i = 0; i < 9; i++) for (const s of [-.25, .25]) { const u = S.L * (i / 8 - .5) * .9; v += (vatten(S.x + S.ux * u - S.uz * S.B * s, S.z + S.uz * u + S.ux * S.B * s) > .5) / 18; } }
-    if (!arSkepp(S, hal, v)) continue; S.kand = kand.find(k => Math.hypot(k.xz[0] - S.x, k.xz[1] - S.z) < 30 && S.L > 35); S.typ = S.kand ? 'bark' : skeppstyp(S, H.f, land); S.farg = H.f; S.fro = Math.abs(Math.sin(S.x * 12.9898 + S.z * 78.233) * 43758.5453) % 1; H.skepp = S; F.push(S); }
+    if (!arSkepp(S, hal, v)) continue; S.kand = kand.find(k => Math.hypot(k.xz[0] - S.x, k.xz[1] - S.z) < 30 && S.L > 35); S.typ = S.kand ? S.kand.typ || 'bark' : skeppstyp(S, H.f, land); S.farg = H.f;
+    // slumptalet följer platsen på kartan, så att samma båt ser likadan ut på alla rutter
+    const [la, lo] = tillLL(S.x, S.z); S.fro = Math.abs(Math.sin(Math.round(la * 2e4) * 12.9898 + Math.round(lo * 1e4) * 78.233) * 43758.5453) % 1; H.skepp = S; F.push(S); }
   if (!F.length) return F;
   const inne = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }, pa = (S, x, z) => { if (Math.hypot(x - S.x, z - S.z) > S.L / 2 + 3) return false; const r = S.ring; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < 1.2) return true; } return false; };
   const kvar = HUS.filter(H => { if (H.skepp) return false; const r = H.rings[0], m = [0, 1].map(k => r.reduce((s, p) => s + p[k], 0) / r.length); return !F.some(S => Math.hypot(m[0] - S.x, m[1] - S.z) < S.L / 2 && inne(S.ring, ...m)); }); HUS.length = 0; for (const H of kvar) HUS.push(H);   // däckshus i kartan ritas redan med fartyget

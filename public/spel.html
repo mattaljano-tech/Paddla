@@ -829,7 +829,8 @@ function buildTrees(tex){
 }
 // Skogstak: ett billigt grönt 'tak' över skogen på avstånd, så skogen ser tät ut utan hundratusentals träd.
 function buildCanopy(tex){
-  const seg=260, segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
+  const seg=!LATT&&Math.max(W,H)/420>60?420:260,   // på långa turer samma rutnät som marken, annars svävar taket över dalarna
+   segX=W>H?seg:Math.round(seg*W/H), segZ=W>H?Math.round(seg*H/W):seg;
   const g=new THREE.PlaneGeometry(W,H,segX,segZ); g.rotateX(-Math.PI/2);
   const pos=g.attributes.position, n=pos.count, cf=new Float32Array(n);
   for(let i=0;i<n;i++){ const x=pos.getX(i), z=pos.getZ(i); let f=0, w=0;

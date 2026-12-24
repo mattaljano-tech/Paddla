@@ -512,6 +512,7 @@ function buildTerrain(level,tex){
   // vattenytan: sjöar blir plana, älvar faller mjukt (min mot grannarnas medel, många varv)
   const cols=segX+1, NB=i=>{ const r=[], x=i%cols; if(x>0) r.push(i-1); if(x<cols-1) r.push(i+1); if(i-cols>=0) r.push(i-cols); if(i+cols<n) r.push(i+cols); return r; };
   const [wl,fast]=vattenniva(hs,isW,cols,n,NB,W/segX), RN=ruttNiva(level.curve,wl,isW,fast,cols,n,NB,W/segX,segX,segZ);
+  window.__rn=()=>({u:Array.from(RN.u,v=>+v.toFixed(2)),f:RN.ix.map(c=>isW[c]?fast[c]?2:1:0).join(''),L:Math.round(level.curve.getLength()),cell:+(W/segX).toFixed(1)}); window.__rutnat=(t,R=13)=>{ const v=level.curve.getPointAt(t), gx=Math.round((v.x+W/2)/W*segX), gz=Math.round((v.z+H/2)/H*segZ), ut=[]; for(let z=gz-R;z<=gz+R;z++){ const r=[]; for(let x=gx-R;x<=gx+R;x++){ const i=z*cols+x; r.push(x<0||z<0||x>segX||z>segZ?'':isW[i]?(fast[i]?'f':'v')+wl[i].toFixed(1):'·'+hs[i].toFixed(0)); } ut.push(r.join(' ')); } return ut; };
   level.prof.forEach((p,i)=>{ p.h=RN.vid(i/(level.prof.length-1)); }); baseH=Math.min(...level.prof.map(p=>p.h));
   // närmaste vattennivå för varje punkt (bredd-först från vattnet)
   const wn=new Float32Array(n).fill(NaN), dist=new Uint16Array(n).fill(65535), Q=[];

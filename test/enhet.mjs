@@ -71,7 +71,7 @@ if (existsSync(new URL('../public/data/hinder.json', import.meta.url))) { const 
 // Hitta vatten: varje vatten i listan har sin form sparad i appen, och formen ligger där den ska
 { const a = html.indexOf('const WATERS = ['), W = new Function('return ' + html.slice(html.indexOf('[', a), html.indexOf('\n];', a) + 2))(), filer = readdirSync(new URL('../public/data/vatten', import.meta.url)), behov = new Set();
   for (const w of W) { if (!w.q) continue; const f = w.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-') + '.json'; behov.add(f); if (!filer.includes(f)) { fel.push(`${w.n}: data/vatten/${f} saknas. Kör arbetsflödet Hämta vattnens former på GitHub`); continue; }
-    const j = JSON.parse(las('data/vatten/' + f)), P = (j.yta ? j.yta.flat() : j.linje).flatMap(s => F.avkoda(s)), m = w.c || [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], d = Math.min(...P.map(p => F.hav(p, m))); ok(P.length > 20 && d < 12, `${w.n}: formen har ${P.length} punkter och ligger ${d.toFixed(1)} km från platsen i listan`); }
+    const j = JSON.parse(las('data/vatten/' + f)), P = (j.yta ? j.yta.flat() : j.linje).flatMap(s => F.avkoda(s)), m = w.c || [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], i = j.yta && F.inGeom({ type: 'MultiPolygon', coordinates: j.yta.map(p => p.map(r => F.avkoda(r).map(([la, lo]) => [lo, la]))) }, m[1], m[0]), d = i ? 0 : Math.min(...P.map(p => F.hav(p, m))); ok(P.length > 20 && d < (w.c ? 2 : 12), `${w.n}: formen har ${P.length} punkter och ligger ${d.toFixed(1)} km från platsen i listan`); }
   for (const f of filer) ok(behov.has(f), 'data/vatten/' + f + ' används inte'); }
 
 // säkerhetskopian: en trasig eller elak fil får inte förstöra något

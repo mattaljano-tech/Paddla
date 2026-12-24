@@ -495,6 +495,8 @@ function buildTerrain(level,tex){
     else if(dist[i]<=1 && hs[i]<wn[i]+.12) hs[i]=wn[i]+.12;
     if(!isW[i] && dist[i]<=4) hs[i]=Math.min(hs[i], wn[i]+.12+dist[i]*.9);   // mjuk strand, ingen vall
   }
+  // Kanaler som är smalare än rutnätet hamnar mellan punkterna. Då sänks marken intill till vattnets nivå, annars sticker det upp mörka fläckar i kanalen.
+  { const r=W/segX*.55; for(let i=0;i<n;i++) if(!isW[i]&&!isNaN(wn[i])&&hs[i]>wn[i]-.15&&hs[i]<wn[i]+6){ const x=pos.getX(i),z=pos.getZ(i); for(let k=0;k<8;k++) if(maskAt(tex.w,x+Math.cos(k*.785)*r,z+Math.sin(k*.785)*r)>120){ hs[i]=wn[i]-.15; break; } } }
   const wlev=new Float32Array(n);
   const near=(x,z)=>{ let best=1e12,h=0; for(let i=0;i<level.prof.length;i+=2){ const p=level.prof[i]; const d=(p.v.x-x)**2+(p.v.z-z)**2; if(d<best){best=d;h=p.h;} } return [Math.sqrt(best),h]; };
   for(let i=0;i<n;i++){

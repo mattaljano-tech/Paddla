@@ -36,6 +36,8 @@ for (const t of TURER) if (F.TALT[t.r]) { const l = F.land(t.p); ok(l === t.r ||
   const r = (w, c, k, m) => Vader.day(W(w, k, m), 0, 9, 5, c).advice.join(' '); ok(/Ligg kvar/.test(r(7, 'sup')) && !/Ligg kvar/.test(r(7, 'kajak')), 'vind 7 m/s: SUP ska stanna, kajak inte'); ok(/Fint väder/.test(r(2, 'sup')), 'lugnt väder'); ok(!/Fint/.test(r(2, 'sup', 'normal')) && /ingen prognos|Blåsigaste/.test(r(2, 'sup', 'normal')), 'normalväder: ' + r(2, 'sup', 'normal'));
   const k = Vader.day(W(2, 'prognos', 9), 0).clothes; ok(/Flytväst/.test(k[0]) && k.some(x => /torrdräkt eller våtdräkt/.test(x)), 'kläder i kallt vatten'); }
 
+{ const W = { t: [20], p: [.4], pm: [0], w: [2], g: [3], dir: [200], c: [20] }; ok(Vader.now(W, 0, 0).p === 0, 'ett blött år av fem gav regn'); delete W.pm; ok(Vader.now(W, 0, 0).p === .4, 'regnet i prognosen försvann'); }
+
 // hinder: en lång damm hittas fast mitten ligger långt bort, och räknas även på hemvägen
 { const P = [[59, 17], [59.05, 17], [59, 17]], C = F.cum(P), t = Hinder._traffar(P, C, [[59.02, 16.99], [59.02, 17.03]], .2); ok(t.length === 2 && t[0].off === 0, 'lång damm: ' + JSON.stringify(t)); ok(!Hinder._traffar(P, C, [[59.02, 17.02]], .2).length, 'damm 1 km bort'); }
 if (existsSync(new URL('../public/data/hinder.json', import.meta.url))) { const H = JSON.parse(las('data/hinder.json')), y = JSON.parse(las('data/hyra.json')); ok(H.rader.length > 3000 && H.rutor.length > 15 && H.sverige, 'hinder.json: ' + H.rader.length); ok(y.rader.length > 30, 'hyra.json: ' + y.rader.length); ok((Date.now() - new Date(H.at)) / 864e5 < 45, 'kartdatan är äldre än 45 dagar: ' + H.at); } else fel.push('data/hinder.json saknas');

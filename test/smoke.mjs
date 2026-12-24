@@ -114,6 +114,13 @@ for (const [val, koll, vad] of [['tur', () => !document.getElementById('meny').h
   { const v = await pg.evaluate(() => window.__vy || []), sk = v.length ? Math.max(...v) - Math.min(...v) : -1; console.log('Nivåer:', await pg.evaluate(() => JSON.stringify([window.__niva.cell, window.__niva, (window.__vy || []).filter((_, i) => i % 25 === 0).map(y => +y.toFixed(1))]))); console.log('Vattnets höjdskillnad i Stockholm:', sk.toFixed(2), 'm,', v.length, 'punkter'); if (sk < 0 || sk > 1) errors.push('stockholm: vattnet är inte plant (' + sk.toFixed(2) + ' m)'); }
   if (c.fel) errors.push('stockholm: ' + c.fel.slice(0, 300)); if (!(c.stad > 1000)) errors.push('stockholm: för få hus (' + c.stad + ')'); if (!(c.broar > 0)) errors.push('stockholm: inga broar'); if (!(c.kaj > 0)) errors.push('stockholm: inga kajer');
   await pg.screenshot({ path: 'shots/stockholm.png', timeout: 150000 }).catch(() => {}); await ctx.close(); }
+// Spreewald i 3D: smala kanaler ska vara fria från växter, stenar och segelbåtar
+{ const r = JSON.stringify({ id: 3, name: 'Spreewald', pts: [[51.86646,13.97575],[51.86712,13.97926],[51.86372,13.98445],[51.86325,13.98888]], park: null, nights: [] });
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('spreewald: ' + e.message));
+  await pg.addInitScript(`localStorage.setItem('paddla.cur', ${JSON.stringify(r)}); localStorage.setItem('paddla.cfg', JSON.stringify({speed:5.5,cur:0,hours:5,start:10,date:'2027-07-12',craft:'kajak'}));`);
+  await pg.goto(B + '/spel.html'); await pg.waitForFunction(() => window.__strand && document.getElementById('load').style.display === 'none', null, { timeout: 120000 }).catch(() => errors.push('spreewald: startade inte'));
+  const c = await pg.evaluate(() => window.__strand && __strand()).catch(() => null); console.log('Stränder i Spreewald:', JSON.stringify(c)); if (!c || c.alla < 200 || c.farled > 0 || c.blota > c.alla * .01) errors.push('spreewald: växter eller stenar i vattnet ' + JSON.stringify(c));
+  await pg.screenshot({ path: 'shots/spreewald.png', timeout: 150000 }).catch(() => {}); await ctx.close(); }
 { const { pg, ctx } = await page('3d', '/spel.html', init, 25000);
   const varn = []; pg.on('console', m => { if (m.type() === 'warning' && /^(läger|strand|brasliv|grafik av)/.test(m.text())) varn.push(m.text().slice(0, 160)); });
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));

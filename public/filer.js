@@ -1,8 +1,8 @@
 // Appens version och filer, på ett enda ställe. Sidan och service workern (sw.js) läser båda den här listan.
 // Kör  node scripts/version.mjs  när någon av filerna har ändrats. Då räknas VERSION upp, ?v= skrivs in i index.html och spel.html
 // och kontrollsummorna i HASH räknas om. Testet säger till om det är glömt.
-self.FLYT_FILER = (() => { const VERSION = 24;
-  const HASH = {"/": "b0bab0dead42bf46", "/gemensam.js": "a88d29bb7962a4d1", "/intro.js": "fb5e7c0d6ac250ce", "/lib/leaflet.js": "dc71f8a6880bc3ca", "/lib/leaflet.css": "a783710282418482", "/sol.js": "6de2aa1e0e56f01d", "/vader.js": "be151fe5ef7453e9", "/hinder.js": "4f2b246c6d154b09", "/turer.js": "b6077b2aed1a0baf", "/meny.js": "2b369a42f493af96", "/service.js": "a98b325398afa17d", "/vattna.js": "186d0b054ca77cd7", "/kallor.js": "938f55f3ab230bd5", "/koll.js": "5fe20e04b781bba8", "/kopia.js": "57c63006333825d7", "/lib/vt.js": "391b80e4f881bc4a", "/hinderrad.js": "4157dc1d3cc0c4f8", "/om": "119676302733aea3", "/lib/font/overpass.css": "89c99bd518b1c437"};
+self.FLYT_FILER = (() => { const VERSION = 25;
+  const HASH = {"/": "b0bab0dead42bf46", "/gemensam.js": "a88d29bb7962a4d1", "/intro.js": "fb5e7c0d6ac250ce", "/lib/leaflet.js": "dc71f8a6880bc3ca", "/lib/leaflet.css": "a783710282418482", "/sol.js": "6de2aa1e0e56f01d", "/vader.js": "615bbd4acf481b3c", "/hinder.js": "4f2b246c6d154b09", "/turer.js": "b6077b2aed1a0baf", "/meny.js": "2b369a42f493af96", "/service.js": "a98b325398afa17d", "/vattna.js": "186d0b054ca77cd7", "/kallor.js": "938f55f3ab230bd5", "/koll.js": "5fe20e04b781bba8", "/kopia.js": "57c63006333825d7", "/lib/vt.js": "391b80e4f881bc4a", "/hinderrad.js": "4157dc1d3cc0c4f8", "/om": "119676302733aea3", "/lib/font/overpass.css": "89c99bd518b1c437"};
   const v = u => u + '?v=' + VERSION;   // samma tillägg står i index.html, så att gamla och nya filer aldrig blandas
   // Hämtar en fil och kontrollerar att det är rätt version. Precis under en publicering kan servern blanda gamla och nya filer,
   // och en sådan blandning får aldrig sparas i telefonen.

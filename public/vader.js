@@ -39,8 +39,8 @@ window.Vader = (() => {
     let y0 = start.getFullYear(); while(addD(new Date(y0, start.getMonth(), start.getDate()), days-1) > addD(today,-6)) y0--;
     const res = await Promise.all([0,1,2,3,4].map(async k => { const s = new Date(y0-k, start.getMonth(), start.getDate()); try{ return satt(await hamta('archive-api.open-meteo.com/v1/archive', P, s, addD(s, days-1)), ix, days); }catch(e){ return null; } }));
     const ok = res.filter(Boolean); if(!ok.length) throw new Error('inget väder');
-    const n = Math.min(...ok.map(r=>r.t.length)), avg = k => Array.from({length:n}, (_,i) => ok.reduce((s,r)=>s+(r[k][i]??0),0)/ok.length);
-    return {kind:'normal', years: ok.length, start, days, lat, platser:P.length, t:avg('t'), p:avg('p'), w:avg('w'), g:avg('g'), c:avg('c'), rh:avg('rh'), dir:ok[0].dir.slice(0,n), wc:null, ar: ok.map(r => ({w:r.w, g:r.g}))};
+    const n = Math.min(...ok.map(r=>r.t.length)), mitt = k => Array.from({length:n}, (_,i) => { const l = ok.map(r=>r[k][i]??0).sort((a,b)=>a-b); return l[(l.length-1)>>1]; }), avg = k => Array.from({length:n}, (_,i) => ok.reduce((s,r)=>s+(r[k][i]??0),0)/ok.length);
+    return {kind:'normal', years: ok.length, start, days, lat, platser:P.length, t:avg('t'), p:avg('p'), pm:mitt('p'), w:avg('w'), g:avg('g'), c:avg('c'), rh:avg('rh'), dir:ok[0].dir.slice(0,n), wc:null, ar: ok.map(r => ({w:r.w, g:r.g}))};
   }
 
   // Vattnets temperatur vid ytan. Till havs finns den i Open-Meteos havsdata. Sjöar och åar mäts inte, så där räknas den ut från luften:
@@ -109,10 +109,10 @@ window.Vader = (() => {
     return {s, clothes, advice:rad, farligt};
   }
 
-  // aktuellt väder för en tidpunkt (dag i, timme h, decimaler ok)
+  // aktuellt väder för en tidpunkt (dag i, timme h, decimaler ok). Långt fram används det mittersta av de fem åren för regnet: ett enda blött år ska inte ge regn.
   function now(W, i, h){
     const k = Math.max(0, Math.min(W.t.length-1, i*24+Math.floor(h)));
-    return {t:W.t[k], p:W.p[k], w:W.w[k], g:W.g[k], dir:W.dir[k], c:W.c[k]/100, rh:W.rh?W.rh[k]:75};
+    return {t:W.t[k], p:(W.pm||W.p)[k], w:W.w[k], g:W.g[k], dir:W.dir[k], c:W.c[k]/100, rh:W.rh?W.rh[k]:75};
   }
   // dimma: f = tät dimma (fuktigt och nästan vindstilla), m = tunt dis över vattnet lugna morgnar och kvällar
   function dis(wx, h){

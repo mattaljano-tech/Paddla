@@ -253,9 +253,9 @@ async function buildOuter(){
       .replace('#include <color_fragment>',`#include <color_fragment>
         if(abs(vO.x)<uIn.x && abs(vO.y)<uIn.y) discard;
         vec4 k=texture2D(uMk,(vO+uO*.5)/uO); float n=fbm(vO*.003), n2=vnoise(vO*.05);
-        float n3=fbm(vO*.03); vec3 land=mix(vec3(.47,.62,.30),vec3(.62,.70,.36),n); land=mix(land,vec3(.40,.56,.27),n3*.5);
-        vec3 field=mix(vec3(.80,.78,.46),vec3(.70,.74,.40),n3); land=mix(land,field,smoothstep(.3,.7,k.b)*(1.-smoothstep(.3,.7,k.g)));
-        land=mix(land,mix(vec3(.15,.25,.13),vec3(.24,.35,.18),n2),smoothstep(.3,.7,k.g));
+        float n3=fbm(vO*.03); vec3 land=mix(vec3(.35,.42,.21),vec3(.47,.50,.28),n); land=mix(land,vec3(.27,.35,.17),n3*.5);   // samma färger som inne på kartan
+        vec3 field=mix(vec3(.61,.57,.35),vec3(.47,.50,.28),n3); land=mix(land,field,smoothstep(.3,.7,k.b)*(1.-smoothstep(.3,.7,k.g)));
+        land=mix(land,mix(vec3(.13,.18,.09),vec3(.21,.26,.13),n2),smoothstep(.3,.7,k.g));
         vec3 wat=mix(vec3(.09,.27,.37),vec3(.05,.19,.30),n);
         diffuseColor.rgb=pow(mix(land,wat,smoothstep(.4,.6,k.r)),vec3(2.2));`);
   };
@@ -532,6 +532,7 @@ function buildTerrain(level,tex){
   { const bk=[]; const cell=W/segX; for(let q=0;q<RN.ix.length;q++){ const v=level.curve.getPointAt(q/(RN.ix.length-1)), gx=(v.x+W/2)/W*segX, gz=(v.z+H/2)/H*segZ, r=Math.max(1.5,120/cell); let mx=0,mn=0; for(let z=Math.max(0,Math.ceil(gz-r));z<=Math.min(segZ,gz+r);z++) for(let x=Math.max(0,Math.ceil(gx-r));x<=Math.min(segX,gx+r);x++){ const k=z*cols+x; if(!isW[k]) continue; const d=wl[k]-RN.u[q]; if(d>mx) mx=d; if(d<mn) mn=d; } if(mx>1||mn<-1) bk.push([+(q/(RN.ix.length-1)).toFixed(3),+mx.toFixed(1),+mn.toFixed(1)]); } let br=0; for(let q=1;q<RN.u.length;q++) br=Math.max(br,Math.abs(RN.u[q]-RN.u[q-1])/(level.curve.getLength()/(RN.u.length-1))); const cl=[], sett=new Set(); for(const [k,c] of URB) if(c.u&&!sett.has(k)){ const q=[k]; sett.add(k); for(let a=0;a<q.length;a++){ const [i,j]=q[a].split(',').map(Number); for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++){ const n2=(i+x)+','+(j+y), d=URB.get(n2); if(d&&d.u&&!sett.has(n2)){ sett.add(n2); q.push(n2); } } } cl.push(q.length); } cl.sort((a,b)=>b-a); const tt=[...URB.values()].map(c=>c.t).filter(v=>v>.35).length; let toppar=[]; { const u=RN.u; let lo=u[0], hi=u[0], hk=0, upp=0; for(let q=1;q<u.length;q++){ if(u[q]>hi){ hi=u[q]; hk=q; } if(hi-lo>1&&hi-u[q]>1){ toppar.push([+(hk/(u.length-1)).toFixed(2),+hi.toFixed(1),+(hi-lo).toFixed(1)]); lo=hi=u[q]; hk=q; } if(u[q]<lo){ lo=u[q]; hi=u[q]; hk=q; } } } window.__backe={toppar,antal:bk.length,av:RN.ix.length,varst:bk.sort((a,b)=>Math.max(b[1],-b[2])-Math.max(a[1],-a[2])).slice(0,4),lut:+(br*100).toFixed(2),tata:cl.reduce((a,b)=>a+b,0),kluster:cl.slice(0,3),t35:tt,stor:STORSTAD}; }
   window.__rn=()=>({ag:RN.ix.map(c=>window.__ager[c]),st:RN.ix.map(c=>Math.min(999,window.__steg[c])),hs:RN.ix.map(c=>+hs[c].toFixed(1)),u:Array.from(RN.u,v=>+v.toFixed(2)),f:RN.ix.map(c=>isW[c]?fast[c]?2:1:0).join(''),L:Math.round(level.curve.getLength()),cell:+(W/segX).toFixed(1)}); window.__rutnat=(t,R=13)=>{ const v=level.curve.getPointAt(t), gx=Math.round((v.x+W/2)/W*segX), gz=Math.round((v.z+H/2)/H*segZ), ut=[]; for(let z=gz-R;z<=gz+R;z++){ const r=[]; for(let x=gx-R;x<=gx+R;x++){ const i=z*cols+x; r.push(x<0||z<0||x>segX||z>segZ?'':isW[i]?(fast[i]?'f':'v')+wl[i].toFixed(1):'·'+hs[i].toFixed(0)); } ut.push(r.join(' ')); } return ut; };
   level.prof.forEach((p,i)=>{ p.h=RN.vid(i/(level.prof.length-1)); }); baseH=Math.min(...level.prof.map(p=>p.h));
+  window.__brant=+(100*level.prof.reduce((m,p,i,A)=>i?Math.max(m,Math.abs(p.h-A[i-1].h)/Math.max(1,Math.hypot(p.v.x-A[i-1].v.x,p.v.z-A[i-1].v.z))):0,0)).toFixed(2);   // vattnets brantaste lutning längs rutten i procent, för testet
   // närmaste vattennivå för varje punkt (bredd-först från vattnet)
   const wn=new Float32Array(n).fill(NaN), dist=new Uint16Array(n).fill(65535), Q=[];
   RN.ix.forEach((c,i)=>{ if(!isW[c]&&dist[c]){ wn[c]=RN.u[i]; dist[c]=0; Q.push(c); } });   // en å som är smalare än rutnätet får också sin nivå
@@ -768,9 +769,9 @@ function stenMaterial(){
 }
 // Broar: ju längre från land, desto högre upp – så att man kan paddla under
 function buildBridges(){
-  const stora=MARKEN.broar; if(!BRIDGES.length&&!stora.length) return; const M=mesher(800), RM=mesher(800), sida=new THREE.Color('#77726a'), asfalt=new THREE.Color('#5a5b5d'), plank=new THREE.Color('#86704f'), balk=new THREE.Color('#6b583e'), ben=new THREE.Color('#847e73'), jarn=new THREE.Color('#3f4a47'), platta=new THREE.Color('#8a857c'); let n=0;
+  const stora=MARKEN.broar; if(!BRIDGES.length&&!stora.length) return; const M=mesher(800), RM=mesher(800), SM=mesher(800), sida=new THREE.Color('#77726a'), asfalt=new THREE.Color('#5a5b5d'), plank=new THREE.Color('#86704f'), balk=new THREE.Color('#6b583e'), ben=new THREE.Color('#847e73'), jarn=new THREE.Color('#3f4a47'), platta=new THREE.Color('#8a857c'); let n=0;
   const andar=new Map(), nyck=p=>Math.round(p[0]/3)+','+Math.round(p[1]/3); for(const B of BRIDGES) for(const p of [B.pts[0],B.pts.at(-1)]) andar.set(nyck(p),(andar.get(nyck(p))||0)+1);   // en bro kan vara delad i flera bitar
-  const lada=(c,x,z,nn,s,t,y0,y1,col)=>{ const Q=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([u,v])=>[x+nn[0]*s*u-nn[1]*t*v,z+nn[1]*s*u+nn[0]*t*v]); for(let k=0;k<4;k++){ const p=Q[k],q=Q[(k+1)%4]; M.quad(c,[p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],y1,q[1]],[p[0],y1,p[1]],col); } };
+  const lada=(x,z,nn,s,t,y0,y1,sten)=>{ const G=sten?SM:M, c=G.at(x,z); const Q=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([u,v])=>[x+nn[0]*s*u-nn[1]*t*v,z+nn[1]*s*u+nn[0]*t*v]); for(let k=0;k<4;k++){ const p=Q[k],q=Q[(k+1)%4]; G.quad(c,[p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],y1,q[1]],[p[0],y1,p[1]],ben,null,[y0+2.5,0,0],[(q[1]-p[1]),0,-(q[0]-p[0])].map((v,_,A)=>v/(Math.hypot(...A)||1)*((x-p[0]/2-q[0]/2)*(q[1]-p[1])-(z-p[1]/2-q[1]/2)*(q[0]-p[0])<0?1:-1))); } };
   const land=(x,z)=>{ if(maskAt(WMASK,x,z)<90) return 0; for(let r=8;r<330;r+=r<60?8:16) for(let k=0;k<12;k++) if(maskAt(WMASK,x+Math.cos(k*.5236)*r,z+Math.sin(k*.5236)*r)<90) return r; return 330; };
   const route=(x,z)=>{ let m=1e9; for(let i=1;i<R.length;i++){ const a=R[i-1],b=R[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1))); m=Math.min(m,Math.hypot(a.x+dx*t-x,a.z+dz*t-z)); } return m; };
   for(const Br of BRIDGES){ if(LM.paStorBro(Br.pts,toXZ,stora)) continue; const P=[]; for(let i=1;i<Br.pts.length;i++){ const a=Br.pts[i-1],b=Br.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(L/14)); for(let q=i>1?1:0;q<=k;q++) P.push([a[0]+(b[0]-a[0])*q/k,a[1]+(b[1]-a[1])*q/k]); }
@@ -784,10 +785,10 @@ function buildBridges(){
       const band=Br.w>7?[[w,w-1.7,platta],[w-1.7,1.7-w,vag],[1.7-w,-w,platta]]:[[w,-w,vag]]; for(const [v,h,f] of band){ const p=e(a,na,v,Y[i-1]), q=e(b,nb,v,Y[i]), r=e(b,nb,h,Y[i]), t=e(a,na,h,Y[i-1]); M.face(c,[p,q,r],f,true); M.face(c,[p,r,t],f,true); } M.quad(c,dn(la,-th),dn(lb,-th),dn(rb,-th),dn(ra,-th),kant,null,null,[0,-1,0]);
       for(const [p,q,s] of [[la,lb,1],[ra,rb,-1]]){ M.quad(c,dn(p,-th),dn(q,-th),dn(q,.12),dn(p,.12),kant,null,null,[na[0]*s,0,na[1]*s]); if(!pafart) RM.quad(rc,dn(p,.1),dn(q,.1),dn(q,1.2),dn(p,1.2),tra?balk:jarn,[[u,0],[u+l,0],[u+l,1],[u,1]],[tra?1:0,0,0],[na[0]*s,0,na[1]*s]); }
       // landfäste av sten där bron lämnar stranden
-      if(!D[i-1]!==!D[i]){ let x=D[i-1]?1:0, y=1-x; for(let v=0;v<5;v++){ const m=(x+y)/2; if(maskAt(WMASK,a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m)<90) x=m; else y=m; } const X=a[0]+(b[0]-a[0])*x, Z=a[1]+(b[1]-a[1])*x; lada(c,X,Z,na,w+.3,1.1,terrainY(X,Z)-2.5,Y[i-1]+(Y[i]-Y[i-1])*x-th+.02,ben); }
-      u+=l; sedan+=l; if(sedan>(Br.w>8?42:26)&&D[i]>14&&route(b[0],b[1])>13+w){ sedan=0; lada(c,b[0],b[1],nb,Math.min(w*.8,5),1.1,terrainY(b[0],b[1])-2,Y[i]-th,ben); } } n++; }
+      if(!D[i-1]!==!D[i]){ let x=D[i-1]?1:0, y=1-x; for(let v=0;v<5;v++){ const m=(x+y)/2; if(maskAt(WMASK,a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m)<90) x=m; else y=m; } const X=a[0]+(b[0]-a[0])*x, Z=a[1]+(b[1]-a[1])*x; lada(X,Z,na,w+.3,1.1,terrainY(X,Z)-2.5,Y[i-1]+(Y[i]-Y[i-1])*x-th+.02,1); }
+      u+=l; sedan+=l; if(sedan>(Br.w>8?42:26)&&D[i]>14&&route(b[0],b[1])>13+w){ sedan=0; lada(b[0],b[1],nb,Math.min(w*.8,5),1.1,terrainY(b[0],b[1])-2.5,Y[i]-th); } } n++; }
   for(const B of stora){ LM.ritaBro(M,B,{toXZ,terrainY,enkelt:LATT,C:kulor()}); n++; if(window.__city) window.__city.landmarken++; }
-  if(n){ const bm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide}); bm.onBeforeCompile=genomsikt; M.build(bm); RM.build(rackeMaterial(),false); } if(window.__city) window.__city.broar=n;
+  if(n){ const bm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide}); bm.onBeforeCompile=genomsikt; M.build(bm); RM.build(rackeMaterial(),false); SM.build(stenMaterial()); } if(window.__city) window.__city.broar=n;
 }
 // Broräcken: järnstaket på vägbroar, trästaket på gångbroar (aB.x = 1). Mönstret ritas i ytan, på håll glesnar det till en slöja
 function rackeMaterial(){

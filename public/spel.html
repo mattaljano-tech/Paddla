@@ -757,7 +757,7 @@ function buildQuays(){
 // Huggen sten: skift och fogar på sidorna, plattor ovanpå, mörkt och vått nere vid vattnet (aB.x = vattnets höjd)
 function stenMaterial(){
   const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
-  m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; varying vec3 vP, vNo; varying float vVatt;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=(modelMatrix*vec4(transformed,1.)).xyz; vNo=normal; vVatt=aB.x;');
+  m.onBeforeCompile=sh=>{ genomsikt(sh); sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; varying vec3 vP, vNo; varying float vVatt;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=(modelMatrix*vec4(transformed,1.)).xyz; vNo=normal; vVatt=aB.x;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP, vNo; varying float vVatt;'+NOISE).replace('#include <color_fragment>',`#include <color_fragment>
       { float plan=step(.5,abs(vNo.y)); vec2 q=plan>.5? vP.xz/vec2(.95,.6) : vec2(dot(vP.xz,normalize(vec2(-vNo.z,vNo.x)+1e-5))/1.35,(vP.y-vVatt)/.52); float rad=floor(q.y); q.x+=mod(rad,2.)*.5; vec2 f=fract(q), aa=fwidth(q)+1e-4, k=smoothstep(vec2(0.),vec2(.035)+aa,f)*smoothstep(vec2(0.),vec2(.035)+aa,1.-f);
         float fog=mix(k.x*k.y,.93,smoothstep(.25,.9,max(aa.x,aa.y))), s=hash(floor(q)+rad*3.7);

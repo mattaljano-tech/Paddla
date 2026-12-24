@@ -21,7 +21,7 @@ const UTH = [
   { n: 'Get Out Kayak, Stavsnäs', p: [59.2872, 18.7043], v: v('a'), w: 'https://www.visitstockholm.com/o/get-out-kayak/', info: 'Stavsnäs vinterhamn.', ung: 1 },
   { n: 'Get Out Kayak, Sollenkroka', p: [59.3725, 18.6985], v: v('a'), w: 'https://www.visitstockholm.com/o/get-out-kayak/', info: 'Sollenkroka brygga.', ung: 1 },
   { n: 'Dalarö Kajak', p: [59.1367, 18.4046], v: v('a'), w: 'https://dalarokajak.se', o: '29 maj–31 augusti 09–17' },
-  { n: 'Svartsö kajak', p: [59.4379, 18.6414], v: v('a'), w: 'http://svartsökajak.se', o: 'dygnet runt' },
+  { n: 'Svartsö kajak', p: [59.4379, 18.6414], v: v('a'), o: 'dygnet runt' },
   { n: 'Finnhamn, Ragnars kiosk', p: [59.4794, 18.8127], v: v('as'), w: 'https://finnhamn.se/aktiviteter/', o: 'juni–augusti 08.30–21' },
   { n: 'Hemviken Kajak', p: [59.5339, 18.7196], v: v('a'), info: 'Oregelbundna tider, ring först.' },
   { n: 'Trosa Kajak', p: [58.8925, 17.5482], v: v('a') },
@@ -33,8 +33,7 @@ const UTH = [
 const PINFO = [
   { p: [59.4672, 24.8318], r: 130, txt: 'Avgift 10–22 mellan 15 maj och 15 september, runt 60 cent i timmen. Övrig tid är det gratis enligt Tallinns stad.', w: 'https://visittallinn.ee/eng/visitor/plan/good-to-know/parking' },
   { p: [58.8032, 17.8346], r: 60, txt: 'Grusplan vid Ankaruddens brygga. Betala med EasyPark, område 70300. Kan vara fullt på helger.' },
-  { p: [59.46759, 24.83444], r: 60, ny: 1, n: 'Merivälja tee, Europark', f: 'yes', pris: '1 EUR/hour, 5 EUR/24h', zon: 'P25', txt: 'Priset kommer från OpenStreetMap och kan ha ändrats.' },
-  { p: [58.9120, 17.9535], r: 90, ny: 1, n: 'Industrivägen 6, Nynäshamn', f: 'yes', pris: '80 kr/24 h, 600 kr/30 dygn', ant: 100, txt: 'Aimo Park, zonkod 3695.', w: 'https://aimopark.se/en/cities/nynashamn/industrivagen-6' }
+  { p: [59.46759, 24.83444], r: 60, ny: 1, n: 'Merivälja tee, Europark', f: 'yes', pris: '1 EUR/hour, 5 EUR/24h', zon: 'P25', txt: 'Priset kommer från OpenStreetMap och kan ha ändrats.' }
 ];
 const KAT = { u: { n: 'Hyra kajak & SUP', i: '🛶', c: '#0e7490' }, h: { n: 'Handla', i: '🛒', c: '#1d5fd6' }, p: { n: 'Parkering', i: 'P', c: '#1d4ed8' } };
 const on = (() => { try { return { u: 1, h: 1, p: 1, t: 1, ...JSON.parse(localStorage.getItem('flyt.fore') || '{}') }; } catch (e) { return { u: 1, h: 1, p: 1, t: 1 }; } })();

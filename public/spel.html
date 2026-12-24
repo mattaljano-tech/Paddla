@@ -6,7 +6,7 @@
 <title>Flyt – 3D</title>
 <link rel="icon" href="/favicon.png">
 <meta name="theme-color" content="#9fd3e6">
-<link rel="stylesheet" href="/lib/font/overpass.css?v=21">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=22">
 <style>
 :root{--route:#d6127e;--ink:#13242e;--land:#fbfbf2;--brown:#a8551b}
 *{box-sizing:border-box}
@@ -76,9 +76,9 @@ body.walk #tip{bottom:calc(env(safe-area-inset-bottom) + 240px)}body.camp #tip{b
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script src="/gemensam.js?v=21"></script>
-<script src="/vader.js?v=21"></script>
-<script src="/sol.js?v=21"></script>
+<script src="/gemensam.js?v=22"></script>
+<script src="/vader.js?v=22"></script>
+<script src="/sol.js?v=22"></script>
 <script>if(!window.Flyt||!window.Vader||!window.Sol){ let n=9; try{ n=+sessionStorage.getItem('flyt.omstart')||0; sessionStorage.setItem('flyt.omstart',n+1); }catch(e){} if(n<5) setTimeout(()=>location.reload(),1000+n*2500); } else try{ sessionStorage.removeItem('flyt.omstart'); }catch(e){}</script>
 <script type="module">
 const say = t => { const m=document.getElementById('msg'); if(m) m.textContent=t; };
@@ -97,6 +97,7 @@ const $ = id => document.getElementById(id);
 // Lätt läge ritar 30 bilder i sekunden, färre träd och hus, enklare skuggor och färre bildpunkter.
 const TEL = matchMedia('(pointer:coarse)').matches, G3D = (() => { try { return location.hash.includes('latt') ? 'latt' : localStorage.getItem('flyt.3d') || 'auto'; } catch(e){ return 'auto'; } })();
 const SVAG = (() => { try { return !!localStorage.getItem('flyt.3dsvag'); } catch(e){ return false; } })();
+let BILDER = 0;   // ritade bilder
 const LATT = G3D==='latt' || G3D==='auto' && (SVAG || TEL && ((navigator.deviceMemory||8)<=3 || (navigator.hardwareConcurrency||8)<=4 || !!(navigator.connection && navigator.connection.saveData)));
 const fail = t => { $('msg').innerHTML = t; $('prog').style.display='none'; };
 
@@ -1527,8 +1528,8 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   addEventListener('wheel',e=>{ if(overview){ const z0=ovZ; ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*(1+e.deltaY*.001))); zoomToward(e.clientX,e.clientY,1-ovZ/z0); } else dist=Math.max(3,Math.min(1500,dist*(1+e.deltaY*.001))); },{passive:true});
   const keys={}; addEventListener('keydown',e=>keys[e.key]=1); addEventListener('keyup',e=>keys[e.key]=0);
   setTimeout(()=>$('tip').style.opacity=0,4000); window.__latt=LATT;
-  // för testerna: hur tung scenen är (trianglar, träd och bildpunkter)
-  window.__tyngd=()=>{ let tri=0, trad=0; scene.traverse(o=>{ if(!o.isMesh||!o.geometry) return; const g=o.geometry, n=(g.index?g.index.count:(g.attributes.position||{count:0}).count)/3; tri+=n*(o.isInstancedMesh?o.count:1); }); for(const t of TREES) trad+=t.mesh.count; const c=renderer.domElement; return {latt:LATT, tri:Math.round(tri), trad, px:c.width*c.height, niva:GFX?GFX.niva:-1, skugga:sun.shadow.mapSize.x}; };
+  // för testerna: hur mycket som ritas per bild, skuggor och speglingar inräknade
+  window.__tyngd=async()=>{ const I=renderer.info, c=renderer.domElement; I.autoReset=false; I.reset(); const f=BILDER; while(BILDER<f+3) await new Promise(r=>setTimeout(r,50)); const n=BILDER-f, u={latt:LATT, tri:Math.round(I.render.triangles/n), anrop:Math.round(I.render.calls/n), trad:TREES.reduce((a,t)=>a+t.mesh.count,0), px:c.width*c.height}; I.autoReset=true; return u; };
 
   try{
     renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:!GFX,powerPreference:'high-performance'});
@@ -1553,7 +1554,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   // När turen är pausad och ingen rör skärmen räcker ett tiotal bilder i sekunden. Det sparar batteri.
   let rort=performance.now(), sistaBild=0; for(const ev of ['pointerdown','pointermove','wheel','touchmove','keydown','resize','click']) addEventListener(ev,()=>{ rort=performance.now(); },{passive:true,capture:true});
   const loop=now=>{
-    const vila=mode==='boat'&&!playing&&!(LIV&&LIV.aktiv)&&now-rort>2500; if(vila&&now-sistaBild<95||now-sistaBild<(LATT?31:TEL?15:0)){ requestAnimationFrame(loop); return; } sistaBild=now;   // telefoner med 120 Hz ritar 60 bilder, lätt läge 30
+    const vila=mode==='boat'&&!playing&&!(LIV&&LIV.aktiv)&&now-rort>2500; if(vila&&now-sistaBild<95||now-sistaBild<(LATT?31:TEL?15:0)){ requestAnimationFrame(loop); return; } sistaBild=now; BILDER++;   // telefoner med 120 Hz ritar 60 bilder, lätt läge 30
     const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt; U.time.value=tt;
     const moving=mode==='boat'&&playing&&km<totKm;
     if(moving) km=Math.min(totKm,km+SPEED/3600*dt*SPEEDS[speedI]);

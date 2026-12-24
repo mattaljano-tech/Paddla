@@ -10,8 +10,8 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#183456">
 <meta name="theme-color" content="#0d1c24">
-<link rel="stylesheet" href="/lib/leaflet.css?v=21">
-<link rel="stylesheet" href="/lib/font/overpass.css?v=21">
+<link rel="stylesheet" href="/lib/leaflet.css?v=22">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=22">
 <style>
 :root{--sea:#bfe3ee;--land:#fbfbf2;--brown:#a8551b;--ink:#13242e;--route:#d6127e;--night:#0d1c24;--mute:#5c6b73;--line:#d9dccf}
 *{box-sizing:border-box;min-width:0}
@@ -68,7 +68,7 @@ body.rita #howto{display:none}
 .sp-load::after{content:'';position:absolute;inset:0;width:40%;background:#fff;border-radius:3px;animation:spl 1.1s ease-in-out infinite}@keyframes spl{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}</style>
 <script>(()=>{ const t0=Date.now(), sp=document.getElementById('splash'); const hide=()=>{ setTimeout(()=>{ sp.classList.add('out'); setTimeout(()=>sp.remove(),700); }, Math.max(0,1600-(Date.now()-t0))); };
   sp.onclick=()=>{ sp.classList.add('out'); setTimeout(()=>sp.remove(),700); }; if(document.readyState==='complete') hide(); else addEventListener('load',hide); setTimeout(hide,5000); })();</script>
-<script src="/intro.js?v=21"></script>
+<script src="/intro.js?v=22"></script>
 <div id="map"></div>
 
 <header>
@@ -234,19 +234,19 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
   </div>
 </section>
 
-<script src="/filer.js?v=21"></script>
-<script src="/lib/leaflet.js?v=21"></script>
-<script src="/gemensam.js?v=21"></script>
-<script src="/vader.js?v=21"></script>
-<script src="/sol.js?v=21"></script>
-<script src="/hinder.js?v=21"></script>
-<script src="/vattna.js?v=21"></script>
-<script src="/turer.js?v=21"></script>
-<script src="/meny.js?v=21"></script>
-<script src="/service.js?v=21"></script>
-<script src="/kallor.js?v=21"></script>
-<script src="/koll.js?v=21"></script>
-<script src="/kopia.js?v=21"></script>
+<script src="/filer.js?v=22"></script>
+<script src="/lib/leaflet.js?v=22"></script>
+<script src="/gemensam.js?v=22"></script>
+<script src="/vader.js?v=22"></script>
+<script src="/sol.js?v=22"></script>
+<script src="/hinder.js?v=22"></script>
+<script src="/vattna.js?v=22"></script>
+<script src="/turer.js?v=22"></script>
+<script src="/meny.js?v=22"></script>
+<script src="/service.js?v=22"></script>
+<script src="/kallor.js?v=22"></script>
+<script src="/koll.js?v=22"></script>
+<script src="/kopia.js?v=22"></script>
 <script>
 // Kom någon fil inte fram (dåligt nät, eller precis när en ny version läggs ut)? Ladda om några gånger i stället för att visa en halv app.
 if(!['L','FLYT_FILER','Flyt','Vader','Sol','Hinder','Vattna','TURER','flytMeny','foreTuren','KALLOR','kollen','Kopia'].every(k=>window[k])){ window.HALV=1; let n=9; try{ n=+sessionStorage.getItem('flyt.omstart')||0; sessionStorage.setItem('flyt.omstart',n+1); }catch(e){}
@@ -562,7 +562,7 @@ const eldTxt=land=>land==='Sverige'?`<small class="eld">🔥 <a href="${KRIS}" t
 function taltTxt(p){ const t=Flyt.talt(p); if(!t) return ''; return (t.land==='Sverige'?'':`<span class="hchk ${t.fri===1?'':'y'}">⛺ <b>Tält i ${esc(t.land)}:</b> ${t.txt}</span>`)+eldTxt(t.land); }
 // Turförslagets varningar följer med när rutten är inlagd. Utan turförslag visas bara tältregeln om ni är utomlands.
 function tipsRuta(p){ const t=S.tips&&(window.TURER||[]).find(x=>x.id===S.tips), r=Flyt.talt(p), ut=r&&r.land!=='Sverige'?`<p><b style="display:inline;font-size:inherit">Tält i ${esc(r.land)}:</b> ${r.txt}</p>`:''; if(!t) return ut?`<div class="tipsbox">${ut}</div>`:'';
-  return `<div class="tipsbox"><b>Att tänka på</b>${t.obs?`<p>${esc(t.obs)}</p>`:''}${ut}${t.w?`<div class="links"><a href="${esc(t.w)}" target="_blank" rel="noopener">Läs mer om turen</a></div>`:''}${!t.obs&&!ut&&!t.w?'<p>Kolla väder och vind innan ni åker.</p>':''}</div>`; }
+  return `<div class="tipsbox"><b>Att tänka på</b>${t.obs?`<p>${esc(t.obs)}</p>`:''}${ut}${t.w?`<div class="links"><a href="${esc(t.w)}" target="_blank" rel="noopener">Läs mer om ${t.wo?'området':'turen'}</a></div>`:''}${!t.obs&&!ut&&!t.w?'<p>Kolla väder och vind innan ni åker.</p>':''}</div>`; }
 const wxSoon=()=>{ clearTimeout(wxT); wxT=setTimeout(loadWx,500); };
 // Vädret hämtas en gång per rutt, datum och farkost, och visas både i kollen, vid varje dag och under Väder
 let WXD=null, wxPag=null; const wxNyckel=()=>{ const r=lastR; if(!r||S.pts.length<2) return ''; const k=cfg(), days=Math.max(1,Math.min(Vader.MAXD,r.days)), pts=STAGES.slice(0,days).map(([a,b])=>at(r.P,r.C,(a+b)/2)); return [pts.map(p=>p[0].toFixed(1)+p[1].toFixed(1)).join(),k.date,days,k.craft,k.start,k.arrive,k.hours,k.extra,k.eff,STAGES.map(x=>x[1].toFixed(0)).join()].join('|'); };

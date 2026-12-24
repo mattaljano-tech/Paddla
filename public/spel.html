@@ -150,8 +150,8 @@ const stilAt=(x,z)=>{ for(const q of STIL.zoner) if((q.xz[0]-x)**2+(q.xz[1]-z)**
 const TEX = 2048, sc = TEX/Math.max(W,H);
 const TW = Math.round(W*sc), TH = Math.round(H*sc);
 const mk = ()=>{ const c=document.createElement('canvas'); c.width=TW; c.height=TH; return c; };
-const WATER = mk(), WOOD = mk(), FIELD = mk(), BUILT = mk(), CITYM = mk(), ROADS = mk(), PARK = mk(), HZ = H;
-const URB=new Map(), SHORE=[], BRIDGES=[], CHURCH=[], TOWNHALL=[], HAMN=[]; let CMASK=null, WMASK=null;
+const WATER = mk(), WOOD = mk(), FIELD = mk(), BUILT = mk(), CITYM = mk(), ROADS = mk(), PARK = mk(), BERG = mk(), HZ = H;
+const URB=new Map(), SHORE=[], BRIDGES=[], CHURCH=[], TOWNHALL=[], HAMN=[]; let CMASK=null, WMASK=null, BMASK=null, STORSTAD=false;
 async function loadVec(){
   let url;
   try { const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json(); url = tj.tiles[0]; }
@@ -159,7 +159,7 @@ async function loadVec(){
   if(!url){ done+=NT; if(location.hash==='#mock'){ const w=WATER.getContext('2d'),f=WOOD.getContext('2d'); w.fillStyle=f.fillStyle='#fff'; w.beginPath(); w.ellipse(TW*.5,TH*.5,TW*.38,TH*.2,.5,0,7); w.fill(); w.strokeStyle='#fff'; w.lineWidth=120*sc; w.beginPath(); S.pts.forEach((p,i)=>{const [X,Zm]=toXZ(p[0],p[1]); const u=(X+W/2)*sc,v=(Zm+H/2)*sc; i?w.lineTo(u,v):w.moveTo(u,v);}); w.stroke(); w.globalCompositeOperation='destination-out'; w.beginPath(); w.arc(TW*.45,TH*.48,40,0,7); w.fill(); f.fillRect(0,0,TW,TH*.3); f.beginPath(); f.arc(TW*.45,TH*.48,40,0,7); f.fill(); } return; }
   const zv = Math.min(14, Z+1), m = 2**(zv-Z);
   const wctx=WATER.getContext('2d'), fctx=WOOD.getContext('2d'), gctx=FIELD.getContext('2d');
-  [wctx,fctx,gctx,PARK.getContext('2d')].forEach(c=>{c.fillStyle='#fff';c.strokeStyle='#fff';c.lineCap='round';c.lineJoin='round';});
+  [wctx,fctx,gctx,PARK.getContext('2d'),BERG.getContext('2d')].forEach(c=>{c.fillStyle='#fff';c.strokeStyle='#fff';c.lineCap='round';c.lineJoin='round';});
   const mPerPx = 1/sc;
   const jobs=[];
   for(let x=X0*m;x<(X1+1)*m;x++) for(let y=Y0*m;y<(Y1+1)*m;y++){
@@ -174,7 +174,7 @@ async function loadVec(){
         const w = c==='river'?18:c==='canal'?12:c==='stream'?5:4; wctx.lineWidth=Math.max(1.5,w/mPerPx);
         for(const line of f.loadGeometry()){ wctx.beginPath(); line.forEach((p,i)=>{const [a,b]=toT(p,L.waterway.extent); i?wctx.lineTo(a,b):wctx.moveTo(a,b);}); wctx.stroke(); } }
       if(L.landcover) for(let i=0;i<L.landcover.length;i++){ const f=L.landcover.feature(i); const c=f.properties.class; if(f.type!==3) continue;
-        if(c==='wood') poly(fctx,f,L.landcover.extent); else if(c==='farmland'||c==='grass'){ poly(gctx,f,L.landcover.extent); if(c==='grass') poly(PARK.getContext('2d'),f,L.landcover.extent); } }
+        if(c==='wood') poly(fctx,f,L.landcover.extent); else if(c==='rock'||c==='sand'||c==='ice') poly(BERG.getContext('2d'),f,L.landcover.extent); else if(c==='farmland'||c==='grass'){ poly(gctx,f,L.landcover.extent); if(c==='grass') poly(PARK.getContext('2d'),f,L.landcover.extent); } }
       if(L.landuse) for(let i=0;i<L.landuse.length;i++){ const f=L.landuse.feature(i); if(f.type===3 && /residential|farm/.test(f.properties.class||'')) poly(gctx,f,L.landuse.extent); }
     }).catch(()=>{}).finally(()=>{ if(((x-X0*m)%m===0)&&((y-Y0*m)%m===0)) tick(); }));
   }
@@ -349,18 +349,23 @@ function mistVeils(tex){
     for(let i=0;i<N;i++){ let x=P[i][0]*S+wx*t, z=P[i][1]*S+wz*t; x=cx+((((x-cx)%S)+S*1.5)%S)-S/2; z=cz+((((z-cz)%S)+S*1.5)%S)-S/2; const wet=maskAt(tex.w,x,z)>120; o.position.set(x,wet?terrainY(x,z)-.4:-500,z); o.updateMatrix(); me.setMatrixAt(i,o.matrix); } me.instanceMatrix.needsUpdate=true; }};
 }
 
-// Mark som kartan inte säger något om ritas inte som en tom äng: där växer dungar, och åkrarna får holmar av träd
+// Mark som kartan inte säger något om ritas inte som en tom äng: där växer dungar, och åkrarna får holmar av träd.
+// Undantag: på kala kuster som Lofoten och på berg och sand växer inget. I en storstad är tom mark asfalt eller grus, till exempel hamnens pirar.
 function omarkt(w,f,g,cm,rd,h){
   const H1=(x,y)=>{ const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); }, vn=(x,y)=>{ const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy); const a=H1(ix,iy),b=H1(ix+1,iy),c=H1(ix,iy+1),d=H1(ix+1,iy+1); return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; };
   const fri=mk(), k=fri.getContext('2d'); k.filter=`blur(${Math.max(1,14*sc)}px)`; k.drawImage(BUILT,0,0); const hus=k.getImageData(0,0,TW,TH).data;
-  for(let y=0;y<TH;y++) for(let x=0;x<TW;x++){ const i=(y*TW+x)*4+3; if(f[i]>120||w[i]>60||cm[i]>90||rd[i]>60||hus[i]>26) continue; const X=x/sc, Z=y/sc;
+  if(STIL.karg) return;
+  const i0=Math.floor(-W/400)-4, j0=Math.floor(-H/400)-4, nx=Math.ceil(W/200)+9, nz=Math.ceil(H/200)+9, stad=new Uint8Array(nx*nz);
+  if(STORSTAD) for(const [q,c] of URB){ if(!c.u) continue; const [a,b]=q.split(',').map(Number); for(let p=-3;p<=3;p++) for(let r=-3;r<=3;r++){ const u=a+p-i0, v=b+r-j0; if(p*p+r*r<=10&&u>=0&&v>=0&&u<nx&&v<nz) stad[v*nx+u]=1; } }
+  for(let y=0;y<TH;y++) for(let x=0;x<TW;x++){ const i=(y*TW+x)*4+3; if(f[i]>120||w[i]>60||cm[i]>90||rd[i]>60||BMASK[i]>120) continue; const X=x/sc, Z=y/sc;
+    if(stad[(Math.floor((Z-H/2)/200)-j0)*nx+Math.floor((X-W/2)/200)-i0]){ if(g[i]<=120) cm[i]=255; continue; } if(hus[i]>26) continue;
     const n=vn(X/150,Z/150)*.62+vn(X/47+9,Z/47)*.38, falt=g[i]>120, gr=falt? .735 : .40; if(n>gr) f[i]=Math.min(255,Math.round(255*Math.min(1,(n-gr)/.05))); }
 }
 // masker -> texturer
 function maskTextures(){
   const get=c=>c.getContext('2d').getImageData(0,0,TW,TH).data;
   const blur=(src,px)=>{ const c=mk(), k=c.getContext('2d'); k.filter=`blur(${px}px)`; k.drawImage(src,0,0); return get(c); };
-  const w=get(WATER), f=get(WOOD), g=get(FIELD), b1=blur(WATER,Math.max(2,10*sc)), b2=blur(WATER,Math.max(6,70*sc)), cm=get(CITYM), rd=get(ROADS), h=get(BUILT); CMASK=cm; WMASK=w; omarkt(w,f,g,cm,rd,h);
+  const w=get(WATER), f=get(WOOD), g=get(FIELD), b1=blur(WATER,Math.max(2,10*sc)), b2=blur(WATER,Math.max(6,70*sc)), cm=get(CITYM), rd=get(ROADS), h=get(BUILT); CMASK=cm; WMASK=w; BMASK=get(BERG); omarkt(w,f,g,cm,rd,h);
   const A=new Uint8Array(TW*TH*4), B=new Uint8Array(TW*TH*4);
   for(let i=0;i<TW*TH;i++){ const k=i*4+3; A[i*4]=w[k]; A[i*4+1]=f[k]; A[i*4+2]=g[k]; A[i*4+3]=255; B[i*4]=b1[k]; B[i*4+1]=b2[k]; B[i*4+2]=cm[k]; B[i*4+3]=rd[k]; }
   const T=d=>{ const t=new THREE.DataTexture(d,TW,TH); t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.anisotropy=8; t.needsUpdate=true; return t; };
@@ -526,6 +531,7 @@ function findCity(){   // var är det tätt med hus? Räknas i rutor om 200 m
   for(const [k,c] of URB){ const [i,j]=k.split(',').map(Number); let a=0,m=0; const hs=[]; for(let p=-1;p<=1;p++) for(let q=-1;q<=1;q++){ const d=URB.get((i+p)+','+(j+q)); if(d){ a+=d.a; m++; hs.push(...d.h); } }
     hs.sort((x,y)=>x-y); c.med=hs.length>3? hs[hs.length>>1] : 0; c.cov=a/(40000*Math.max(4,m)); }
   for(const c of URB.values()) c.u = c.cov>.15 || (c.cov>.09 && c.med>9) ? 1 : 0;
+  { let n=0; for(const c of URB.values()) n+=c.u; STORSTAD=n>=60; }
   const b=BUILT.getContext('2d'), g=CITYM.getContext('2d'); b.fillStyle=b.strokeStyle=g.fillStyle=g.strokeStyle='#fff'; b.lineJoin=g.lineJoin='round'; b.lineWidth=7*sc; g.lineWidth=110*sc;
   for(const H of HOUSES){ const pa=k=>{ k.beginPath(); for(const r of H.rings){ r.forEach(([x,z],i)=>{ const u=(x+W/2)*sc,v=(z+HZ/2)*sc; i?k.lineTo(u,v):k.moveTo(u,v); }); k.closePath(); } }; pa(b); b.fill('evenodd'); b.stroke(); if(urbanAt(H.x,H.z)){ pa(g); g.fill(); g.stroke(); } }
   g.globalCompositeOperation='destination-out'; g.drawImage(PARK,0,0); g.globalCompositeOperation='source-over'; for(const H of HOUSES) if(urbanAt(H.x,H.z)&&H.A>40){ g.beginPath(); H.rings[0].forEach(([x,z],i)=>{ const u=(x+W/2)*sc,v=(z+HZ/2)*sc; i?g.lineTo(u,v):g.moveTo(u,v); }); g.closePath(); g.fill(); }   // parkerna är fortfarande gröna
@@ -708,7 +714,7 @@ function buildCanopy(tex){
   const pos=g.attributes.position, n=pos.count, cf=new Float32Array(n);
   for(let i=0;i<n;i++){ const x=pos.getX(i), z=pos.getZ(i); let f=0, w=0;
     for(let k=0;k<5;k++){ const ox=k? Math.cos(k*1.57)*22:0, oz=k? Math.sin(k*1.57)*22:0; f+=maskAt(tex.f,x+ox,z+oz)/255; w=Math.max(w,maskAt(tex.w,x+ox*1.6,z+oz*1.6)/255); }
-    f=f/5*(1-w); cf[i]=f; pos.setY(i,terrainY(x,z)+(9.5+7*Math.abs(Math.sin(x*.021+Math.sin(z*.017)*2)*Math.cos(z*.024+x*.006)))*Math.min(1,Math.max(0,(f-.3)/.6))); }
+    f=f/5*(1-w); cf[i]=f; pos.setY(i,terrainY(x,z)+(STIL.karg?.4:1)*(9.5+7*Math.abs(Math.sin(x*.021+Math.sin(z*.017)*2)*Math.cos(z*.024+x*.006)))*Math.min(1,Math.max(0,(f-.3)/.6))); }
   g.setAttribute('cf',new THREE.BufferAttribute(cf,1)); g.computeVertexNormals();
   const m=new THREE.MeshLambertMaterial({color:'#ffffff'});
   m.onBeforeCompile=sh=>{
@@ -737,6 +743,10 @@ function buildForest(tex){
   const satt=(x,z,sort,s)=>{ o.position.set(x,terrainY(x,z)-.1,z); o.rotation.set((Math.random()-.5)*.05,Math.random()*6.3,(Math.random()-.5)*.05); const b=s*(.88+Math.random()*.26); o.scale.set(b,s,b); o.updateMatrix(); const k=sort+':'+Math.floor(x/RUTA)+':'+Math.floor(z/RUTA); let h=hink.get(k); if(!h) hink.set(k,h={sort,m:[]}); h.m.push(...o.matrix.elements); n++; };
   const place=(x,z)=>{ if(Math.abs(x)>W/2-300||Math.abs(z)>H/2-300) return; const f=maskAt(tex.f,x,z); if(maskAt(tex.w,x,z)>30||maskAt(tex.h,x,z)>30) return; if(nearW(x,z,5)) return; const strand=nearW(x,z,15), nara=strand||nearW(x,z,30), stad=maskAt(CMASK,x,z)>100, park=stad||STIL.namn&&(urbanAt(x,z)||urbanAt(x+200,z)||urbanAt(x-200,z)||urbanAt(x,z+200)||urbanAt(x,z-200));
     if(STIL.namn&&HAMN.some(h=>(h[0]-x)**2+(h[1]-z)**2<5e5)&&smalt(x,z)) return;   // vågbrytare och pirar
+    if(BMASK&&maskAt(BMASK,x,z)>120&&f<120) return;   // berg i dagen och sand
+    if(STIL.karg){ // bara låg björk i kartans skog, och buskar i sänkorna
+      if(f<120){ if(Math.random()>(Math.sin(x*.017+Math.sin(z*.011)*2)*Math.cos(z*.019)>.35?.10:.006)) return; return satt(x,z,7,.2+Math.random()*.25); }
+      return Math.random()<.95? satt(x,z,Math.random()<.5?5:6,.26+Math.random()*.24) : satt(x,z,Math.random()<.5?0:1,.35+Math.random()*.3); }
     if(f<120 && Math.random()>(stad?.003:strand?.42:nara?.22:.03)) return; if(f>=120 && !nara && !nearW(x,z,95) && Math.random()>.38) return;
     const u=Math.sin(x*.011+Math.sin(z*.007)*2)*Math.cos(z*.013), r=Math.random(), lov=park&&STIL.lov[1]>.3?.93:Math.max(STIL.lov[0]>.3||STIL.lov[1]<.3?0:(strand?.42:nara?.24:0),STIL.lov[f<120?1:0])+(u>.55&&STIL.lov[1]>.3?.22:0);   // björkdungar här och var
     if(r<lov) return satt(x,z,strand&&Math.random()<.55?7:Math.random()<.5?5:6,strand?.5+Math.random()*.55:.65+Math.random()*.5);
@@ -766,7 +776,7 @@ function buildShore(tex){
       const v=vn(x0,z0), vik=v>.18, klipp=v<-.22&&!SLATT.test(STIL.land), r=Math.random(), at=q=>[x0+nx*(q+q0)+(Math.random()-.5)*.8,z0+nz*(q+q0)+(Math.random()-.5)*.8], smal=vattenAt(x0+nx*(q0-20),z0+nz*(q0-20))<.5;
       const mark=(sort,q,s)=>{ const [x,z]=at(q); if(maskAt(tex.h,x,z)>30||vattenAt(x,z)>.42||ruttAvst(x,z)<3) return; satt(sort,x,terrainY(x,z),z,s*(.9+Math.random()*.3),s,.12); n++; };
       const sten=(s,q,b,y)=>{ if(smal){ s*=.45; q=Math.abs(q)*.5+.2; } const [x,z]=at(q); if(ruttAvst(x,z)<5+s*1.5) return; satt(4+Math.floor(Math.random()*3),x,terrainY(x,z)+s*y,z,s*b,s,.5); n++; };
-      if(vik&&STIL.land!=='hr'&&!(STIL.namn&&HAMN.some(h=>(h[0]-x0)**2+(h[1]-z0)**2<3e5))){ const bred=smal?1.2:2+9*Math.min(1,(v-.18)*3); if(r<.85){ const [x,z]=at(-Math.random()*bred), s=.75+Math.random()*.5; if(ruttAvst(x,z)>6.5){ satt(0,x,terrainY(x,z)-.15,z,s*1.15,s,.08); n++; } } if(Math.random()<.6) mark(1,.3+Math.random()*3,.7+Math.random()*.5); }
+      if(vik&&STIL.land!=='hr'&&!STIL.karg&&!(STIL.namn&&HAMN.some(h=>(h[0]-x0)**2+(h[1]-z0)**2<3e5))){ const bred=smal?1.2:2+9*Math.min(1,(v-.18)*3); if(r<.85){ const [x,z]=at(-Math.random()*bred), s=.75+Math.random()*.5; if(ruttAvst(x,z)>6.5){ satt(0,x,terrainY(x,z)-.15,z,s*1.15,s,.08); n++; } } if(Math.random()<.6) mark(1,.3+Math.random()*3,.7+Math.random()*.5); }
       else if(klipp){ if(r<.26) sten(.25+Math.pow(Math.random(),2.6)*1.9,-1.6+Math.random()*3.4,1+Math.random()*.5,.05+Math.random()*.15); if(Math.random()<.35) mark(Math.random()<.45?3:2,1.6+Math.random()*6,.8+Math.random()*.5); }
       else { if(r<.55) mark(1,-.2+Math.random()*3,.6+Math.random()*.5); if(Math.random()<.45) mark(Math.random()<.3?3:2,1.5+Math.random()*7,.8+Math.random()*.6); if(Math.random()<.05) sten(.15+Math.random()*.5,-1+Math.random()*2,1.2,.1); }
     } }

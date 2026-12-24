@@ -201,7 +201,7 @@ async function loadVec(){
     const nara=[...need].slice(0,80); await Promise.all(nara.map(k=>tile(k)));
     // storstad? Hämta även kvarteren längre bort, men bara de större husen, så att silhuetten stämmer
     if(HOUSES.length>nara.length*140){ const mer=new Set(); for(const k of nara){ const [x,y]=k.split('/').map(Number); for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const q=(x+a)+'/'+(y+b); if(!need.has(q)) mer.add(q); } } await Promise.all([...mer].slice(0,matchMedia('(pointer:coarse)').matches?16:30).map(k=>tile(k,true))); }
-    try{ let d=null; FARTYG.push(...LM.hittaFartyg({HUS:HOUSES,STRAND:SHORE,toXZ,vatten:(x,z)=>maskAt(d=d||wctx.getImageData(0,0,TW,TH).data,x,z)/255}));   // under fartygen är det vatten, inte mark
+    try{ let d=null; FARTYG.push(...LM.hittaFartyg({HUS:HOUSES,STRAND:SHORE,toXZ,land:STIL.land,vatten:(x,z)=>maskAt(d=d||wctx.getImageData(0,0,TW,TH).data,x,z)/255}));   // under fartygen är det vatten, inte mark
       wctx.lineWidth=Math.max(1.5,3*sc); for(const S of FARTYG){ wctx.beginPath(); for(const [x,z] of S.ring) wctx.lineTo((x+W/2)*sc,(z+HZ/2)*sc); wctx.closePath(); wctx.fill(); wctx.stroke(); } }catch(e){ console.warn('fartyg',e); }
     findCity(); }catch(e){}
 }
@@ -667,7 +667,7 @@ function buildHouses(){
   for(const X of SS.EXTRA) try{ byggExtra(M,X); }catch(e){ console.warn('extra',e); }
   // fartyg och kända landmärken, se landmarken.js
   const rita={toXZ,terrainY,enkelt:LATT,C:kulor()}, prova=f=>{ try{ f(); return 1; }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); return 0; } }; let nf=0, lm=0;
-  for(const S of FARTYG) nf+=prova(()=>{ let y=1e9; for(const k of [-.4,-.2,0,.2,.4]) y=Math.min(y,terrainY(S.x+S.ux*S.L*k,S.z+S.uz*S.L*k)); LM.ritaFartyg(M,M.at(S.x,S.z),S,S.typ,y,S.fro,rita.C,LATT,S.farg&&!SS.MATERIAL[S.farg]?ton(S.farg):null,S.master); });
+  for(const S of FARTYG) nf+=prova(()=>{ let y=1e9; for(const k of [-.4,-.2,0,.2,.4]) y=Math.min(y,terrainY(S.x+S.ux*S.L*k,S.z+S.uz*S.L*k)); LM.ritaFartyg(M,M.at(S.x,S.z),S,y,rita.C,LATT,S.farg&&!SS.MATERIAL[S.farg]?ton(S.farg):null); });
   for(const K of MARKEN.kranar) lm+=prova(()=>{ const s=LM.ritaKran(M,K,rita); if(s) scene.add(LM.skylt(THREE,s)); }); for(const K of MARKEN.kyrkor) lm+=prova(()=>LM.ritaKyrka(M,K,rita));
   const tris=M.build(houseMaterial()); window.__city={hus:n,stad:city,torn:spires,trianglar:Math.round(tris),kallor:HOUSES.length,fartyg:nf,landmarken:lm};
 }

@@ -617,7 +617,7 @@ const clean=r=>{ let q=r; if(q.length>1&&Math.hypot(q[0][0]-q.at(-1)[0],q[0][1]-
 const inset=(r,d)=>r.map((p,i)=>{ const a=r[(i+r.length-1)%r.length], b=r[(i+1)%r.length]; let ux=p[0]-a[0],uz=p[1]-a[1],vx=b[0]-p[0],vz=b[1]-p[1]; const lu=Math.hypot(ux,uz)||1,lv=Math.hypot(vx,vz)||1; ux/=lu;uz/=lu;vx/=lv;vz/=lv;
   let nx=-uz-vz,nz=ux+vx; const l=Math.hypot(nx,nz); if(l<.2) return p; nx/=l;nz/=l; const k=Math.min(2,1/Math.max(.35,nx*-uz+nz*ux)); return [p[0]+nx*d*k,p[1]+nz*d*k]; });
 // svarvad form: [radie, höjd] nerifrån och upp
-function svarv(M,c,cx,cz,y,prof,col,n=12,B){ const P=(r,h,i)=>{ const a=i/n*Math.PI*2; return [cx+Math.cos(a)*r,y+h,cz+Math.sin(a)*r]; }; for(let j=1;j<prof.length;j++){ const [r0,h0]=prof[j-1],[r1,h1]=prof[j]; if(r0<.02&&r1<.02) continue; const dr=r0-r1, dh=h1-h0, l=Math.hypot(dr,dh)||1; for(let i=0;i<n;i++){ const a=(i+.5)/n*Math.PI*2, N=[Math.cos(a)*dh/l,dr/l,Math.sin(a)*dh/l], A=P(r0,h0,i),B=P(r0,h0,i+1),D=P(r1,h1,i+1),E=P(r1,h1,i); if(r0>.02) M.tri(c,[A,B,D],N,col,null,B); if(r1>.02) M.tri(c,[A,D,E],N,col,null,B); } } }
+function svarv(M,c,cx,cz,y,prof,col,n=12,slag){ const P=(r,h,i)=>{ const a=i/n*Math.PI*2; return [cx+Math.cos(a)*r,y+h,cz+Math.sin(a)*r]; }; for(let j=1;j<prof.length;j++){ const [r0,h0]=prof[j-1],[r1,h1]=prof[j]; if(r0<.02&&r1<.02) continue; const dr=r0-r1, dh=h1-h0, l=Math.hypot(dr,dh)||1; for(let i=0;i<n;i++){ const a=(i+.5)/n*Math.PI*2, N=[Math.cos(a)*dh/l,dr/l,Math.sin(a)*dh/l], A=P(r0,h0,i),B=P(r0,h0,i+1),D=P(r1,h1,i+1),E=P(r1,h1,i); if(r0>.02) M.tri(c,[A,B,D],N,col,null,slag); if(r1>.02) M.tri(c,[A,D,E],N,col,null,slag); } } }
 const GULD=new THREE.Color('#c9a24a');
 function hatt(M,c,typ,cx,cz,y,s,H,Q,q4){
   if(typ==='lok'){ svarv(M,c,cx,cz,y,[[s*.7,0],[s*.7,s*.9]],Q.kyrka); svarv(M,c,cx,cz,y+s*.9,[[s*.7,0],[s*1.02,s*.45],[s*1.05,s*.8],[s*.8,s*1.35],[s*.35,s*1.85],[s*.08,s*2.4],[.05,s*3.1]],new THREE.Color('#3b4a44')); return svarv(M,c,cx,cz,y+s*3,[[.12,0],[.1,s*.8]],GULD,5); }
@@ -729,11 +729,13 @@ function valjKajer(){
     if(maskAt(CMASK,mx+nx*22,mz+nz*22)<120||![16,10,6].some(q=>maskAt(WMASK,mx-nx*q,mz-nz*q)>100)||maskAt(WMASK,mx+nx*20,mz+nz*20)>60) return;
     const stor=STORSTAD&&tatAt(mx+nx*20,mz+nz*20)>.35; if(!stor&&(![9,15,21,27].some(r=>maskAt(HMASK,mx+nx*r,mz+nz*r)>90)||[9,18].some(r=>maskAt(FMASK,mx+nx*r,mz+nz*r)>120))) return;
     KAJER.set(i,{nx,nz}); for(const p of [a,b]){ const k=kajNyckel(p), v=KAJHORN.get(k)||KAJHORN.set(k,{x:p[0],z:p[1],nx:0,nz:0,n:0,stor:0}).get(k); v.nx+=nx; v.nz+=nz; v.n++; v.stor+=stor?1:-1; } });
-  for(const v of KAJHORN.values()){ const l=Math.hypot(v.nx,v.nz); v.bort=1; if(l<v.n*.4) continue; v.nx/=l; v.nz/=l; const vatten=q=>maskAt(WMASK,v.x+v.nx*q,v.z+v.nz*q);
-    let q=-6; while(q<5&&vatten(q)<128) q++; if(q>=5) continue; while(q<18&&vatten(q)>=110) q+=.5; if(q>=18) continue;
-    let y=1e9; for(const d of [4,7,10,14,24,36,50]) for(const f of d>12?[-.6,0,.6]:[0]){ const x=v.x+v.nx*q-(v.nx*Math.cos(f)-v.nz*Math.sin(f))*d, z=v.z+v.nz*q-(v.nz*Math.cos(f)+v.nx*Math.sin(f))*d; if(maskAt(WMASK,x,z)>(d>12?200:140)) y=Math.min(y,terrainY(x,z)); } if(y>1e8) continue;
+  const grov=W/TW>7, skal=window.__kajskal={};   // på långa turer är vattenkartan för grov för att leta kanten i: då står kajen där kartans strand går
+  for(const v of KAJHORN.values()){ const l=Math.hypot(v.nx,v.nz), bort=k=>{ skal[k]=(skal[k]||0)+1; }; v.bort=1; if(l<v.n*.4){ bort('horn'); continue; } v.nx/=l; v.nz/=l; const vatten=q=>maskAt(WMASK,v.x+v.nx*q,v.z+v.nz*q), mark=q=>terrainY(v.x+v.nx*q,v.z+v.nz*q);
+    let y=1e9; for(const d of [3,6,10,14,24,36,50]) for(const f of d>12?[-.6,0,.6]:[0]){ const x=v.x-(v.nx*Math.cos(f)-v.nz*Math.sin(f))*d, z=v.z-(v.nz*Math.cos(f)+v.nx*Math.sin(f))*d; if(maskAt(WMASK,x,z)>(d>12?200:140)) y=Math.min(y,terrainY(x,z)); } if(y>1e8){ bort('niva'); continue; }
+    // kanten är där vattnet slutar synas: utanför kartans vatten, eller där marken har stigit över ytan
+    const syns=q=>vatten(q)>=118&&mark(q)<y+1, bred=v.stor>0?14:6; let q=0; if(!grov){ q=-12; while(q<6&&!syns(q)) q+=.5; if(q>=6){ bort('torrt'); continue; } while(q<18&&syns(q)) q+=.5; if(q>=18){ bort('blott'); continue; } q-=.5; }
     // plattorna följer marken inåt, så att den inte sticker upp genom dem, och slutar före nästa vatten
-    const bred=v.stor>0?14:6, t=y+(v.stor>0?2.7:1.25), P=r=>[v.x+v.nx*(q+r),v.z+v.nz*(q+r)]; let w=0; while(w<bred&&vatten(q+w+2)<110) w+=2; v.y=y; v.t=t; v.rad=[0,w/2,w].map(r=>{ const [x,z]=P(r); return [x,r?Math.max(t+.1,Math.min(t+2.5,terrainY(x,z)+.06)):t,z]; }); v.bort=0; }
+    const t=y+(v.stor>0?2.7:1.25), P=r=>[v.x+v.nx*(q+r),v.z+v.nz*(q+r)]; let w=grov?bred:0; while(w<bred&&!syns(q+w+2)) w+=2; v.y=y; v.t=t; v.rad=[0,w/2,w].map(r=>{ const [x,z]=P(r); return [x,r?Math.max(t+.1,Math.min(t+2.5,terrainY(x,z)+.06)):t,z]; }); v.bort=0; }
   for(const i of [...KAJER.keys()]) if(SHORE[i].some(p=>KAJHORN.get(kajNyckel(p)).bort)) KAJER.delete(i);
   return KAJER;
 }

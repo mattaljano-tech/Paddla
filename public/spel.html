@@ -1601,6 +1601,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const focus=new THREE.Vector3(), KO={o:4.5,f:9};   // kompisens avstånd åt sidan och framåt
   // När turen är pausad och ingen rör skärmen räcker ett tiotal bilder i sekunden. Det sparar batteri.
   let rort=performance.now(), sistaBild=0; for(const ev of ['pointerdown','pointermove','wheel','touchmove','keydown','resize','click']) addEventListener(ev,()=>{ rort=performance.now(); },{passive:true,capture:true});
+  window.__hopp=(t,D,Y)=>{ km=t*totKm; dist=D; yaw=Y; first=true; playing=false; }; window.__bilder=()=>BILDER; window.__tot=()=>[totKm,W,H,Z,TW,TH];
   const loop=now=>{
     const vila=mode==='boat'&&!playing&&!(LIV&&LIV.aktiv)&&now-rort>2500; if(vila&&now-sistaBild<95||now-sistaBild<(LATT?31:TEL?15:0)){ requestAnimationFrame(loop); return; } sistaBild=now; BILDER++;   // telefoner med 120 Hz ritar 60 bilder, lätt läge 30
     const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt; U.time.value=tt;
@@ -1698,6 +1699,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       /* natt: först när solen står djupt under horisonten, så sommarnatten förblir ljus */ const LK=dayLook(hour); LK.natt=THREE.MathUtils.smoothstep(-TRUESUN.y,.11,.25); livSync(); FOTO.render(dt,{...LK, rain: FOTO.cur.mood==='regn'? 1 : rainAmt(wx), wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); if(LIV) LIV.render(renderer,dt,LK); }
     else if(campLook && FX.comp) FX.comp.render(); else { if(window.__cv){ cam.position.set(...window.__cv[0]); cam.lookAt(...window.__cv[1]); cam.updateMatrixWorld(); } if(GFX&&GL.wn&&!campLook&&!GFX.trasig&&!GFX.latt){ try{ SKYU.lin.value=1; const u=GFX.U; u.karta.value=overview?1:0; strandSyns(); { const sm=renderer.shadowMap; sm.autoUpdate=GFX.niva>1; if(GFX.niva<2&&(overview||!(GFX.takt()&1)||!GFX.skugga)){ sm.needsUpdate=true; GFX.skugga=1; } } if(overview) u.reflOn.value=0; else GFX.spegla(renderer,scene,cam,vattenY,[rib,ribFar,wakeA,wakeB,rain,...PINS,...veils.alla||[]]);
           GFX.rita(renderer,scene,cam,{exp:GFX.exp||1.05,dis:overview?0:.00011*(1+(wx?wx.c*.8:0)),natt:GFX.natt||0,hor:SKY.hor,glod:.10+DIM.f*.06}); if(vila) GFX.vila(); else if(!LATT) GFX.mat(dt); }catch(e){ console.warn('grafik av',e); GFX.trasig=true; renderer.setRenderTarget(null); SKYU.lin.value=0; } } else { if(GFX){ SKYU.lin.value=0; GFX.U.reflOn.value=0; } renderer.render(scene,cam); } }
+    if(window.__fota){ window.__bild=renderer.domElement.toDataURL('image/jpeg',window.__fota); window.__fota=0; }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

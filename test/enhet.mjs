@@ -4,11 +4,11 @@ import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 const fel = [], ok = (v, t) => { if (!v) fel.push(t); }, las = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
 const win = {}, ctx = vm.createContext({ window: win, self: win, navigator: { onLine: true }, console, setTimeout, clearTimeout, URL, Intl, Date, fetch: async u => ({ ok: true, headers: { get: () => 'application/json' }, json: async () => JSON.parse(las(u.slice(1))) }) });
-for (const f of ['filer.js', 'gemensam.js', 'sol.js', 'vader.js', 'turer.js']) vm.runInContext(las(f) + (f === 'gemensam.js' ? ';var Flyt=window.Flyt;' : f === 'filer.js' ? ';var FLYT_FILER=self.FLYT_FILER;' : ''), ctx);
+for (const f of ['filer.js', 'gemensam.js', 'sol.js', 'vader.js', 'turer.js', 'kopia.js']) vm.runInContext(las(f) + (f === 'gemensam.js' ? ';var Flyt=window.Flyt;' : f === 'filer.js' ? ';var FLYT_FILER=self.FLYT_FILER;' : ''), ctx);
 vm.runInContext(las('hinder.js'), ctx); const { Flyt: F, Sol, Vader, Hinder, TURER, FLYT_FILER: V } = win;
 
 // versionen ska vara samma överallt, och alla skript som sidan laddar ska sparas för offline
-const html = las('index.html'), v = [...(html + las('spel.html')).matchAll(/\?v=(\d+)"/g)].map(m => +m[1]); ok(v.length > 10 && v.every(x => x === V.version), 'versionen i filer.js och ?v= stämmer inte: ' + [...new Set(v)]);
+const html = las('index.html'), v = [...(html + las('spel.html') + las('om.html')).matchAll(/\?v=(\d+)"/g)].map(m => +m[1]); ok(v.length > 10 && v.every(x => x === V.version), 'versionen i filer.js och ?v= stämmer inte: ' + [...new Set(v)]);
 for (const m of html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)) ok([...V.krav, ...V.extra].includes(m[1]), m[1] + ' saknas i filer.js');
 for (const f of [...V.krav, ...V.extra]) if (f !== '/') ok(existsSync(new URL('../public' + f.split('?')[0], import.meta.url)), f + ' finns inte');
 ok(!/fonts\.googleapis/.test(html), 'typsnittet hämtas från Google');
@@ -39,4 +39,16 @@ for (const t of TURER) if (F.TALT[t.r]) { const l = F.land(t.p); ok(l === t.r ||
 // hinder: en lång damm hittas fast mitten ligger långt bort, och räknas även på hemvägen
 { const P = [[59, 17], [59.05, 17], [59, 17]], C = F.cum(P), t = Hinder._traffar(P, C, [[59.02, 16.99], [59.02, 17.03]], .2); ok(t.length === 2 && t[0].off === 0, 'lång damm: ' + JSON.stringify(t)); ok(!Hinder._traffar(P, C, [[59.02, 17.02]], .2).length, 'damm 1 km bort'); }
 if (existsSync(new URL('../public/data/hinder.json', import.meta.url))) { const H = JSON.parse(las('data/hinder.json')), y = JSON.parse(las('data/hyra.json')); ok(H.rader.length > 3000 && H.rutor.length > 15 && H.sverige, 'hinder.json: ' + H.rader.length); ok(y.rader.length > 30, 'hyra.json: ' + y.rader.length); ok((Date.now() - new Date(H.at)) / 864e5 < 45, 'kartdatan är äldre än 45 dagar: ' + H.at); } else fel.push('data/hinder.json saknas');
+
+// de långa lederna: alla har rutt, längden stämmer med texten, och lägren ligger vid rutten med rimliga dagar emellan
+{ const L = JSON.parse(las('data/leder.json')).led; for (const t of TURER) { ok(t.linje || t.via || t.led, t.id + ' saknar rutt'); if (!t.led) continue; const l = L[t.id]; if (!l) { fel.push(t.id + ' saknas i leder.json'); continue; } const P = F.avkoda(l.linje), C = F.cum(P), tot = C.at(-1); ok(Math.abs(tot - t.km) <= Math.max(1.5, t.km * .05), `${t.id}: ${tot.toFixed(1)} km, texten säger ${t.km}`); ok(t.form && F.avkoda(t.form).length > 5, t.id + ' saknar form'); ok(F.hav(P[0], t.p) < 1, `${t.id}: stjärnan ligger ${F.hav(P[0], t.p).toFixed(1)} km från starten`);
+    const nk = F.lagerKm(P, C, l.lager, []), S = F.etapper(tot, 25, nk); ok(l.lager.length > 0 && nk.length === l.lager.length, t.id + ': läger utan plats på rutten'); for (const n of nk) ok(n.off < 2.3, `${t.id}: läger ${n.i + 1} ligger ${n.off.toFixed(1)} km från rutten`); ok(l.lager.every((p, i) => !i || nk.findIndex(n => n.i === i) > nk.findIndex(n => n.i === i - 1)), t.id + ': lägren ligger i fel ordning'); for (const [a, b] of S) ok(b - a < 34, `${t.id}: en dag är ${(b - a).toFixed(0)} km`); } for (const id in L) ok(TURER.some(t => t.id === id && t.led), id + ' finns bara i leder.json'); }
+
+// säkerhetskopian: en trasig eller elak fil får inte förstöra något
+{ const K = win.Kopia, bra = K.ren({ id: 5, name: 'Tur', pts: [[59, 17], [59.1, 17.1]], nights: [[59.05, 17.05]], park: null }); ok(bra && bra.pts.length === 2 && bra.nights.length === 1 && bra.park === null, 'kopia: en vanlig tur'); for (const x of [null, {}, { pts: 'x' }, { pts: [[999, 1]] }, { pts: [['a', 'b']] }, { pts: [] }]) ok(K.ren(x) === null, 'kopia: trasig tur godtogs ' + JSON.stringify(x)); ok(K.ren({ pts: [[59, 17]], name: 'x'.repeat(500), nights: 'nej', park: [1], __proto__: { a: 1 } }).name.length === 80, 'kopia: långt namn'); }
+
+// eldningsförbud: svaret tolkas efter texten, och platser utanför Sverige frågas aldrig
+{ const W = (await import('../src/worker.js')).default, gFetch = globalThis.fetch; globalThis.caches = { default: { match: async () => null, put: async () => {} } }; let fr = []; const svar = st => async u => { fr.push(String(u)); return { ok: true, json: async () => ({ county: 'Flen', municipality: 'Södermanlands län', fireProhibition: { status: st, url: 'javascript:alert(1)' } }) }; };
+  const be = c => W.fetch(new Request('https://x.se/api/eld?c=' + c, { headers: { 'sec-fetch-site': 'same-origin' } }), {}, { waitUntil() {} }); globalThis.fetch = svar('Inget eldningsförbud'); let j = await (await be('59.03,16.9')).json(); ok(j.forbud === false && j.kommun === 'Flen' && j.url === '', 'eld: ' + JSON.stringify(j)); globalThis.fetch = svar('Skärpt eldningsförbud'); j = await (await be('59.03,16.9')).json(); ok(j.forbud === true, 'eld: skärpt förbud missades'); fr = []; const r = await be('52.1,13.2'); ok(r.status === 400 && !fr.length, 'eld: frågade utanför Sverige'); globalThis.fetch = gFetch; }
+
 if (fel.length) { console.error('FEL:\n' + fel.join('\n')); process.exit(1); } console.log('Enhetstester ok');

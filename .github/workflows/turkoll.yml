@@ -1,8 +1,8 @@
 name: Kolla turerna
-# Går igenom turförslagen mot dagens kartor och fågelskydd. Säger till med ett rött kryss om någon tur behöver ritas om.
+# Går igenom turförslagen mot dagens kartor och fågelskydd, och provar länkarna. Hittas något skrivs det i ett ärende under fliken Issues.
 on:
   schedule:
-    - cron: '41 4 5 * *'
+    - cron: '41 4 * * 5'
   workflow_dispatch:
     inputs:
       turer:
@@ -10,12 +10,15 @@ on:
         required: false
   # vid publicering är den riktiga sidan mitt i ett byte, så där körs kollen inte
   push:
-    branches-ignore: [main]
-    paths: ['test/turkoll.mjs', '.github/workflows/turkoll.yml']
+    branches-ignore: [main, prov-bygge]
+    paths: ['test/turkoll.mjs', '.github/workflows/turkoll.yml', 'public/turer.js', 'public/data/leder.json']
+permissions:
+  contents: read
+  issues: write
 jobs:
   turkoll:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +28,19 @@ jobs:
       # utanför main provas koden i grenen, annars den riktiga sidan
       - if: github.ref_name != 'main'
         run: (npx wrangler dev --port 8787 > /tmp/wr.log 2>&1 &) ; sleep 15; echo "BAS=http://localhost:8787" >> "$GITHUB_ENV"
-      - run: node test/turkoll.mjs
+      - id: koll
+        run: node test/turkoll.mjs
         env:
           TURER: ${{ inputs.turer }}
+      # ett enda ärende, som uppdateras varje vecka så länge något är fel och stängs när allt är bra igen
+      - name: Säg till om något behöver rättas
+        if: always() && github.ref_name == 'main' && inputs.turer == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          nr=$(gh issue list --state open --search 'Turkollen in:title' --json number --jq '.[0].number // empty')
+          if [ -f turkoll.txt ]; then
+            { echo "Veckans koll av turförslagen hittade det här:"; echo; cat turkoll.txt; echo; echo "Be Claude rätta det, så stängs ärendet av sig självt när nästa koll är godkänd."; } > /tmp/text.md
+            if [ -n "$nr" ]; then gh issue edit "$nr" --body-file /tmp/text.md; else gh issue create --title "Turkollen: turer att rätta" --body-file /tmp/text.md; fi
+          elif [ -n "$nr" ] && [ '${{ steps.koll.outcome }}' = success ]; then gh issue close "$nr" --comment "Allt är bra igen."; fi

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Om Flyt</title>
+<meta name="description" content="Nödnummer, villkor, integritet och källor för paddelplaneraren Flyt.">
+<link rel="icon" href="/favicon.png">
+<meta name="theme-color" content="#0d1c24">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=19">
+<style>
+:root{--land:#fbfbf2;--route:#d6127e;--ink:#13242e;--night:#0d1c24;--mute:#4f6069;--line:#d9dccf}
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:var(--land);color:var(--ink);font:1.062rem/1.6 Overpass,system-ui,sans-serif}
+header{background:var(--night);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 20px 26px}
+header div,main{max-width:640px;margin:auto}header a{color:#fff;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+h1{font-size:2.125rem;line-height:1.1;font-weight:800;margin:10px 0 8px}header p{margin:0;opacity:.88}
+nav{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:14px}nav a{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+main{padding:8px 20px calc(env(safe-area-inset-bottom) + 60px)}h2{font-size:1.5rem;line-height:1.2;font-weight:800;margin:40px 0 8px}h3{font-size:1.062rem;font-weight:800;margin:22px 0 2px}p{margin:0 0 12px}main a{color:#1650b8}
+.ring{display:inline-flex;align-items:center;min-height:56px;padding:0 30px;border-radius:28px;background:#c81e1e;color:#fff!important;font-size:1.312rem;font-weight:800;text-decoration:none;margin:4px 0 14px}
+button{font:inherit;font-weight:800;min-height:48px;padding:0 22px;border-radius:24px;border:1.5px solid var(--ink);background:none;color:inherit;cursor:pointer}
+#pos{margin:14px 0 4px;font-size:1.5rem;line-height:1.35;font-weight:800;font-variant-numeric:tabular-nums}#pos small{display:block;font-size:.938rem;font-weight:400;color:var(--mute)}
+table{border-collapse:collapse;width:100%;margin:6px 0 12px}td{padding:9px 0;border-top:1px solid var(--line);vertical-align:top}td:last-child{text-align:right;font-weight:800;white-space:nowrap;padding-left:16px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--route);outline-offset:3px}
+</style>
+</head>
+<body>
+<header><div><a href="/" id="bak">← Tillbaka till kartan</a><h1>Om Flyt</h1><p>En paddelplanerare för vanliga turer på sjöar, åar och i skärgård.</p>
+<nav aria-label="Innehåll"><a href="#nod">Nödläge</a><a href="#villkor">Villkor</a><a href="#integritet">Integritet</a><a href="#kallor">Källor</a></nav></div></header>
+<main>
+<section id="nod"><h2>Nödläge</h2>
+<p>Ring 112 vid fara för liv, även på vattnet. Be om sjöräddning om ni är till havs eller på en stor sjö. Numret fungerar i hela EU, i Norge och i Storbritannien.</p>
+<a class="ring" href="tel:112">Ring 112</a>
+<p>Säg var ni är, hur många ni är och vad som har hänt. Stanna vid båten, den syns bättre än en person i vattnet.</p>
+<button id="visa">Visa min position</button><div id="pos" role="status"></div>
+<h3>Andra nummer</h3>
+<table><tr><td>Sjukvårdsrådgivning i Sverige</td><td><a href="tel:1177">1177</a></td></tr><tr><td>Information vid olyckor och kriser i Sverige</td><td><a href="tel:11313">113 13</a></td></tr><tr><td>Sjöräddning i Norge</td><td><a href="tel:120">120</a></td></tr><tr><td>VHF-radio, nödanrop till havs</td><td>Kanal 16</td></tr></table>
+</section>
+<section id="villkor"><h2>Villkor</h2>
+<p>Flyt hjälper er att planera. Appen är gratis och lämnas som den är, utan garanti.</p>
+<p>Kartor, väder och regler kommer från andra och kan vara gamla, ofullständiga eller fel. En damm, en fors eller ett förbud kan saknas. Titta på platsen, läs skyltarna och vänd om det känns osäkert.</p>
+<p>Ni avgör själva om turen passar er, vädret och utrustningen, och ni ansvarar för er egen säkerhet. Ha flytväst på vattnet och berätta för någon hemma vart ni ska.</p>
+<p>Använd inte Flyt för navigering på farleder. Där behövs sjökort.</p>
+</section>
+<section id="integritet"><h2>Integritet</h2>
+<p>Flyt har inga konton, inga reklamkakor och ingen besöksstatistik.</p>
+<h3>Det som sparas i telefonen</h3>
+<p>Era turer, inställningar och sparade kartor ligger i webbläsaren på er egen telefon eller dator. De skickas inte till Flyt. Rensar ni webbplatsens data i webbläsaren försvinner de, så gör gärna en säkerhetskopia under Turer.</p>
+<h3>Er position</h3>
+<p>Positionen används bara när ni trycker på Jag eller Visa min position. Den visas på skärmen och sparas inte.</p>
+<h3>Delade turer</h3>
+<p>Hela turen ligger i själva länken. Den som får länken ser rutt, läger, bilens plats och datum.</p>
+<h3>Tjänster som appen hämtar från</h3>
+<p>För att visa karta och väder hämtar appen uppgifter från andra. De ser då er ip-adress och vilket område ni tittar på: OpenFreeMap, Esri, OpenStreetMap, OpenTopoMap, Open-Meteo, Wikidata, Amazon (höjder) och jsDelivr (3D). Fågelskydd, eldningsförbud och uthyrare hämtas via Flyts egen server, så där syns inte er ip-adress. Sidan ligger hos Cloudflare.</p>
+</section>
+<section id="kallor"><h2>Källor</h2><div id="lista"></div><p>3D-figurer, båtar och träd är egna modeller.</p></section>
+</main>
+<script src="/kallor.js?v=19"></script>
+<script>
+const $ = id => document.getElementById(id);
+if (window.KALLOR) $('lista').innerHTML = KALLOR.map(([r, t]) => `<h3>${r}</h3><p>${t}</p>`).join('');
+$('bak').onclick = e => { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); } };
+// grader och minuter med tre decimaler är det som räddningstjänst och sjöräddning använder
+const dm = (v, a, b) => { const s = v >= 0 ? a : b; v = Math.abs(v); let g = Math.floor(v), m = ((v - g) * 60).toFixed(3); if (m === '60.000') { g++; m = '0.000'; } return `${s} ${g}° ${m.padStart(6, '0').replace('.', ',')}′`; };
+let vakt = null; $('visa').onclick = () => { if (!navigator.geolocation) return $('pos').textContent = 'Telefonen ger ingen position'; if (vakt !== null) navigator.geolocation.clearWatch(vakt); $('pos').innerHTML = '<small>Letar efter er position…</small>';
+  vakt = navigator.geolocation.watchPosition(p => { const { latitude: a, longitude: b, accuracy: n } = p.coords; $('pos').innerHTML = `${dm(a, 'N', 'S')}<br>${dm(b, 'E', 'W')}<small>Grader och minuter, WGS 84. Noggrannhet ungefär ${Math.round(n)} meter.<br>I decimaler: ${a.toFixed(5)}, ${b.toFixed(5)}</small>`; $('visa').textContent = 'Uppdaterar positionen'; },
+    e => { $('pos').innerHTML = `<small>${e.code === 1 ? 'Tillåt platsåtkomst för sidan i webbläsaren.' : 'Positionen gick inte att hitta. Gå ut från träd och hus och försök igen.'}</small>`; }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 25000 }); };
+if (location.hash === '#nod') $('visa').scrollIntoView({ block: 'center' });
+</script>
+</body>
+</html>

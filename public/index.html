@@ -10,8 +10,8 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#183456">
 <meta name="theme-color" content="#0d1c24">
-<link rel="stylesheet" href="/lib/leaflet.css?v=15">
-<link rel="stylesheet" href="/lib/font/overpass.css?v=15">
+<link rel="stylesheet" href="/lib/leaflet.css?v=19">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=19">
 <style>
 :root{--sea:#bfe3ee;--land:#fbfbf2;--brown:#a8551b;--ink:#13242e;--route:#d6127e;--night:#0d1c24;--mute:#5c6b73;--line:#d9dccf}
 *{box-sizing:border-box;min-width:0}
@@ -27,23 +27,28 @@ header h1{font-size:1.5rem;font-weight:800;margin:0;letter-spacing:-.5px;line-he
 header h1 span{color:var(--route)}header h1 .logo{height:40px;width:auto;display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
 
 
-#tools{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;display:flex;flex-direction:column;gap:6px}
-#tools button{width:44px;height:44px;border-radius:50%;border:0;background:var(--land);box-shadow:0 2px 8px rgba(0,0,0,.35);font-weight:800;font-size:.812rem;line-height:1;cursor:pointer}
-#tools button.on{background:var(--route);color:#fff}
-#tools button:focus-visible,#sheet button:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+#tools,#ritbar{position:fixed;z-index:1000;display:flex;background:var(--land);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.35)}
+#tools{right:10px;top:calc(env(safe-area-inset-top) + 64px);flex-direction:column;border-radius:20px;padding:4px}
+#ritbar{left:50%;bottom:calc(env(safe-area-inset-bottom) + 142px);transform:translateX(-50%);border-radius:20px;padding:4px;gap:2px}#ritbar[hidden]{display:none}
+#tools button,#ritbar button{width:52px;min-height:52px;border:0;border-radius:16px;background:none;color:inherit;font-weight:800;font-size:.719rem;line-height:1;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0}
+#ritbar button{width:62px}#tools svg,#ritbar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#tools button[hidden]{display:none}
+#tools button.on,#ritbar button.on{background:var(--route);color:#fff}#ritbar #tKlar{background:var(--ink);color:#fff}
+body.rita #howto{display:none}
+.startval{display:flex;flex-direction:column;margin:0 0 6px}.startval button{border:0;border-top:1px solid var(--line);background:none;padding:13px 0;text-align:left;font-size:1.062rem;font-weight:800;color:var(--ink);cursor:pointer}.startval button:last-child{border-bottom:1px solid var(--line)}.startval small{display:block;font-size:.844rem;font-weight:400;color:var(--mute);margin-top:1px}
+#tools button:focus-visible,#ritbar button:focus-visible,#sheet button:focus-visible{outline:3px solid var(--route);outline-offset:2px}
 
 #hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 104px);z-index:1000;background:rgba(19,36,46,.85);color:#fff;padding:5px 12px;border-radius:16px;font-size:.781rem;max-width:58vw;text-align:center;pointer-events:none;transition:opacity .4s}#hint.fade{opacity:0}
 #hint:empty{display:none}
 
 #simbar{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:1000;background:var(--route);color:#fff;padding:8px 14px;border-radius:12px;font-weight:600;display:none;font-size:.938rem}
-#simbar b{display:block;font-size:1.375rem;font-weight:800;line-height:1.1}
+#simbar{align-items:center;gap:14px}#simbar button{border:0;border-radius:999px;min-height:44px;padding:0 16px;background:#fff;color:var(--ink);font-weight:800;cursor:pointer}#simbar b{display:block;font-size:1.375rem;font-weight:800;line-height:1.1}
 
 .pin{display:grid;place-items:center;border-radius:50%;font:800 12px/1 Overpass,sans-serif;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .vx{background:var(--route);width:14px;height:14px;border-width:2px}
 .st{background:#1f8a4c}.en{background:var(--ink)}.pk{background:#1d5fd6}.nt{background:var(--brown)}.sg{background:rgba(168,85,27,.55);border-style:dashed}.campI{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #a8551b;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.4)}.campI.f{border-color:#b45309;font-size:12px}
 .boat{background:#fff;color:var(--route);border-color:var(--route);font-size:16px}
 .sol{margin:8px 0 2px;font-size:.812rem;line-height:1.45;background:#fff4e6;border-radius:10px;padding:7px 9px}.sol small{color:#7a5a2a}
-#expBar{position:fixed;left:10px;right:68px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:rgba(19,36,46,.92);color:#fff;border-radius:16px;padding:10px 40px 10px 14px;box-shadow:0 4px 18px rgba(0,0,0,.35);max-height:46vh;overflow:auto}
+#expBar{position:fixed;left:10px;right:78px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:rgba(19,36,46,.92);color:#fff;border-radius:16px;padding:10px 40px 10px 14px;box-shadow:0 4px 18px rgba(0,0,0,.35);max-height:46vh;overflow:auto}
 #expBar b{display:block;font-size:1rem}#expBar span{font-size:.812rem;opacity:.8}#expX{position:absolute;right:8px;top:6px;border:0;background:none;color:#fff;font-size:1.5rem}
 #expBack{display:block;margin-top:6px;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:999px;padding:5px 12px;font-weight:700}#expBack[hidden]{display:none}
 #expList{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#expList button{border:0;border-radius:999px;padding:6px 11px;font-size:.812rem;font-weight:700;color:#13242e;background:#fff}
@@ -52,8 +57,8 @@ header h1 span{color:var(--route)}header h1 .logo{height:40px;width:auto;display
 .passlbl{background:#ff8a00;color:#fff;border:2px solid #fff;border-radius:50%;font:800 13px/18px system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .ortn{font-family:Overpass,system-ui,sans-serif;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#fff;font-weight:600;line-height:1.1;text-shadow:0 0 3px #06121a,0 0 3px #06121a,0 1px 2px #06121a}.ortn.v{color:#bfe6ff;font-style:italic}
 .eld{display:block;margin:4px 0}
-.medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35),0 1px 4px rgba(0,0,0,.4)}#tools button.tv{font-size:1rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0}#tools button.tv small{font-size:.688rem;font-weight:800}#tMe.on{background:#1a73e8;color:#fff}#shared{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 110px);transform:translateX(-50%);z-index:1400;width:min(320px,86vw);background:var(--land);color:var(--ink);border-radius:16px;box-shadow:0 6px 26px rgba(0,0,0,.45);padding:16px;display:flex;flex-direction:column;gap:6px}#shared[hidden]{display:none}#shName{font-size:1.25rem;font-weight:800;overflow-wrap:anywhere}#shared small{line-height:1.45}
-#layMenu{position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--land);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.4);padding:10px;width:220px;display:flex;flex-direction:column;gap:4px}#layMenu{max-height:calc(100dvh - env(safe-area-inset-top) - 84px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}#layMenu>*{flex:none}#layMenu[hidden]{display:none}#layMenu b{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;opacity:.6;margin:4px 4px 2px}#layMenu button{display:block;width:100%;position:relative;border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-weight:700;font-size:.875rem;cursor:pointer;color:inherit}#layMenu button.cur{background:var(--route);color:#fff}#layMenu .row small{display:block;margin-top:2px;font-weight:500;font-size:.719rem;opacity:.7;margin-left:26px}#layMenu .row span{display:inline-block;width:22px}#layMenu .row{padding-right:40px}#layMenu .row::after{content:'Av';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:.75rem;font-weight:800;opacity:.5}#layMenu .row.on::after{content:'På';opacity:1;color:#2f8f4e}.leaflet-hem-pane{opacity:.32;pointer-events:none}.hchk{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:8px;font-size:.812rem;line-height:1.35}.hchk.g{background:#e3f4e8;color:#14532d}.hchk.y{background:#fff4d6;color:#7a4d00}.hchk.r{background:#fde2e0;color:#8a1c14}.pin.cg{box-shadow:0 0 0 3px #22a05a,0 1px 4px rgba(0,0,0,.5)}.pin.cy{box-shadow:0 0 0 3px #f2b71b,0 1px 4px rgba(0,0,0,.5)}.pin.cr{box-shadow:0 0 0 3px #e0342a,0 1px 4px rgba(0,0,0,.5)}
+.medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35),0 1px 4px rgba(0,0,0,.4)}#tools #tMe.on{background:#1a73e8;color:#fff}#shared{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 110px);transform:translateX(-50%);z-index:1400;width:min(320px,86vw);background:var(--land);color:var(--ink);border-radius:16px;box-shadow:0 6px 26px rgba(0,0,0,.45);padding:16px;display:flex;flex-direction:column;gap:6px}#shared[hidden]{display:none}#shName{font-size:1.25rem;font-weight:800;overflow-wrap:anywhere}#shared small{line-height:1.45}
+#layMenu{position:fixed;right:78px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--land);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.4);padding:10px;width:220px;display:flex;flex-direction:column;gap:4px}#layMenu{max-height:calc(100dvh - env(safe-area-inset-top) - 84px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}#layMenu>*{flex:none}#layMenu[hidden]{display:none}#layMenu b{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;opacity:.6;margin:4px 4px 2px}#layMenu button,#layMenu .omlank{display:block;width:100%;text-decoration:none;box-sizing:border-box;position:relative;border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-weight:700;font-size:.875rem;cursor:pointer;color:inherit}#layMenu button.cur{background:var(--route);color:#fff}#layMenu .row small{display:block;margin-top:2px;font-weight:500;font-size:.719rem;opacity:.7;margin-left:26px}#layMenu .row span{display:inline-block;width:22px}#layMenu .row{padding-right:40px}#layMenu .row::after{content:'Av';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:.75rem;font-weight:800;opacity:.5}#layMenu .row.on::after{content:'På';opacity:1;color:#2f8f4e}.leaflet-hem-pane{opacity:.32;pointer-events:none}.hchk{display:block;margin:6px 0 2px;padding:6px 8px;border-radius:8px;font-size:.812rem;line-height:1.35}.hchk.g{background:#e3f4e8;color:#14532d}.hchk.y{background:#fff4d6;color:#7a4d00}.hchk.r{background:#fde2e0;color:#8a1c14}.pin.cg{box-shadow:0 0 0 3px #22a05a,0 1px 4px rgba(0,0,0,.5)}.pin.cy{box-shadow:0 0 0 3px #f2b71b,0 1px 4px rgba(0,0,0,.5)}.pin.cr{box-shadow:0 0 0 3px #e0342a,0 1px 4px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -63,7 +68,7 @@ header h1 span{color:var(--route)}header h1 .logo{height:40px;width:auto;display
 .sp-load::after{content:'';position:absolute;inset:0;width:40%;background:#fff;border-radius:3px;animation:spl 1.1s ease-in-out infinite}@keyframes spl{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}</style>
 <script>(()=>{ const t0=Date.now(), sp=document.getElementById('splash'); const hide=()=>{ setTimeout(()=>{ sp.classList.add('out'); setTimeout(()=>sp.remove(),700); }, Math.max(0,1600-(Date.now()-t0))); };
   sp.onclick=()=>{ sp.classList.add('out'); setTimeout(()=>sp.remove(),700); }; if(document.readyState==='complete') hide(); else addEventListener('load',hide); setTimeout(hide,5000); })();</script>
-<script src="/intro.js?v=15"></script>
+<script src="/intro.js?v=19"></script>
 <div id="map"></div>
 
 <header>
@@ -78,15 +83,17 @@ header h1 span{color:var(--route)}header h1 .logo{height:40px;width:auto;display
 </form>
 
 <div id="tools" role="toolbar" aria-label="Verktyg" aria-orientation="vertical">
-  <button id="tDraw" title="Rita rutt" aria-label="Rita rutt" aria-pressed="false">Rutt</button>
-  <button id="tPark" title="Placera bilen" aria-label="Placera bilen" aria-pressed="false">Bil</button>
-  <button id="tNight" title="Placera nattläger" aria-label="Placera nattläger" aria-pressed="false">Läger</button>
-  <button id="tUndo" class="tv" title="Ångra senaste ändringen" aria-label="Ångra"><svg width="19" height="16" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L4 7l5 5"/><path d="M4 7h10a5.5 5.5 0 0 1 0 11h-4"/></svg><small>Ångra</small></button>
-  <button id="tLayer" title="Välj karta och vad som syns" aria-label="Karta: välj kartbild och vad som syns" aria-expanded="false">Karta</button>
-  <button id="tExp" title="Utforska paddelvatten per län" aria-label="Paddelvatten per län" aria-pressed="false">Län</button>
-  <button id="tMe" class="tv" title="Visa var jag är" aria-label="Visa var jag är"><span aria-hidden="true">📍</span><small>Jag</small></button>
-  <button id="tSim" class="tv" title="Spela upp turen på kartan" aria-label="Spela upp turen på kartan"><span aria-hidden="true">▶</span><small>Spela</small></button>
-  <button id="t3d" title="Se turen i 3D. Kräver internet" aria-label="Se turen i 3D. Kräver internet">3D</button>
+  <button id="tDraw" title="Rita rutt, lägg till läger och bil" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.2L16.8 4a2.2 2.2 0 0 1 3.2 3.2L8.7 18.5z"/><path d="M14.5 6.3l3.2 3.2"/></svg>Rita</button>
+  <button id="tUndo" title="Ångra senaste ändringen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H10"/></svg>Ångra</button>
+  <button id="tLayer" title="Välj karta och vad som syns" aria-label="Karta: välj kartbild och vad som syns" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l9 5-9 5-9-5z"/><path d="M3 13.5l9 5 9-5"/></svg>Karta</button>
+  <button id="tMe" title="Visa var jag är" aria-label="Jag: visa var jag är"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>Jag</button>
+  <button id="t3d" title="Se turen i 3D. Kräver internet" aria-label="3D: se turen i 3D. Kräver internet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/></svg>3D</button>
+</div>
+<div id="ritbar" role="toolbar" aria-label="Rita på kartan" hidden>
+  <button id="tRutt" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="5.5" r="2"/><path d="M7.5 18.5h6a3.2 3.2 0 0 0 0-6.5h-3a3.2 3.2 0 0 1 0-6.5h6"/></svg>Rutt</button>
+  <button id="tNight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 19.5L12 4.5l9.2 15z"/><path d="M12 11.5l-4.2 8M12 11.5l4.2 8"/></svg>Läger</button>
+  <button id="tPark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5v-4l2.3-5.2a1.6 1.6 0 0 1 1.5-1h9.4a1.6 1.6 0 0 1 1.5 1l2.3 5.2v4z"/><path d="M3.8 12.2h16.4M6 16.5v2.3M18 16.5v2.3"/></svg>Bil</button>
+  <button id="tKlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>Klar</button>
 </div>
 <div id="shared" hidden role="dialog" aria-label="Delad tur"><b>Du har öppnat en delad tur</b><span id="shName"></span><small>Tempo och avresedag följde med. Du ändrar i din egen kopia. <span id="shKept"></span></small><div class="bar"><button class="btn pink" id="shSave">Spara tur</button><button class="btn alt" id="shOk">Titta</button></div></div>
 <div id="layMenu" hidden role="dialog" aria-label="Kartlager">
@@ -99,27 +106,30 @@ header h1 span{color:var(--route)}header h1 .logo{height:40px;width:auto;display
   <button id="tHyra" class="row on"><span>🛶</span> Hyra kajak & SUP<small>tider och telefon</small></button>
   <button id="tHandla" class="row on"><span>🛒</span> Handla<small>mat och friluft</small></button>
   <button id="tParkera" class="row on"><span>🅿️</span> Parkering<small>grön ring: dygnspris</small></button>
+  <b>Utforska</b>
+  <button id="tExp" aria-pressed="false">Paddelvatten per län</button>
   <b>Hjälp</b>
   <button data-intro>▶ Så funkar det</button>
-  <button data-kallor>ⓘ Kartans källor</button>
+  <a class="omlank" href="/om.html">Om Flyt och nödläge</a>
+  <button data-kallor>Kartans källor</button>
 </div>
 <div id="expBar" hidden><b id="expT">Paddelvatten i Sverige</b><span id="expS">Tryck på ett län</span><button id="expBack" hidden>← Hela Sverige</button><button id="expX" aria-label="Stäng">×</button><div id="expList"></div></div>
 <div id="hint" role="status" aria-live="polite">Börja med Hitta vatten</div>
 <div id="kalla"><span id="kallaT"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></span><button type="button" data-kallor aria-haspopup="dialog">Källor</button></div>
 <div id="kallor" hidden role="dialog" aria-modal="true" aria-labelledby="kallorT"><div class="kIn"><h2 id="kallorT">Källor</h2><button type="button" id="kX" aria-label="Stäng">×</button><div id="kLista"></div></div></div>
-<div id="simbar" aria-hidden="true"><b id="simClock">Dag 1 · 09:00</b><span id="simKm">0 km</span></div>
+<div id="simbar"><div aria-hidden="true"><b id="simClock">Dag 1 · 09:00</b><span id="simKm">0 km</span></div><button id="tSim" type="button">Stoppa</button></div>
 
 <style>
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:1001;background:var(--land);color:var(--ink);border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.35);max-height:62vh;display:flex;flex-direction:column;transition:transform .25s;padding-bottom:env(safe-area-inset-bottom)}
-#search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:70px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:1rem;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:.938rem;cursor:pointer}#sres small{color:var(--mute);display:block}
+#search{position:fixed;z-index:1002;top:calc(env(safe-area-inset-top) + 62px);left:12px;right:80px;max-width:520px;display:flex;flex-wrap:wrap;gap:8px;background:var(--land);padding:10px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#search[hidden]{display:none}#sq{flex:1;min-width:0;font-size:1rem;padding:10px 12px;border:1px solid #c7cabd;border-radius:12px}#sres{width:100%}#sres button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 4px;font-size:.938rem;cursor:pointer}#sres small{color:var(--mute);display:block}
 #sheet.min{transform:translateY(calc(100% - var(--peek,100px)))}
 #sheet.drag{transition:none}#grab,#sum{touch-action:none;cursor:grab}
 @media(min-width:900px){
 #map,header,#tools,#layMenu{transition:right .25s ease}
-#tools{right:16px;top:calc(env(safe-area-inset-top) + 66px)}#layMenu{right:70px;top:66px;z-index:1300}
-body.side #map,body.side header{right:330px}body.side #tools{right:346px}body.side #layMenu{right:400px}body.side #hint{left:calc(50% - 165px)}
+#ritbar{bottom:34px}body.side #ritbar{left:calc(50% - 165px)}#tools{right:16px;top:calc(env(safe-area-inset-top) + 66px)}#layMenu{right:86px;top:66px;z-index:1300}
+body.side #map,body.side header{right:330px}body.side #tools{right:346px}body.side #layMenu{right:416px}body.side #hint{left:calc(50% - 165px)}
 #sheet{left:auto;right:0;top:0;bottom:0;width:330px;border-radius:0;max-height:none;overflow:auto;font-size:.844rem;box-shadow:-4px 0 18px rgba(0,0,0,.25);padding-top:env(safe-area-inset-top)}
-#sheet.min{transform:none;top:auto;bottom:16px;right:72px;width:300px;border-radius:16px;overflow:visible;box-shadow:0 4px 18px rgba(0,0,0,.35)}#sheet.min>*:not(#sum):not(#grab){display:none}
+#sheet.min{transform:none;top:auto;bottom:16px;right:88px;width:300px;border-radius:16px;overflow:visible;box-shadow:0 4px 18px rgba(0,0,0,.35)}#sheet.min>*:not(#sum):not(#grab){display:none}
 #sheet #grab{position:absolute;top:10px;right:10px;width:28px;height:28px;padding:0;border-radius:50%;background:#ecebe2;z-index:2}#sheet #grab::before{content:'›';width:auto;height:auto;background:none;font-size:1.25rem;font-weight:700;line-height:26px;color:#555}#sheet.min #grab::before{content:'‹'}
 #sheet #sum{cursor:pointer;padding:14px 44px 8px 14px;gap:14px}#sheet #sum b{font-size:1.25rem}#sheet nav button{padding:8px 5px;font-size:.812rem}#sheet .pane{padding-left:14px;padding-right:14px}}
 #grab{border:0;background:none;padding:12px 0 7px;cursor:pointer;width:100%}#grab:focus-visible,nav button:focus-visible{outline:3px solid var(--route);outline-offset:-3px}
@@ -185,6 +195,7 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
       </label>
       <label class="f">Figurerna i 3D (du först)<select id="fig"><option value="kt" selected>Kille och tjej</option><option value="tk">Tjej och kille</option><option value="tt">Två tjejer</option><option value="kk">Två killar</option></select></label>
       <label class="f">Flytväst på figurerna i 3D<select id="vast"><option value="0" selected>Nej</option><option value="1">Ja</option></select></label>
+      <label class="f">Grafik i 3D<select id="g3d"><option value="auto" selected>Automatisk</option><option value="latt">Lätt, sparar batteri</option><option value="full">Finaste</option></select></label>
       <label class="f">Tempo i lugnt vatten, km/h<input id="speed" type="number" step="0.1" min="1" max="12" value="5.5"></label>
       <label class="f">Ström i älven, km/h<input id="current" type="number" step="0.1" min="-6" max="8" value="0"></label>
       <p class="note">Plus = ni paddlar medströms, minus = motströms. Sjöar 0. Klarälven flyter ofta runt 1–2 km/h på sommaren, men det varierar med vattenföringen.</p>
@@ -213,26 +224,32 @@ label.f input[type=number],label.f input[type=text],label.f input[type=date],lab
       </div>
       <h3>Sparade turer</h3>
       <div id="trips"></div>
+      <h3>Säkerhetskopia</h3>
+      <p class="note" id="kopiaT" style="margin-top:0"></p>
+      <div class="bar"><button class="btn alt" id="kopiaUt">Spara kopia</button><button class="btn alt" id="kopiaIn">Läs in kopia</button><input type="file" id="kopiaFil" accept=".json,application/json" hidden></div>
       <div id="foreTips" class="foreL"></div>
       <p class="note">GPX-filen kan du öppna i Google Earth (Arkiv → Importera) eller i en GPS-klocka.</p>
-      <div class="bar"><button class="btn alt" data-intro>▶ Så funkar det</button></div>
+      <div class="bar"><button class="btn alt" data-intro>▶ Så funkar det</button><a class="btn alt" style="text-decoration:none" href="/om.html">Om Flyt</a></div>
     </div>
   </div>
 </section>
 
-<script src="/filer.js?v=15"></script>
-<script src="/lib/leaflet.js?v=15"></script>
-<script src="/gemensam.js?v=15"></script>
-<script src="/vader.js?v=15"></script>
-<script src="/sol.js?v=15"></script>
-<script src="/hinder.js?v=15"></script>
-<script src="/vattna.js?v=15"></script>
-<script src="/turer.js?v=15"></script>
-<script src="/meny.js?v=15"></script>
-<script src="/service.js?v=15"></script>
+<script src="/filer.js?v=19"></script>
+<script src="/lib/leaflet.js?v=19"></script>
+<script src="/gemensam.js?v=19"></script>
+<script src="/vader.js?v=19"></script>
+<script src="/sol.js?v=19"></script>
+<script src="/hinder.js?v=19"></script>
+<script src="/vattna.js?v=19"></script>
+<script src="/turer.js?v=19"></script>
+<script src="/meny.js?v=19"></script>
+<script src="/service.js?v=19"></script>
+<script src="/kallor.js?v=19"></script>
+<script src="/koll.js?v=19"></script>
+<script src="/kopia.js?v=19"></script>
 <script>
 // Kom någon fil inte fram (dåligt nät, eller precis när en ny version läggs ut)? Ladda om några gånger i stället för att visa en halv app.
-if(!['L','FLYT_FILER','Flyt','Vader','Sol','Hinder','Vattna','TURER','flytMeny','foreTuren'].every(k=>window[k])){ window.HALV=1; let n=9; try{ n=+sessionStorage.getItem('flyt.omstart')||0; sessionStorage.setItem('flyt.omstart',n+1); }catch(e){}
+if(!['L','FLYT_FILER','Flyt','Vader','Sol','Hinder','Vattna','TURER','flytMeny','foreTuren','KALLOR','kollen','Kopia'].every(k=>window[k])){ window.HALV=1; let n=9; try{ n=+sessionStorage.getItem('flyt.omstart')||0; sessionStorage.setItem('flyt.omstart',n+1); }catch(e){}
   if(n<5) setTimeout(()=>location.reload(),1000+n*2500); else document.getElementById('days').innerHTML='<p class="empty">Appen kunde inte laddas helt. Kolla nätet och ladda om sidan.</p>'; }
 else try{ sessionStorage.removeItem('flyt.omstart'); }catch(e){}
 </script>
@@ -381,12 +398,13 @@ const store = {
 const snap = () => { undo.push(JSON.stringify(S)); if(undo.length>100) undo.shift(); };
 // Innan en annan tur tar över: lägg undan den egna om den inte redan finns sparad. De tre senaste som lagts undan så ligger kvar.
 function laggUndan(nasta,own=S){ if(!own||!own.pts||own.pts.length<2) return ''; const j=x=>JSON.stringify([x.pts,x.nights||[],x.park||null]); if(nasta&&JSON.stringify(own.pts)===JSON.stringify(nasta)) return '';
-  let T=store.get(); const same=T.find(x=>j(x)===j(own)); if(same) return same.name; if(own.tips&&!(own.nights||[]).length){ const t=(window.TURER||[]).find(x=>x.id===own.tips); if(t&&own.orord===JSON.stringify(own.pts).length) return ''; }
+  let T=store.get(); const same=T.find(x=>j(x)===j(own)); if(same) return same.name; if(own.tips&&(own.nights||[]).length===(own.orordN||0)){ const t=(window.TURER||[]).find(x=>x.id===own.tips); if(t&&own.orord===JSON.stringify(own.pts).length) return ''; }
   const c=JSON.parse(JSON.stringify(own)); c.id=Date.now()-1; c.auto=1; c.name=(c.name||'Ny tur').replace(/ \(osparad\)$/,'')+' (osparad)'; T.unshift(c); let n=0; T=T.filter(x=>!x.auto||++n<=3); store.set(T); tripsList(); return c.name; }
 
 // --- Geo ---
 const { hav, cum, at, fmtH } = Flyt, nearestKm=(P,C,p)=>Flyt.narmast(P,C,p);
 
+const START_VAL=`<div class="startval"><button data-hitta>Välj en färdig tur<small>${(window.TURER||[]).length} turer med rutt, längd och tips</small></button><button data-sokvatten>Sök ett vatten<small>Skriv namnet på en sjö, en å eller en plats vid kusten</small></button><button data-rita>Rita egen rutt<small>Tryck längs vattnet på kartan, ett tryck blir en punkt</small></button></div>`;
 const hm = x => { x=((x%24)+24)%24; let H=Math.floor(x), M=Math.round((x-H)*60); if(M===60){H=(H+1)%24;M=0;} return String(H).padStart(2,'0')+':'+String(M).padStart(2,'0'); };
 const fmtKm = k => (k<10? k.toFixed(1): Math.round(k)).toString().replace('.',',')+' km';
 const ll = p => p[0].toFixed(5)+','+p[1].toFixed(5);
@@ -415,8 +433,10 @@ function draw(){
     L.polyline(P,{color:'#fff',weight:7,opacity:.8}).addTo(gRoute);
     line = L.polyline(P,{color:'#d6127e',weight:4}).addTo(gRoute);
   }
+  // punkterna längs linjen visas när man ritar. På en lång rutt bara de som syns på skärmen, annars blir det hundratals.
+  const rit=mode!=='look', ruta=P.length>120?(map.getZoom()>=12?map.getBounds().pad(.1):null):undefined;
   P.forEach((p,i)=>{
-    const first=i===0,last=i===P.length-1&&P.length>1;
+    const first=i===0,last=i===P.length-1&&P.length>1; if(!first&&!last&&(ruta===undefined?!rit&&P.length>30:!rit||!ruta||!ruta.contains(p))) return;
     const m=L.marker(p,{draggable:true,title:first?'Start':last?'Mål':'Punkt '+(i+1),keyboard:first||last,icon:first?icon('st','S'):last?icon('en','M'):icon('vx','',14)}).addTo(gMarks);
     m.on('dragstart',snap).on('dragend',e=>{const q=e.target.getLatLng();S.pts[i]=[q.lat,q.lng];update();});
     m.on('click',()=>{ if(mode==='draw'){snap();S.pts.splice(i,1);update();} });
@@ -448,6 +468,7 @@ function draw(){
   return {P,C,tot,k,dayKm,days};
 }
 
+map.on('moveend',()=>{ if(mode!=='look'&&S.pts.length>120&&!map._popup?.isOpen()) draw(); });
 // plats för knapparna och panelen så att hela rutten syns
 const FITP=()=>innerWidth<900?{paddingTopLeft:[40,110],paddingBottomRight:[70,130]}:{paddingTopLeft:[60,90],paddingBottomRight:[90,90]};
 let STAGES=[]; const stageOf=km=>{ for(let i=0;i<STAGES.length;i++) if(km<=STAGES[i][1]+1e-6) return i; return Math.max(0,STAGES.length-1); };
@@ -458,10 +479,10 @@ function panels({P,C,tot,k,dayKm,days}){
 
   // Etapper
   if(P.length<2){
-    $('days').innerHTML = `<p class="empty" style="padding-bottom:8px">Välj en färdig tur eller ett vatten under Hitta vatten. Eller rita själva: zooma in och tryck längs vattnet där ni vill paddla. Varje tryck blir en punkt. Dra i en punkt för att flytta den, tryck på den för att ta bort den.</p><div class="valk"><button class="btn pink" data-hitta>Hitta vatten</button><button class="btn alt" data-rita>Rita egen rutt</button></div>`;
+    $('days').innerHTML = `<p class="empty" style="padding-bottom:4px">Hur vill ni börja?</p>${START_VAL}`;
   } else {
     const date = k.date ? new Date(k.date+'T12:00') : null, tim=(t,kvall)=>{ const h=Sol.timme(t); return kvall&&h<12?h+24:h; };
-    let h=tipsRuta(P[0])+landTxt()+hinTxt();
+    let h=tipsRuta(P[0])+'<section id="koll" aria-label="Före avfärd"></section>';
     if(!k.fram) h+=`<span class="hchk r">🔴 Ni kommer knappt framåt. Strömmen (${String(k.cur).replace('.',',')} km/h) är lika stark som er fart. Vänd rutten, välj ett annat vatten eller ändra strömmen under Tempo.</span>`;
     if(days>=Flyt.MAXDAGAR) h+=`<span class="hchk">Turen är delad i ${Flyt.MAXDAGAR} dagar, som är det mesta appen räknar med.</span>`;
     if(S.nights.length) h+=`<p class="note" style="margin-top:8px">Etapperna slutar vid era nattläger. Flytta ett läger för att ändra dagarna.</p>`;
@@ -474,22 +495,22 @@ function panels({P,C,tot,k,dayKm,days}){
       const sol=Sol.times(new Date((date||new Date()).getTime()+d*864e5),end[0],end[1]); let ljus=sol.midnightSun?'<small>☀ Midnattssol</small>':sol.polarNight?'<small style="color:#c2410c;font-weight:700">🌑 Solen går inte upp den här dagen. Ta med pannlampa.</small>':sol.set?`<small>🌇 Solen går ner ${Sol.hm(sol.set)} i ${Sol.compassLong(sol.setBearing)} · upp ${sol.rise?Sol.hm(sol.rise):'–'}</small>`:'';
       if(sol.rise&&leave<tim(sol.rise)-.5) ljus+=`<small style="color:#c2410c;font-weight:700">🌑 Mörkt vid start. Solen går upp ${Sol.hm(sol.rise)}.</small>`;
       if(sol.set&&fin>tim(sol.set,1)+.25) ljus+=`<small style="color:#c2410c;font-weight:700">🌑 Ni hinner inte fram före mörkret. Starta tidigare eller korta etappen.</small>`;
-      h+=`<div class="day"><i>${d+1}</i><div><b>${fmtKm(len)}</b> <small>${dl}${when}</small><small>${fmtH(t)} paddling${pa>.02?' + '+fmtH(pa)+' pauser':''}${leave<5?'. Tidig start, överväg att dela etappen':''}${lang?` <b style="color:#c2410c">Längre än er vanliga dag (${fmtKm(dayKm)}), lägg gärna ett läger till</b>`:''}</small><div class="meter" style="width:${Math.min(100,Math.max(6,len/dayKm*100))}%${lang?';background:#e8833a':''}"></div>${hin.map(x=>x.kind==='drop'?`<small style="color:#8a4b00">Höjdskillnad vid ${fmtKm(x.km)}, kolla platsen</small>`:x.nara?`<small style="color:#8a4b00">${esc(x.label)} ${Math.round(x.off*100)*10} m från linjen vid ${fmtKm(x.km)}</small>`:`<small style="color:#c81e1e;font-weight:700">Bär runt vid ${fmtKm(x.km)}: ${esc(x.label)}</small>`).join('')}${lag>=0?(()=>{ const off=nearestKm(P,C,S.nights[lag]).off; return `<small>Ert nattläger ${lag+1}${off>.3?', '+fmtKm(off)+' från rutten':''}</small>`; })():''}${ljus}</div><div class="links"><a href="${gearth(end)}" target="_blank" rel="noopener" aria-label="Visa slutet på dag ${d+1} i Google Earth">Earth</a></div></div>`;
+      h+=`<div class="day"><i>${d+1}</i><div><b>${fmtKm(len)}</b> <small>${dl}${when}</small><small>${fmtH(t)} paddling${pa>.02?' + '+fmtH(pa)+' pauser':''}${leave<5?'. Tidig start, överväg att dela etappen':''}${lang?` <b style="color:#c2410c">Längre än er vanliga dag (${fmtKm(dayKm)}), lägg gärna ett läger till</b>`:''}</small><div class="meter" style="width:${Math.min(100,Math.max(6,len/dayKm*100))}%${lang?';background:#e8833a':''}"></div>${hin.map(x=>x.kind==='drop'?`<small style="color:#8a4b00">Höjdskillnad vid ${fmtKm(x.km)}, kolla platsen</small>`:x.nara?`<small style="color:#8a4b00">${esc(x.label)} ${Math.round(x.off*100)*10} m från linjen vid ${fmtKm(x.km)}</small>`:`<small style="color:#c81e1e;font-weight:700">Bär runt vid ${fmtKm(x.km)}: ${esc(x.label)}</small>`).join('')}${lag>=0?(()=>{ const off=nearestKm(P,C,S.nights[lag]).off; return `<small>Ert nattläger ${lag+1}${off>.3?', '+fmtKm(off)+' från rutten':''}</small>`; })():''}${wxRad(d)}${ljus}</div><div class="links"><a href="${gearth(end)}" target="_blank" rel="noopener" aria-label="Visa slutet på dag ${d+1} i Google Earth">Earth</a></div></div>`;
     }
     const off=offLage();
-    h+=`<div class="bar"><button class="btn" id="offSave">${offBusy?'📥 Sparar…':off==='hel'?'✅ Sparad offline. Spara igen':off?'⚠️ Delvis sparad. Försök igen':'📥 Spara turen offline'}</button><button class="btn alt" data-share>🔗 Dela turen</button><button class="btn alt" id="clr">Rensa rutten</button></div><p class="note" id="offInfo">${off==='del'?'Allt gick inte att spara förra gången. ':''}Sparar kartan runt rutten, skyddad natur, hinder och appen i telefonen så att den fungerar utan täckning. Välj sedan <b>Karta → Offlinekarta</b> ute på sjön.</p><p class="note">${S.nights.length?'Utan nattläger delas etapperna':'Etapperna bygger'} på ${fmtH(k.hours)} paddling per dag i ${String(k.eff.toFixed(1)).replace('.',',')} km/h. Räkna med marginal för blåst.${days>1&&!S.nights.length?' Tryck på de streckade ringarna på kartan för att kolla platsen i Google Earth.':''}</p>`;
-    $('days').innerHTML = h; if(typeof showSkW==='function') try{ showSkW(); }catch(e){ tyst(e); }
+    h+=`<div class="bar"><button class="btn" id="offSave">${offBusy?'📥 Sparar…':off==='hel'?'✅ Sparad offline. Spara igen':off?'⚠️ Delvis sparad. Försök igen':'📥 Spara turen offline'}</button><button class="btn alt" data-share>🔗 Dela turen</button><button class="btn alt" data-spela>▶ Spela upp</button><button class="btn alt" id="clr">Rensa rutten</button></div><p class="note" id="offInfo">${off==='del'?'Allt gick inte att spara förra gången. ':''}Sparar kartan runt rutten, skyddad natur, hinder och appen i telefonen så att den fungerar utan täckning. Välj sedan <b>Karta → Offlinekarta</b> ute på sjön.</p><p class="note">${S.nights.length?'Utan nattläger delas etapperna':'Etapperna bygger'} på ${fmtH(k.hours)} paddling per dag i ${String(k.eff.toFixed(1)).replace('.',',')} km/h. Räkna med marginal för blåst.${days>1&&!S.nights.length?' Tryck på de streckade ringarna på kartan för att kolla platsen i Google Earth.':''}</p>`;
+    $('days').innerHTML = h; if(KOLL) KOLL.rita();
   }
 
   // Bilen
-  if(P.length<2){ $('car').innerHTML = `<p class="empty">Rita rutten först, och placera bilen med knappen Bil.</p>`; }
+  if(P.length<2){ $('car').innerHTML = `<p class="empty">Rita rutten först, och placera bilen med Rita och Bil.</p>`; }
   else {
     const s=P[0], e=P[P.length-1], loop=hav(s,e)<1;
     const park=S.park||s, back=hav(e,park), road=back*1.35;
     let h = `<a class="btn" style="display:block;text-align:center;margin:0 0 12px;text-decoration:none" href="${gnav(park)}" target="_blank" rel="noopener">🚗 Kör till ${S.park?'parkeringen':'starten'} med Google Maps</a>`;
     h += `<div class="row"><div><b>Start</b><small>${ll(s)}</small></div><div class="links"><a href="${gmaps(s)}" target="_blank" rel="noopener">Maps</a><a href="${gearth(s)}" target="_blank" rel="noopener">Earth</a></div></div>`;
     h+= `<div class="row"><div><b>Mål</b><small>${ll(e)}</small></div><div class="links"><a href="${gmaps(e)}" target="_blank" rel="noopener">Maps</a><a href="${gearth(e)}" target="_blank" rel="noopener">Earth</a></div></div>`;
-    if(!S.park) h+=`<p class="note">Bilen antas stå vid starten. Tryck Bil och sedan på kartan för att placera den någon annanstans.</p>`;
+    if(!S.park) h+=`<p class="note">Bilen antas stå vid starten. Tryck Rita, Bil och sedan på kartan för att placera den någon annanstans.</p>`;
     if(loop && hav(e,park)<1){ h+=`<h3>Rundtur</h3><p>Ni slutar där ni började – bilen står och väntar.</p>`; }
     else {
       h+=`<h3>Tillbaka till bilen: ${fmtKm(back)} fågelvägen, ca ${fmtKm(road)} på väg</h3>`;
@@ -502,7 +523,7 @@ function panels({P,C,tot,k,dayKm,days}){
   }
 }
 
-let FORE=null; function update(){ const r=draw(); panels(r); lastR=r; if(FORE&&FORE.vidAndring) FORE.vidAndring(); clearTimeout(campT); campT=setTimeout(()=>loadCamps().catch(tyst),1100); clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(tyst),500); clearTimeout(window.__skT); window.__skT=setTimeout(()=>skyddRoute(r).catch(tyst),900); clearTimeout(hinT); hinT=setTimeout(loadHin,1200); clearTimeout(landT); landT=setTimeout(()=>landCheck().catch(tyst),600); if($('pWx').classList.contains('on')) wxSoon(); if($('pPoi').classList.contains('on')) { clearTimeout(poiT); poiT=setTimeout(loadPoi,700); } store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
+let FORE=null, KOLL=null; function update(){ const r=draw(); lastR=r; panels(r); if(FORE&&FORE.vidAndring) FORE.vidAndring(); clearTimeout(campT); campT=setTimeout(()=>loadCamps().catch(tyst),1100); clearTimeout(skT); skT=setTimeout(()=>drawSkydd().catch(tyst),500); clearTimeout(window.__skT); window.__skT=setTimeout(()=>skyddRoute(r).catch(tyst),900); clearTimeout(hinT); hinT=setTimeout(loadHin,1200); clearTimeout(landT); landT=setTimeout(()=>landCheck().catch(tyst),600); if($('pWx').classList.contains('on')) wxSoon(); if($('pPoi').classList.contains('on')) { clearTimeout(poiT); poiT=setTimeout(loadPoi,700); } $('tUndo').hidden=!undo.length; if(KOLL) KOLL.las(); store.cur(S); try{localStorage.setItem('paddla.cfg',JSON.stringify(cfg()))}catch(e){} }
 
 // --- Väder ---
 let lastR=null, wxKey='', wxT, poiT;
@@ -543,19 +564,22 @@ function taltTxt(p){ const t=Flyt.talt(p); if(!t) return ''; return (t.land==='S
 function tipsRuta(p){ const t=S.tips&&(window.TURER||[]).find(x=>x.id===S.tips), r=Flyt.talt(p), ut=r&&r.land!=='Sverige'?`<p><b style="display:inline;font-size:inherit">Tält i ${esc(r.land)}:</b> ${r.txt}</p>`:''; if(!t) return ut?`<div class="tipsbox">${ut}</div>`:'';
   return `<div class="tipsbox"><b>Att tänka på</b>${t.obs?`<p>${esc(t.obs)}</p>`:''}${ut}${t.w?`<div class="links"><a href="${esc(t.w)}" target="_blank" rel="noopener">Läs mer om turen</a></div>`:''}${!t.obs&&!ut&&!t.w?'<p>Kolla väder och vind innan ni åker.</p>':''}</div>`; }
 const wxSoon=()=>{ clearTimeout(wxT); wxT=setTimeout(loadWx,500); };
+// Vädret hämtas en gång per rutt, datum och farkost, och visas både i kollen, vid varje dag och under Väder
+let WXD=null, wxPag=null; const wxNyckel=()=>{ const r=lastR; if(!r||S.pts.length<2) return ''; const k=cfg(), days=Math.max(1,Math.min(Vader.MAXD,r.days)), pts=STAGES.slice(0,days).map(([a,b])=>at(r.P,r.C,(a+b)/2)); return [pts.map(p=>p[0].toFixed(1)+p[1].toFixed(1)).join(),k.date,days,k.craft,k.start,k.arrive,k.hours,k.extra,k.eff,STAGES.map(x=>x[1].toFixed(0)).join()].join('|'); };
+async function hamtaWx(){ const key=wxNyckel(); if(!key) return null; if(WXD&&WXD.key===key&&!WXD.fel) return WXD; if(wxPag&&wxPag.key===key) return wxPag.pr;
+  const r=lastR, k=cfg(), days=Math.max(1,Math.min(Vader.MAXD,r.days)), start=k.date?new Date(k.date+'T12:00'):new Date(), pts=STAGES.slice(0,days).map(([a,b])=>at(r.P,r.C,(a+b)/2)), ST=STAGES.map(x=>x.slice());   // mitt på varje dagsetapp
+  const pr=(async()=>{ let ut; try{ const W=await Vader.get(pts,start,days), dagar=[]; for(let i=0;i<days;i++){ const t=(ST[i][1]-ST[i][0])/k.eff, ute=t+Flyt.paus(t,k.hours,k.extra), st=k.arrive!=null?Math.max(0,k.arrive-ute):k.start; dagar.push({i,d:Vader.day(W,i,st,ute,k.craft)}); } ut={key,W,dagar,days,start}; }catch(e){ tyst(e); ut={key,fel:1}; }
+    if(wxPag&&wxPag.key===key) wxPag=null; if(key===wxNyckel()){ WXD=ut; if(lastR) panels(lastR); } return ut; })(); wxPag={key,pr}; return pr; }
+const wxNu=()=>WXD&&WXD.key===wxNyckel()?WXD:null;
+// en kort rad vid varje dag
+function wxRad(d){ const W=wxNu(), x=W&&!W.fel&&W.dagar[d]&&W.dagar[d].d; if(!x) return ''; const s=x.s, G=Vader.VIND[cfg().craft], n=W.W.kind==='normal', hard=!n&&(s.wmax>=G.stanna||s.gmax>=G.by), ask=!n&&x.advice.some(a=>/åska/.test(a)); return `<small${hard||ask?' style="color:#b3261e;font-weight:700"':''}>${n?'Brukar vara':s.rain>=1?'🌧':s.cloud>65?'☁️':s.cloud>25?'⛅':'☀️'} ${Math.round(s.tmin)}–${Math.round(s.tmax)}°, vind ${Vader.r1(s.wmax)} m/s ${s.dir}${hard?'. För hårt, ligg kvar':''}${ask?'. Risk för åska':''}</small>`; }
 async function loadWx(){
   const r=lastR; if(!r||S.pts.length<2){ $('wx').innerHTML='<p class="empty">Rita en rutt först.</p>'; return; }
-  const k=cfg(), days=Math.max(1,Math.min(Vader.MAXD,r.days)), start = k.date ? new Date(k.date+'T12:00') : new Date();
-  const pts=STAGES.slice(0,days).map(([a,b])=>at(r.P,r.C,(a+b)/2));   // mitt på varje dagsetapp
-  const key=[pts.map(p=>p[0].toFixed(1)+p[1].toFixed(1)).join(),k.date,days,k.craft,k.start,k.hours,k.extra,STAGES.map(x=>x[1].toFixed(0)).join()].join('|');
-  if(key===wxKey) return; wxKey=key;
-  $('wx').innerHTML='<p class="empty">Hämtar väder…</p>';
-  try{
-    const W=await Vader.get(pts,start,days); if(key!==wxKey) return;
+  const k=cfg(), key=wxNyckel(); if(key===wxKey) return; wxKey=key; $('wx').innerHTML='<p class="empty">Hämtar väder…</p>';
+  const X=await hamtaWx(); if(key!==wxKey) return; if(!X||X.fel){ wxKey=''; $('wx').innerHTML='<p class="empty">Kunde inte hämta väder just nu. Försök igen om en stund.</p>'; return; }
+  const {W,days,start}=X, r1=Vader.r1, nm=W.kind==='normal';
     let h=`<p class="note" style="margin-top:6px">${Vader.label(W)} för ${Flyt.antal(days,'dag','dagar')} från ${start.toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'long'})}${days>1?', där varje etapp går':''}.${k.date?'':' Välj avresedag med den rosa knappen uppe till vänster.'}</p>`;
-    for(let i=0;i<days;i++){
-      const len=STAGES[i][1]-STAGES[i][0], t=len/k.eff, ute=t+Flyt.paus(t,k.hours,k.extra), st=k.arrive!=null?Math.max(0,k.arrive-ute):k.start, d=Vader.day(W,i,st,ute,k.craft); if(!d) continue; const s=d.s, r1=Vader.r1;
-      const dl=new Date(start.getTime()+i*864e5).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'short'}), nm=W.kind==='normal';
+    for(const {i,d} of X.dagar){ if(!d) continue; const s=d.s, dl=new Date(start.getTime()+i*864e5).toLocaleDateString('sv-SE',{weekday:'short',day:'numeric',month:'short'});
       h+=`<h3>Dag ${i+1} · ${dl}</h3><div class="row" style="display:block"><b>${Math.round(s.tmin)}–${Math.round(s.tmax)}°</b> · ${nm?'vind i snitt':'vind'} ${r1(s.wmax)} m/s ${s.dir}${nm?'':` (byar ${r1(s.gmax)})`} · regn ${r1(s.rain)} mm${s.nightMin!==null?` · natt ${Math.round(s.nightMin)}°`:''}
         <small style="margin-top:6px;color:${d.farligt?'#b3261e;font-weight:700':'var(--ink)'}">${d.advice.map(esc).join('<br>')}</small>
         <small style="margin-top:6px">Kläder: ${d.clothes.map(esc).join(' · ')}</small></div>`;
@@ -563,7 +587,6 @@ async function loadWx(){
     if(r.days>days) h+=`<p class="note">Vädret visas för de första ${days} dagarna.</p>`;
     h+=`<p class="note">Vindgränserna är satta för en van motionär i ${{sup:'SUP',kanot:'kanot',kajak:'kajak'}[k.craft]}: försiktigt från ${Vader.VIND[k.craft].se} m/s, ligg kvar från ${Vader.VIND[k.craft].stanna} m/s. Är ni ovana, välj lugnare väder än så.</p><p class="note">Väder: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`;
     $('wx').innerHTML=h;
-  }catch(e){ tyst(e); wxKey=''; $('wx').innerHTML='<p class="empty">Kunde inte hämta väder just nu. Försök igen om en stund.</p>'; }
 }
 
 // --- Stopp längs vägen (OpenStreetMap) ---
@@ -615,34 +638,39 @@ map.createPane('land'); map.getPane('land').style.zIndex=420; map.getPane('land'
 let LAND=null, landKey='', landT; const gLand=L.layerGroup().addTo(map), waterTiles=new Map();
 function waterTile(x,y){ const k=x+'/'+y; if(waterTiles.has(k)) return waterTiles.get(k);
   const pr=(async()=>{ await ensureVT(); const r=await fetch(TILEURL.replace('{z}',14).replace('{x}',x).replace('{y}',y)); if(!r.ok) throw 0; const vl=new VT.VectorTile(new VT.Pbf(await r.arrayBuffer())).layers, polys=[], lines=[], sma=[];
-    const Lw=vl.water; if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3||/pool/.test(f.properties.class||'')) continue; polys.push(f.loadGeometry().map(g=>g.map(q=>[q.x/Lw.extent,q.y/Lw.extent]))); }
+    const Lw=vl.water; if(Lw) for(let i=0;i<Lw.length;i++){ const f=Lw.feature(i); if(f.type!==3||/pool/.test(f.properties.class||'')) continue; const g=f.loadGeometry().map(g=>g.map(q=>[q.x/Lw.extent,q.y/Lw.extent])); g.hav=/ocean/.test(f.properties.class||''); polys.push(g); }
     const Lr=vl.waterway; if(Lr) for(let i=0;i<Lr.length;i++){ const f=Lr.feature(i); if(f.type!==2||/ditch|drain/.test(f.properties.class||'')||f.properties.brunnel==='tunnel') continue; for(const g of f.loadGeometry()){ lines.push(g.map(q=>[q.x/Lr.extent,q.y/Lr.extent])); sma.push(/stream/.test(f.properties.class||'')); } }
     return {polys,lines,sma}; })().catch(()=>{ waterTiles.delete(k); return null; });
   waterTiles.set(k,pr); return pr; }
-function onWater(t,u,v,tol){ for(const p of t.polys){ let c=false; for(const r of p) if(skInRing(r,u,v)) c=!c; if(c) return true; }
+function onWater(t,u,v,tol){ for(const p of t.polys){ let c=false; for(const r of p) if(skInRing(r,u,v)) c=!c; if(c) return p.hav?2:1; }
   for(const g of t.lines) for(let i=1;i<g.length;i++){ const [ax,ay]=g[i-1],[bx,by]=g[i], dx=bx-ax, dy=by-ay, q=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy||1))); if(Math.hypot(u-ax-q*dx,v-ay-q*dy)<tol) return true; }
   return false; }
+// jämför en linje med vattnet: runs = bitar över land i km, miss = andel som inte gick att läsa, hav = går mest till havs
+async function landkoll(P){ const C=cum(P), tot=C[C.length-1], n=Math.max(2,Math.ceil(tot/.015)), pts=[], ks=new Set(); for(let i=0;i<=n;i++){ const km=tot*i/n, q=at(P,C,km), X=t14x(q[1]), Y=t14y(q[0]), x=Math.floor(X), y=Math.floor(Y); pts.push({km,x,y,u:X-x,v:Y-y,la:q[0]}); ks.add(x+'/'+y); }
+  const T=new Map(), list=[...ks]; for(let i=0;i<list.length;i+=8) await Promise.all(list.slice(i,i+8).map(async k=>T.set(k,await waterTile(...k.split('/').map(Number)))));
+  let miss=0, hav=0; const runs=[]; let a=null, last=0;
+  for(const p of pts){ const t=T.get(p.x+'/'+p.y); if(!t) miss++; const tol=30/(40075016*Math.cos(p.la*Math.PI/180)/16384), w=t&&onWater(t,p.u,p.v,tol), dry=!!t&&!w; if(w===2) hav++; if(dry){ if(a===null) a=p.km; last=p.km; } else if(a!==null){ runs.push([a,last]); a=null; } }
+  if(a!==null) runs.push([a,last]);
+  // små avvikelser i strandlinjen, och den korta biten upp på land vid start och mål, räknas inte
+  return {runs:runs.filter(([f,t])=>{ const len=t-f; return len>=.05 && !((f<.02||t>tot-.02)&&len<.15); }), miss:miss/pts.length, hav:hav>pts.length*.5}; }
 async function landCheck(){ const key=JSON.stringify(S.pts); if(key===landKey) return; landKey=key; const P=S.pts;
   if(P.length<2){ LAND=null; gLand.clearLayers(); return; }
   const C=cum(P), tot=C[C.length-1]; if(tot>400){ LAND=null; gLand.clearLayers(); return; }
-  const n=Math.max(2,Math.ceil(tot/.015)), pts=[], ks=new Set(); for(let i=0;i<=n;i++){ const km=tot*i/n, q=at(P,C,km), X=t14x(q[1]), Y=t14y(q[0]), x=Math.floor(X), y=Math.floor(Y); pts.push({km,x,y,u:X-x,v:Y-y,la:q[0]}); ks.add(x+'/'+y); }
-  const T=new Map(), list=[...ks]; for(let i=0;i<list.length;i+=8) await Promise.all(list.slice(i,i+8).map(async k=>T.set(k,await waterTile(...k.split('/').map(Number)))));
-  if(key!==landKey) return; let miss=0; const runs=[]; let a=null, last=0;
-  for(const p of pts){ const t=T.get(p.x+'/'+p.y); if(!t) miss++; const tol=30/(40075016*Math.cos(p.la*Math.PI/180)/16384), dry=!!t&&!onWater(t,p.u,p.v,tol); if(dry){ if(a===null) a=p.km; last=p.km; } else if(a!==null){ runs.push([a,last]); a=null; } }
-  if(a!==null) runs.push([a,last]);
-  // små avvikelser i strandlinjen, och den korta biten upp på land vid start och mål, räknas inte
-  LAND={runs:runs.filter(([f,t])=>{ const len=t-f; return len>=.05 && !((f<.02||t>tot-.02)&&len<.15); }), miss:miss/pts.length};
+  const L2=await landkoll(P); if(key!==landKey) return; LAND=L2;
   if(LAND.miss>.02) setTimeout(()=>{ if(landKey===key) landKey=''; },15000);
   gLand.clearLayers(); for(const [f,t] of LAND.runs){ const q=[at(P,C,f)]; C.forEach((c,i)=>{ if(c>f&&c<t) q.push(P[i]); }); q.push(at(P,C,t));
     L.polyline(q,{color:'#111',weight:8,opacity:.9,interactive:false,pane:'land',renderer:landR}).addTo(gLand); L.polyline(q,{color:'#ffd21f',weight:5,dashArray:'9 8',lineCap:'butt',interactive:false,pane:'land',renderer:landR}).addTo(gLand); }
-  if(lastR) panels(lastR); }
+  if(lastR) panels(lastR); if(KOLL) KOLL.las(); }
 // områden som en uträknad linje ska gå runt: fågel- och sälskydd med tillträdesförbud, oavsett datum
 async function undvik(w,s,e,n){ const ut=new Map(); for(let x=Math.floor(w/.25);x<=Math.floor(e/.25);x++) for(let y=Math.floor(s/.15);y<=Math.floor(n/.15);y++) for(const o of await Flyt.skyddArea((y+.5)*.15,(x+.5)*.25)) if(Flyt.djur(o)&&(Flyt.forbud(o).length||o.okand)) ut.set(o.id,o.g); return [...ut.values()]; }
 let vattnar=false;
 async function vattnaRutten(P){ if(vattnar) return false; vattnar=true; flash('Letar väg genom vattnet…'); try{ const R=await Vattna.vattna(P||S.pts,waterTile,undvik); if(!P) snap(); S.pts=R.pts; update(); flash(R.ok?'Klart. Linjen följer vattnet. Tryck Ångra om ni vill ha den gamla':'En del av rutten saknar vattenväg och är kvar som den var'); return R.ok; }catch(e){ flash('Kunde inte läsa vattnet just nu. Försök igen'); return false; } finally{ vattnar=false; } }
 document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-vattna]')) vattnaRutten(); });
+// en färdig flerdagsled som ingen har ändrat: bitarna över land är ledens bärsträckor
+function arLed(){ const t=S.tips&&(window.TURER||[]).find(x=>x.id===S.tips); return !!(t&&t.led&&S.orord===JSON.stringify(S.pts).length); }
 function landTxt(){ if(!LAND) return ''; const R2=LAND.runs, sum=R2.reduce((x,[f,t])=>x+t-f,0);
-  let h=''; if(R2.length) h+=`<span class="hchk r">⚠️ Rutten går över land på ${R2.length} ${R2.length>1?'ställen':'ställe'}, totalt ${sum<1?Math.round(sum*100)*10+' m':fmtKm(sum)}. ${R2.length>1?'De är gulsvarta':'Det är gulsvart'} på kartan. Lägg fler punkter så att linjen följer vattnet, om ni inte tänker bära båtarna där.<br>${R2.slice(0,6).map(([f,t],i)=>`<a href="#" data-land="${i}" style="display:inline-block;padding:5px 10px 5px 0;font-weight:700">Vid ${fmtKm(f)}</a>`).join('')}<br><button class="btn" style="margin-top:8px" data-vattna>Lägg linjen i vattnet</button></span>`;
+  let h=''; if(R2.length&&arLed()) return `<p>Här bärs eller dras båten. Ta gärna med en kanotvagn. Det är gulsvart på kartan, och på plats finns ofta skyltar som visar vägen.</p><p>${R2.map(([f,t],i)=>`<a href="#" data-land="${i}" style="display:inline-block;padding:5px 14px 5px 0;font-weight:700">${fmtKm(f)}: ${t-f<1?Math.round((t-f)*100)*10+' m':fmtKm(t-f)}</a>`).join('')}</p>`;
+  if(R2.length) h+=`<span class="hchk r">⚠️ Rutten går över land på ${R2.length} ${R2.length>1?'ställen':'ställe'}, totalt ${sum<1?Math.round(sum*100)*10+' m':fmtKm(sum)}. ${R2.length>1?'De är gulsvarta':'Det är gulsvart'} på kartan. Lägg fler punkter så att linjen följer vattnet, om ni inte tänker bära båtarna där.<br>${R2.slice(0,6).map(([f,t],i)=>`<a href="#" data-land="${i}" style="display:inline-block;padding:5px 10px 5px 0;font-weight:700">Vid ${fmtKm(f)}</a>`).join('')}<br><button class="btn" style="margin-top:8px" data-vattna>Lägg linjen i vattnet</button></span>`;
   if(LAND.miss>.02) h+='<span class="hchk">⚪ Hela rutten kunde inte jämföras med vattnet – ingen täckning just nu.</span>'; return h; }
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-land]'); if(!a||!LAND) return; e.preventDefault(); const r=LAND.runs[+a.dataset.land]; if(!r) return; const C=cum(S.pts);
   if(innerWidth<900) $('sheet').classList.add('min'); map.fitBounds([at(S.pts,C,r[0]),at(S.pts,C,r[1])],{padding:[90,90],maxZoom:16}); });
@@ -680,6 +708,7 @@ function husTxt(p){ const r=husRes.get(Flyt.pk(p)); if(!r) return '<span class="
 function husWatch(m,p,dIdx){ Promise.all([husCheck(p),skyddCheck(p,dIdx).catch(()=>null)]).then(([r,sk])=>{ const el=m.getElement&&m.getElement(), pin=el&&el.querySelector('.pin');
     const rank={g:0,u:0.5,y:1,r:2}, tl=Flyt.talt(p); let st=sk&&rank[sk.st]>rank[r.st]? sk.st : r.st; if(tl&&tl.fri<1&&rank[st]<1) st='y';   // aldrig grönt där man inte får tälta fritt
  if(pin){ pin.classList.remove('cg','cy','cr','cu'); pin.classList.add('c'+st); }
+    if(KOLL) KOLL.rita();
     if(m.isPopupOpen&&m.isPopupOpen()) m.getPopup().update(); }).catch(tyst); }
 // zonerna ritas i egna kartplattor: allt i samma färg och sedan genomskinligt, så överlappande zoner inte blir mörkare
 map.createPane('hem'); map.getPane('hem').style.zIndex=350; map.getPane('hem').style.transition='opacity .25s';
@@ -742,11 +771,11 @@ function skyddTxt(p,dIdx){ const r=skyddRes.get(skKey(p,dIdx)); if(r&&r.fail) re
     if(h.o.okand) return `<span class="hchk y">⚠️ ${var_} ${nm}. Förbuden kunde inte hämtas just nu, så läs skyltarna innan ni går i land.${x}</span>`;
     return `<span class="hchk y">🟡 ${var_} ${nm}. Kolla områdets regler. Tältning och eld kan vara förbjudet.${x}</span>`; }).join(''); }
 // Rutten: vilka skyddade områden passerar den, och är det tillträdesförbud just de dagar ni paddlar där?
-async function skyddRoute(r){ const key=JSON.stringify(S.pts)+$('date').value+JSON.stringify(STAGES); SKHTML=''; const box=$('skyddW'); if(box) box.remove(); if(!r||!r.tot||r.tot>400) return;
+async function skyddRoute(r){ const key=JSON.stringify(S.pts)+$('date').value+JSON.stringify(STAGES); if(key===skRutt) return; skRutt=key; SKYDD=null; if(!r||!r.tot||r.tot>400){ skRutt=''; SKYDD={st:'vet',s:'Rutten är för lång för att kollas',html:''}; return; } if(KOLL) KOLL.rita();
   const hits=new Map(); let fail=0, ute=0, n=0; for(let km=0; km<=r.tot; km+=Math.max(.05,r.tot/3000)){ const q=at(r.P,r.C,km), date=tripDate(stageOf(km)), A=await skyddArea(q[0],q[1]); n++; if(A.fail) fail++; if(A.utland) ute++;
     for(const o of A){ const bans=Flyt.forbud(o), f=hits.get(o.id); if(f&&(f.act!==false||!bans.length)) continue; if(!inGeom(o.g,q[1],q[0])) continue; const act=bans.length?Flyt.lage(bans,date):false; if(!f||act!==false) hits.set(o.id,{o,bans,act,km}); } }
   if(key!==JSON.stringify(S.pts)+$('date').value+JSON.stringify(STAGES)) return;
-  const H=[...hits.values()], rad=[];
+  const H=[...hits.values()], rad=[], stopp=H.filter(h=>Flyt.djur(h.o)&&h.bans.length&&h.act!==false).length, tveksam=H.filter(h=>h.bans.length||Flyt.EXTRA[h.o.id]||(Flyt.djur(h.o)&&h.o.okand)).length, passerar=n=>`Går genom ${Flyt.antal(n,'skyddat område','skyddade områden')}`;
   for(const h of H){ const x=Flyt.EXTRA[h.o.id], djur=Flyt.djur(h.o), nm=esc(h.o.n);
     if(x) rad.push(`<span class="hchk ${Flyt.banOn(x,tripDate(stageOf(h.km)))===false?'y':'r'}">Vid ${fmtKm(h.km)} går rutten in i ${nm} (nationalpark). ${esc(x.txt)}</span>`);
     if(djur&&h.o.okand&&!h.bans.length) rad.push(`<span class="hchk y">⚠️ Vid ${fmtKm(h.km)} går rutten genom ${nm} (djurskydd). Förbuden kunde inte hämtas just nu.</span>`);
@@ -756,8 +785,10 @@ async function skyddRoute(r){ const key=JSON.stringify(S.pts)+$('date').value+JS
   const lugna=H.filter(h=>!h.bans.length&&!Flyt.EXTRA[h.o.id]&&!(Flyt.djur(h.o)&&h.o.okand)); if(lugna.length) rad.push(`<span class="hchk">🌿 Rutten går genom ${lugna.slice(0,4).map(h=>esc(h.o.n)).join(', ')}${lugna.length>4?` och ${lugna.length-4} till`:''} (skyddad natur). Läs reglerna för tält och eld innan ni slår läger där.</span>`);
   if(fail>n*.03) rad.push('<span class="hchk y">⚠️ Skyddad natur kunde inte kontrolleras för hela rutten just nu.</span>');
   if(ute>n*.5) rad.push('<span class="hchk">🌿 Fågelskydd och reservat kontrolleras bara i Sverige. Kolla vad som gäller lokalt.</span>');
-  SKHTML=rad.join(''); showSkW(); }
-let SKHTML=''; function showSkW(){ const o=$('skyddW'); if(o) o.remove(); if(!SKHTML) return; const d=document.createElement('div'); d.id='skyddW'; d.style.margin='0 0 10px'; d.innerHTML=SKHTML; const days=$('days'); if(days) days.prepend(d); }
+  SKYDD=stopp?{st:'stopp',s:$('date').value?`Går in i ${Flyt.antal(stopp,'område','områden')} med förbud`:`${Flyt.antal(stopp,'område','områden')} med förbud delar av året. Välj datum`}
+    :ute>n*.5?{st:'vet',s:'Kan bara kollas i Sverige'}:fail>n*.03?{st:'vet',s:'Kunde inte kollas för hela rutten'}:tveksam?{st:'obs',s:passerar(H.length)+'. Läs vad som gäller'}:H.length?{st:'ok',s:passerar(H.length)+', inget förbud'}:{st:'ok',s:'Inga förbud längs rutten'};
+  if(fail>n*.03) skRutt=''; SKYDD.html=rad.join(''); if(KOLL) KOLL.rita(); }
+let SKYDD=null, skRutt='';
 
 // --- Min position, som i Google Maps ---
 let meWatch=null, meDot=null, meAcc=null, meFollow=false;
@@ -959,13 +990,14 @@ function showPoi(){
 }
 
 // --- Interaktion ---
-const hints={get look(){ return S.pts.length?'Tryck på en sjö för att se fakta om den':'Börja med Hitta vatten, eller tryck Rutt och rita på kartan'; },draw:'Rita: tryck längs vattnet. Tryck Rutt igen när du är klar',park:'Tryck där bilen ska stå',night:'Tryck där ni vill sova'};
-function setMode(m){ if(m==='look'||m==='draw') baseMode=m; mode=m; ['tDraw','tPark','tNight'].forEach(id=>{ const on=({tDraw:'draw',tPark:'park',tNight:'night'})[id]===m; $(id).classList.toggle('on',on); $(id).setAttribute('aria-pressed',on); }); const h=$('hint'); h.classList.remove('fade'); h.textContent=hints[m]||''; clearTimeout(ft2); ft2=setTimeout(()=>h.classList.add('fade'),5000); }
+const hints={get look(){ return S.pts.length?'Tryck på en sjö för att se fakta om den':'Börja med Hitta vatten, eller tryck Rita'; },draw:'Tryck längs vattnet. Varje tryck blir en punkt',get val(){ return S.pts.length>120&&map.getZoom()<12?'Zooma in för att se och dra i ruttens punkter':'Välj vad ni vill lägga till. Punkterna går att dra'; },park:'Tryck där bilen ska stå',night:'Tryck där ni vill sova'};
+// look = titta, de andra lägena hör till Rita. Knapparna för rutt, läger och bil syns bara då.
+function setMode(m){ if(m==='look'||m==='draw'||m==='val') baseMode=m; mode=m; const rit=m!=='look'; document.body.classList.toggle('rita',rit); $('ritbar').hidden=!rit; for(const [id,on] of [['tDraw',rit],['tRutt',m==='draw'],['tPark',m==='park'],['tNight',m==='night']]){ $(id).classList.toggle('on',on); $(id).setAttribute('aria-pressed',on); } if(rit&&innerWidth<900) $('sheet').classList.add('min'); if(S.pts.length>30&&lastR) draw(); const h=$('hint'); h.classList.remove('fade'); h.textContent=hints[m]||''; clearTimeout(ft2); ft2=setTimeout(()=>h.classList.add('fade'),5000); }
 $('t3d').onclick=()=>{ if(S.pts.length<2) return flash('Rita en rutt först'); if(!navigator.onLine) return flash('3D kräver internet. Kartan och turen fungerar utan'); store.cur(S); location.href='spel.html'; };
-document.addEventListener('click',e=>{ const q=x=>e.target.closest&&e.target.closest(x); if(q('[data-hitta]')) $('hitta').click(); if(q('[data-rita]')){ if(innerWidth<900) $('sheet').classList.add('min'); setMode('draw'); if(map.getZoom()<11) flash('Zooma in till ert vatten och tryck längs det'); } });
-$('tDraw').onclick=()=>setMode(mode==='draw'?'look':'draw');
-$('tPark').onclick=()=>setMode('park');
-$('tNight').onclick=()=>setMode('night');
+document.addEventListener('click',e=>{ const q=x=>e.target.closest&&e.target.closest(x); if(q('[data-hitta]')) $('hitta').click(); if(q('[data-sokvatten]')) __meny.oppna(true); if(q('[data-spela]')) spela(); { const f=q('[data-flik]'); if(f&&f.closest('#koll')) document.querySelector(`nav [data-p="${f.dataset.flik}"]`).click(); } if(q('[data-rita]')){ setMode('draw'); if(map.getZoom()<11) flash('Zooma in till ert vatten och tryck längs det'); } });
+$('tDraw').onclick=()=>setMode(mode!=='look'?'look':S.pts.length>1?'val':'draw');
+for(const [id,m] of [['tRutt','draw'],['tPark','park'],['tNight','night']]) $(id).onclick=()=>setMode(mode===m?(m==='draw'||baseMode==='look'?'val':baseMode):m);
+$('tKlar').onclick=()=>setMode('look');
 $('tUndo').onclick=()=>{ if(!undo.length) return flash('Inget att ångra'); S=JSON.parse(undo.pop()); $('tripName').value=S.name||'Ny tur'; update(); };
 // kanten runt sjöar: ljusblå på satellit, mörkblå på de ljusa kartorna där vattnet redan är ljusblått
 const OC=()=>li===0?'#7dd3fc':'#0b3a8c';
@@ -973,14 +1005,14 @@ function recolorOutlines(){ [gWater,gLake].forEach(g=>g&&g.eachLayer(function st
 function setLayer(i){ map.removeLayer(LAYERS[li].l); li=i; LAYERS[li].l.addTo(map); recolorOutlines(); fillLay(); kallRad(); namnRita().catch(tyst); }
 function fillLay(){ $('layList').innerHTML=LAYERS.map((L2,i)=>`<button data-i="${i}" class="${i===li?'cur':''}">${esc(L2.name)}</button>`).join(''); $('layList').querySelectorAll('button').forEach(b=>b.onclick=()=>setLayer(+b.dataset.i)); }
 $('tLayer').onclick=e=>{ e.stopPropagation(); const m=$('layMenu'); m.hidden=!m.hidden; $('tLayer').classList.toggle('on',!m.hidden); $('tLayer').setAttribute('aria-expanded',!m.hidden); if(!m.hidden){ fillLay(); if(innerWidth<900) $('sheet').classList.add('min'); } };
-document.addEventListener('pointerdown',e=>{ const m=$('layMenu'); if(!m.hidden && !m.contains(e.target) && e.target!==$('tLayer')){ m.hidden=true; $('tLayer').classList.remove('on'); $('tLayer').setAttribute('aria-expanded',false); } });
+document.addEventListener('pointerdown',e=>{ const m=$('layMenu'); if(!m.hidden && !m.contains(e.target) && !$('tLayer').contains(e.target)){ m.hidden=true; $('tLayer').classList.remove('on'); $('tLayer').setAttribute('aria-expanded',false); } });
 let ft, ft2; function flash(t){ const h=$('hint'); h.classList.remove('fade'); h.textContent=t; clearTimeout(ft); clearTimeout(ft2); ft=setTimeout(()=>{ h.textContent=hints[mode]||''; ft2=setTimeout(()=>h.classList.add('fade'),3500); },1600); }
 setTimeout(()=>$('hint').classList.add('fade'),6000);
 
 map.on('click',e=>{
   if(sim||EXP.on) return;
   const p=[e.latlng.lat,e.latlng.lng];
-  if(mode==='look'){ lakeInfo(e.latlng); return; }
+  if(mode==='look'){ lakeInfo(e.latlng); return; } if(mode==='val') return flash('Välj Rutt, Läger eller Bil här nere');
   snap();
   if(mode==='draw') S.pts.push(p);
   else if(mode==='park'){ S.park=p; setMode(baseMode); }
@@ -1026,7 +1058,7 @@ function expList(n){ $('expT').textContent=n? n+'s län':'Paddelvatten i Sverige
   $('expList').innerHTML=n? ws.map(o=>`<button data-i="${o.i}"><i style="background:${GCOL[o.w.g]}"></i>${o.w.n}</button>`).join('') : Object.entries(GCOL).filter(([g])=>g!=='Göta kanal – etapper').map(([g,c])=>`<button disabled><i style="background:${c}"></i>${g}</button>`).join('');
   $('expList').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{ expClose(); goWater(+b.dataset.i); }); }
 function expClose(){ EXP.on=false; $('tExp').classList.remove('on'); $('tExp').setAttribute('aria-pressed',false); $('expBar').hidden=true; EXP.g.remove(); }
-$('tExp').onclick=()=>EXP.on?expClose():expOpen();
+$('tExp').onclick=()=>{ $('layMenu').hidden=true; $('tLayer').classList.remove('on'); $('tLayer').setAttribute('aria-expanded',false); EXP.on?expClose():expOpen(); };
 $('expX').onclick=expClose; $('expBack').onclick=()=>{ EXP.lan=null; map.flyToBounds([[55.2,10.8],[69.1,24.2]],{duration:1}); expList(null); };
 
 // hela sjön/älven från OpenStreetMap (Nominatim)
@@ -1074,7 +1106,7 @@ $('sx').onclick=()=>{ $('search').hidden=true; $('sres').innerHTML=''; };
   map.on('click dragstart',()=>{ if(innerWidth<900) sh.classList.add('min'); });
   // dator: tryck på pilen eller siffrorna för att fälla ihop och fälla ut panelen
   // dator: öppen panel ligger längs hela högerkanten och kartan krymper i stället för att täckas
-  const syncSide=()=>{ const min=sh.classList.contains('min'), on=innerWidth>=900 && !min; $('grab').setAttribute('aria-expanded',!min); $('panes').inert=min; if(document.body.classList.contains('side')!==on){ document.body.classList.toggle('side',on); setTimeout(()=>map.invalidateSize({pan:false}),280); } };
+  const syncSide=()=>{ const min=sh.classList.contains('min'), on=innerWidth>=900 && !min; $('grab').setAttribute('aria-expanded',!min); $('panes').inert=min; if(!min&&KOLL) KOLL.las(); if(document.body.classList.contains('side')!==on){ document.body.classList.toggle('side',on); setTimeout(()=>map.invalidateSize({pan:false}),280); } };
   new MutationObserver(syncSide).observe(sh,{attributes:true,attributeFilter:['class']}); addEventListener('resize',syncSide); setTimeout(syncSide,0);
   for(const el of [$('grab'),$('sum')]) el.addEventListener('click',()=>{ if(innerWidth>=900){ sh.classList.toggle('min'); try{ localStorage.setItem('paddla.sheetMin',sh.classList.contains('min')?'1':''); }catch(e){} } });
   if(innerWidth>=900){ let m=null; try{ m=localStorage.getItem('paddla.sheetMin'); }catch(e){} sh.classList.toggle('min',m===null?true:!!m); }
@@ -1085,6 +1117,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 $('craft').onchange=e=>{ if(e.target.value!=='custom') $('speed').value=e.target.value; update(); };
 const SETS=['craft','speed','current','hours','startT','date','extra','arrive','vast','fig'];
+try{ $('g3d').value=localStorage.getItem('flyt.3d')||'auto'; }catch(e){} if(!$('g3d').value) $('g3d').value='auto'; $('g3d').onchange=()=>{ try{ localStorage.setItem('flyt.3d',$('g3d').value); localStorage.removeItem('flyt.3dsvag'); }catch(e){} };
 // ett värde utifrån (sparat eller i en delad länk) görs om till något rimligt. null = går inte att använda
 const renSet=(id,v)=>{ if(v==null) return null; v=String(v); const el=$(id); if(el.tagName==='SELECT') return [...el.options].some(o=>o.value===v)?v:null; if(/^(speed|current|hours|extra)$/.test(id)) return v.trim()===''?null:String(Flyt.tal(v,id)); if(id==='date') return Flyt.datum(v); const t=Flyt.klocka(v); return t===null?(id==='arrive'?'':null):hm(t); };
 try{ const v=JSON.parse(localStorage.getItem('paddla.set')||'{}'); SETS.forEach(id=>{ const n=renSet(id,v[id]); if(n!==null) $(id).value=n; }); }catch(e){ tyst(e); }
@@ -1121,7 +1154,7 @@ $('trips').onclick=e=>{
   if(r){ const i=T.findIndex(x=>x.id==r); if(i<0) return; borttagen={t:T[i],i}; T.splice(i,1); store.set(T); tripsList(); }
 };
 $('tripName').addEventListener('input',e=>{ S.name=e.target.value; store.cur(S); });
-$('save').onclick=()=>{ S.name=$('tripName').value||'Tur'; delete S.auto; borttagen=null; const T=store.get().filter(x=>x.id!==S.id); T.unshift(JSON.parse(JSON.stringify(S))); store.set(T); tripsList(); flash('Sparad'); };
+$('save').onclick=()=>{ setTimeout(()=>Kopia.text(),0); S.name=$('tripName').value||'Tur'; delete S.auto; borttagen=null; const T=store.get().filter(x=>x.id!==S.id); T.unshift(JSON.parse(JSON.stringify(S))); store.set(T); tripsList(); flash('Sparad'); };
 $('days').addEventListener('click',e=>{ if(e.target.id==='offSave') saveOffline(); });
 // ---------- Offline ----------
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(tyst);
@@ -1193,7 +1226,8 @@ addEventListener('hashchange',()=>{ if(openShared()){ update(); tripsList(); map
 
 // --- Simulering ---
 let sim=null, boat=null;
-$('tSim').onclick=()=>{
+$('tSim').onclick=()=>stopSim();
+function spela(){
   if(sim){ stopSim(); return; }
   if(S.pts.length<2) return flash('Rita en rutt först');
   const C=cum(S.pts), tot=C[C.length-1], k=cfg(), dayKm=k.eff*k.hours;
@@ -1201,7 +1235,7 @@ $('tSim').onclick=()=>{
   let km=0, last=performance.now(), pause=0;
   boat=L.marker(S.pts[0],{icon:icon('boat','➤',32),interactive:false}).addTo(map);
   map.flyTo(S.pts[0],Math.max(map.getZoom(),13),{duration:.8});
-  $('tSim').innerHTML='<span aria-hidden="true">■</span><small>Stopp</small>'; $('tSim').setAttribute('aria-label','Stoppa uppspelningen'); $('tSim').classList.add('on'); $('simbar').style.display='block'; $('sheet').classList.add('min');
+  $('simbar').style.display='flex'; $('sDate').hidden=true; $('sheet').classList.add('min');
   const step=now=>{
     const dt=(now-last)/1000; last=now;
     if(pause>0){ pause-=dt; }
@@ -1217,20 +1251,14 @@ $('tSim').onclick=()=>{
     sim=requestAnimationFrame(step);
   };
   sim=requestAnimationFrame(step);
-};
-function stopSim(){ cancelAnimationFrame(sim); clearTimeout(sim); sim=null; if(boat) map.removeLayer(boat); $('tSim').innerHTML='<span aria-hidden="true">▶</span><small>Spela</small>'; $('tSim').setAttribute('aria-label','Spela upp turen på kartan'); $('tSim').classList.remove('on'); $('simbar').style.display='none'; }
+}
+function stopSim(){ cancelAnimationFrame(sim); clearTimeout(sim); sim=null; if(boat) map.removeLayer(boat); $('simbar').style.display='none'; $('sDate').hidden=false; }
 
 // --- Källor: alltid synliga på kartan, och hela listan ett tryck bort ---
 const OSMK='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
 function kallRad(){ $('kallaT').innerHTML=OSMK+['&nbsp;· <a href="https://www.esri.com" target="_blank" rel="noopener" style="white-space:nowrap">Powered by Esri</a>','','&nbsp;· © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a>',' · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>'][li]; }
 kallRad();
-$('kLista').innerHTML=[['Karta, vatten, namn, hus, vägar, hinder, uthyrare och parkeringar',`${OSMK} och alla som bidrar till kartan (ODbL). Kartplattor från <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>. Landsfil från Geofabrik.`],
-  ['Satellitbild','Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>. Bilder: Esri, Maxar, Earthstar Geographics, Lantmäteriet med flera och GIS User Community.'],
-  ['Terrängkarta','Kartdata: © OpenStreetMap-bidragare, SRTM. Kartstil: © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC BY-SA).'],
-  ['Skyddad natur','<a href="https://www.naturvardsverket.se" target="_blank" rel="noopener">Naturvårdsverket</a>, Naturvårdsregistret (CC0).'],
-  ['Väder','<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).'],
-  ['Höjddata','<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>. Producerat med Copernicus-data och information finansierad av EU (EU-DEM). © Kartverket. © Environment Agency copyright and/or database right 2015, all rights reserved. SRTM och GMTED2010: U.S. Geological Survey.'],
-  ['Landsgränser','Natural Earth.'],['Sjöfakta','Wikidata (CC0) och Wikipedia.'],['Typsnitt','Overpass (SIL Open Font License).']].map(([r,t])=>`<p><b>${r}</b><br>${t}</p>`).join('');
+$('kLista').innerHTML=KALLOR.map(([r,t])=>`<p><b>${r}</b><br>${t}</p>`).join('')+'<p><a href="/om.html">Om Flyt</a></p>';
 { const k=$('kallor'); let fok=null; const stang=()=>{ k.hidden=true; if(fok&&fok.focus) fok.focus(); }; document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-kallor]')){ fok=document.activeElement; $('layMenu').hidden=true; $('tLayer').classList.remove('on'); k.hidden=false; $('kX').focus(); } if(e.target===k) stang(); }); $('kX').onclick=stang; addEventListener('keydown',e=>{ if(e.key==='Escape'&&!k.hidden){ e.stopPropagation(); stang(); } },true);
   const q=new URLSearchParams(location.search); if(q.get('3d')==='nat'){ history.replaceState(null,'','/'); setTimeout(()=>flash('3D kräver internet. Kartan och turen fungerar utan'),2200); } if(q.get('visa')==='kallor'){ history.replaceState(null,'','/'); setTimeout(()=>{ k.hidden=false; },1700); } }
 
@@ -1240,7 +1268,11 @@ if(!openShared() && saved&&Array.isArray(saved.pts)){ S={...blank(),...saved}; $
 if(S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false});
 let touched=/^#(at|lake)=/.test(location.hash); for(const ev of ['pointerdown','wheel']) $('map').addEventListener(ev,()=>{ touched=true; },{once:true,passive:true});
 addEventListener('load',()=>setTimeout(()=>{ map.invalidateSize({pan:false}); if(!touched&&S.pts.length) map.fitBounds(S.pts,{...FITP(),animate:false}); },350));
-FORE={WATERS,goWater,sokHela(q){ $('search').hidden=false; $('sq').value=q; $('search').requestSubmit(); },map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,laggUndan,flash,setMode,blank,FITP,vattnaRutten,waterTile,undvik,nyRutt(){ HIN=[]; HINS={osm:null,hojd:null}; gHin.clearLayers(); hinKey=''; },get S(){return S},set S(v){S=v},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
+KOLL=kollen({$,esc,fmtKm,mjuk,landTxt,hinTxt,offLage,hamtaVader:hamtaWx,get S(){return S},get r(){return lastR},get k(){return cfg()},get LAND(){return LAND},get hav(){return !!(LAND&&LAND.hav)},get HIN(){return HIN},get HINS(){return HINS},get skydd(){return SKYDD},get wx(){return wxNu()},get led(){return arLed()},synlig:()=>!$('sheet').classList.contains('min'),
+  // lägrets läge: g grönt, y läs mer, r fel plats, u okänt, null kollas
+  lager(p,i){ const h=Flyt.husRes.get(Flyt.pk(p)), sk=skyddRes.get(skKey(p,STAGES.findIndex(s=>s[2]===i)>=0?STAGES.findIndex(s=>s[2]===i):Math.max(0,stageOf(nearestKm(S.pts,cum(S.pts),p).km)))); if(!h) return null; const rank={g:0,u:.5,y:1,r:2}, t=Flyt.talt(p); let st=sk&&rank[sk.st]>rank[h.st]?sk.st:h.st; if(t&&t.fri<1&&rank[st]<1) st='y'; return st; }});
+Kopia.starta({$,store,cum,flash,fmtKm,esc,tripsList,SETS,renSet,laggUndan,get S(){return S}});
+FORE={WATERS,goWater,sokHela(q){ $('search').hidden=false; $('sq').value=q; $('search').requestSubmit(); },map,L,$,hav,fmtKm,esc,gmaps,gnav,t14x,t14y,ensureVT,snap,update,laggUndan,flash,setMode,blank,FITP,vattnaRutten,waterTile,undvik,landkoll,nyRutt(){ HIN=[]; HINS={osm:null,hojd:null}; gHin.clearLayers(); hinKey=''; },get S(){return S},set S(v){S=v},get VT(){return VT},get TILEURL(){return TILEURL}}; if(window.foreTuren) foreTuren(FORE);
 update(); tripsList(); setMode('look');
 // vilket land rutten ligger i avgör tältregler och klockslag: rita om när länderna är lästa
 Flyt.laddaLander().then(l=>{ if(l) update(); });

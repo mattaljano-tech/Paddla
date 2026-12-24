@@ -9,4 +9,4 @@ const HASH = {}; for (const u of [...F.krav, ...F.extra]) { const n = u.split('?
 if (JSON.stringify(HASH) === JSON.stringify(F.hash)) { console.log('Version ' + F.version + ' stämmer'); process.exit(0); }
 const andrat = Object.keys(HASH).filter(k => HASH[k] !== F.hash[k]); if (process.argv.includes('--kolla')) { console.error('Kör  node scripts/version.mjs  Ändrat sedan sist: ' + andrat.join(', ')); process.exit(1); }
 const ny = F.version + 1; writeFileSync(P('filer.js'), txt('filer.js').replace(/const VERSION = \d+;/, `const VERSION = ${ny};`).replace(/const HASH = \{[^}]*\};/, 'const HASH = ' + JSON.stringify(HASH).replace(/","/g, '", "').replace(/":"/g, '": "') + ';'));
-for (const f of ['index.html', 'spel.html']) writeFileSync(P(f), txt(f).replace(/\?v=\d+"/g, `?v=${ny}"`)); console.log(`Version ${F.version} → ${ny}. Ändrat: ` + andrat.join(', '));
+for (const f of ['index.html', 'spel.html', 'om.html']) writeFileSync(P(f), txt(f).replace(/\?v=\d+"/g, `?v=${ny}"`)); console.log(`Version ${F.version} → ${ny}. Ändrat: ` + andrat.join(', '));

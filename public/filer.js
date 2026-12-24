@@ -1,8 +1,8 @@
 // Appens version och filer, på ett enda ställe. Sidan och service workern (sw.js) läser båda den här listan.
 // Kör  node scripts/version.mjs  när någon av filerna har ändrats. Då räknas VERSION upp, ?v= skrivs in i index.html och spel.html
 // och kontrollsummorna i HASH räknas om. Testet säger till om det är glömt.
-self.FLYT_FILER = (() => { const VERSION = 15;
-  const HASH = {"/": "5cd02eb7cc278c84", "/gemensam.js": "a88d29bb7962a4d1", "/intro.js": "40499b0ab3683c24", "/lib/leaflet.js": "dc71f8a6880bc3ca", "/lib/leaflet.css": "a783710282418482", "/sol.js": "6de2aa1e0e56f01d", "/vader.js": "38366ba4e0d7b73f", "/hinder.js": "4f2b246c6d154b09", "/turer.js": "0b5c1f8e4de6abde", "/meny.js": "37a5e2b826436ee0", "/service.js": "6ae335b7289a85b5", "/vattna.js": "186d0b054ca77cd7", "/lib/vt.js": "391b80e4f881bc4a", "/hinderrad.js": "4157dc1d3cc0c4f8", "/lib/font/overpass.css": "89c99bd518b1c437"};
+self.FLYT_FILER = (() => { const VERSION = 19;
+  const HASH = {"/": "d80cbb16170d54fa", "/gemensam.js": "a88d29bb7962a4d1", "/intro.js": "cb4431d611ce84c0", "/lib/leaflet.js": "dc71f8a6880bc3ca", "/lib/leaflet.css": "a783710282418482", "/sol.js": "6de2aa1e0e56f01d", "/vader.js": "be151fe5ef7453e9", "/hinder.js": "4f2b246c6d154b09", "/turer.js": "ae281be8d5b83f88", "/meny.js": "2b369a42f493af96", "/service.js": "bfc871826d050f6b", "/vattna.js": "186d0b054ca77cd7", "/kallor.js": "938f55f3ab230bd5", "/koll.js": "5fe20e04b781bba8", "/kopia.js": "57c63006333825d7", "/lib/vt.js": "391b80e4f881bc4a", "/hinderrad.js": "4157dc1d3cc0c4f8", "/lib/font/overpass.css": "89c99bd518b1c437"};
   const v = u => u + '?v=' + VERSION;   // samma tillägg står i index.html, så att gamla och nya filer aldrig blandas
   // Hämtar en fil och kontrollerar att det är rätt version. Precis under en publicering kan servern blanda gamla och nya filer,
   // och en sådan blandning får aldrig sparas i telefonen.
@@ -12,6 +12,6 @@ self.FLYT_FILER = (() => { const VERSION = 15;
     return r.redirected ? new Response(await r.blob(), { headers: r.headers }) : r; }
   return { version: VERSION, hash: HASH, hamta, app: 'paddla-app-v' + VERSION,
     // utan dessa startar inte appen: alla måste gå att hämta, annars behålls den gamla versionen
-    krav: ['/', ...['/filer.js', '/gemensam.js', '/intro.js', '/lib/leaflet.js', '/lib/leaflet.css', '/sol.js', '/vader.js', '/hinder.js', '/turer.js', '/meny.js', '/service.js', '/vattna.js'].map(v), '/lib/vt.js', '/hinderrad.js'],
+    krav: ['/', ...['/filer.js', '/gemensam.js', '/intro.js', '/lib/leaflet.js', '/lib/leaflet.css', '/sol.js', '/vader.js', '/hinder.js', '/turer.js', '/meny.js', '/service.js', '/vattna.js', '/kallor.js', '/koll.js', '/kopia.js'].map(v), '/lib/vt.js', '/hinderrad.js'],
     // bra att ha: hämtas en och en, och en miss stoppar inte resten
-    extra: [v('/lib/font/overpass.css'), '/lib/font/overpass-latin-400-normal.woff2', '/lib/font/overpass-latin-600-normal.woff2', '/lib/font/overpass-latin-800-normal.woff2', '/lan.geojson', '/data/lander.json', '/logo-s.png', '/splash.jpg', '/splash-wide.jpg', '/favicon.png', '/manifest.json'] }; })();
+    extra: ['/om.html', v('/lib/font/overpass.css'), '/lib/font/overpass-latin-400-normal.woff2', '/lib/font/overpass-latin-600-normal.woff2', '/lib/font/overpass-latin-800-normal.woff2', '/lan.geojson', '/data/lander.json', '/logo-s.png', '/splash.jpg', '/splash-wide.jpg', '/favicon.png', '/manifest.json'] }; })();

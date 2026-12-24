@@ -43,6 +43,18 @@ window.Vader = (() => {
     return {kind:'normal', years: ok.length, start, days, lat, platser:P.length, t:avg('t'), p:avg('p'), w:avg('w'), g:avg('g'), c:avg('c'), rh:avg('rh'), dir:ok[0].dir.slice(0,n), wc:null, ar: ok.map(r => ({w:r.w, g:r.g}))};
   }
 
+  // Vattnets temperatur vid ytan. Till havs finns den i Open-Meteos havsdata. Sjöar och åar mäts inte, så där räknas den ut från luften:
+  // ytan följer medeltemperaturen de senaste tre veckorna, men ligger efter på våren och håller värmen på hösten. Hellre för kallt än för varmt.
+  const EFTER = [0,0,-1,-2,-2,-1,0,0,1,2,1,0];
+  async function vatten(p, date, hav){
+    const d = day0(date), today = day0(new Date()), lead = Math.round((d-today)/864e5), pos = `latitude=${p[0].toFixed(2)}&longitude=${p[1].toFixed(2)}`, dag = async (bas, s, e, v) => { const j = await (await fetch(`https://${bas}?${pos}&daily=${v}&timezone=auto&start_date=${ymd(s)}&end_date=${ymd(e)}`)).json(); return ((j.daily||{})[v]||[]).filter(x => x!==null); };
+    if(hav && lead >= -80 && lead <= 6){ try{ const j = await (await fetch(`https://marine-api.open-meteo.com/v1/marine?${pos}&hourly=sea_surface_temperature&timezone=auto&start_date=${ymd(d)}&end_date=${ymd(d)}`)).json(), l = ((j.hourly||{}).sea_surface_temperature||[]).filter(x => x!==null); if(l.length) return {t:Math.round(l.reduce((a,b)=>a+b)/l.length), matt:1}; }catch(e){} }
+    let l = [], normal = 0;
+    if(lead >= -60 && lead <= 15) l = await dag('api.open-meteo.com/v1/forecast', addD(d,-20), d, 'temperature_2m_mean');
+    else { normal = lead > 15 ? 1 : 0; let y = d.getFullYear(); while(new Date(y, d.getMonth(), d.getDate()) > addD(today,-6)) y--; for(const k of normal ? [0,1] : [0]){ const e = new Date(y-k, d.getMonth(), d.getDate()); l.push(...await dag('archive-api.open-meteo.com/v1/archive', addD(e,-20), e, 'temperature_2m_mean')); } }
+    if(l.length < 10) throw new Error('ingen temperatur');
+    return {t:Math.max(0, Math.round(l.reduce((a,b)=>a+b)/l.length + EFTER[d.getMonth()])), normal}; }
+
   const compass = d => ['N','NO','O','SO','S','SV','V','NV'][Math.round(((d%360)+360)%360/45)%8];
   const r1 = x => (Math.round(x*10)/10).toString().replace('.',',');
 
@@ -110,5 +122,5 @@ window.Vader = (() => {
     return {f:cl(f), m:cl(Math.max(f*.9,(morgon+kvall)*lugn*cl((rh-80)/14)*(1-wx.c*.45)))};
   }
   const label = W => W.kind==='prognos' ? 'Prognos' : W.kind==='historik' ? 'Så blev vädret' : `Så brukar det vara (snitt av ${W.years} år, ingen prognos)`;
-  return {get, day, now, dis, compass, label, r1, VIND, MAXD};
+  return {get, day, now, dis, compass, label, r1, vatten, VIND, MAXD};
 })();

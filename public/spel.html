@@ -6,7 +6,7 @@
 <title>Flyt – 3D</title>
 <link rel="icon" href="/favicon.png">
 <meta name="theme-color" content="#9fd3e6">
-<link rel="stylesheet" href="/lib/font/overpass.css?v=15">
+<link rel="stylesheet" href="/lib/font/overpass.css?v=19">
 <style>
 :root{--route:#d6127e;--ink:#13242e;--land:#fbfbf2;--brown:#a8551b}
 *{box-sizing:border-box}
@@ -76,9 +76,9 @@ body.walk #tip{bottom:calc(env(safe-area-inset-bottom) + 240px)}body.camp #tip{b
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script src="/gemensam.js?v=15"></script>
-<script src="/vader.js?v=15"></script>
-<script src="/sol.js?v=15"></script>
+<script src="/gemensam.js?v=19"></script>
+<script src="/vader.js?v=19"></script>
+<script src="/sol.js?v=19"></script>
 <script>if(!window.Flyt||!window.Vader||!window.Sol){ let n=9; try{ n=+sessionStorage.getItem('flyt.omstart')||0; sessionStorage.setItem('flyt.omstart',n+1); }catch(e){} if(n<5) setTimeout(()=>location.reload(),1000+n*2500); } else try{ sessionStorage.removeItem('flyt.omstart'); }catch(e){}</script>
 <script type="module">
 const say = t => { const m=document.getElementById('msg'); if(m) m.textContent=t; };
@@ -92,6 +92,12 @@ addEventListener('error',e=>say('Fel: '+e.message));
 addEventListener('unhandledrejection',e=>say('Fel: '+(e.reason&&e.reason.message||e.reason)));
 
 const $ = id => document.getElementById(id);
+// ---------- Lätt läge ----------
+// Väljs under Tempo i planeraren. Automatiskt: telefoner med lite minne eller få kärnor, i datasparläge, eller där 3D gick tungt sist.
+// Lätt läge ritar 30 bilder i sekunden, färre träd och hus, enklare skuggor och färre bildpunkter.
+const TEL = matchMedia('(pointer:coarse)').matches, G3D = (() => { try { return location.hash.includes('latt') ? 'latt' : localStorage.getItem('flyt.3d') || 'auto'; } catch(e){ return 'auto'; } })();
+const SVAG = (() => { try { return !!localStorage.getItem('flyt.3dsvag'); } catch(e){ return false; } })();
+const LATT = G3D==='latt' || G3D==='auto' && (SVAG || TEL && ((navigator.deviceMemory||8)<=3 || (navigator.hardwareConcurrency||8)<=4 || !!(navigator.connection && navigator.connection.saveData)));
 const fail = t => { $('msg').innerHTML = t; $('prog').style.display='none'; };
 
 // ---------- Rutten från planeraren ----------
@@ -590,7 +596,7 @@ function byggExtra(M,X){ const [cx,cz]=toXZ(...X.p); if(Math.abs(cx)>W/2-200||Ma
   if(X.typ==='mur'){ const st=C(X.farg), P=X.linje.map(p=>toXZ(...p)); for(let i=1;i<P.length;i++){ const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.ceil(L/12), nx=(b[1]-a[1])/L*X.tj/2, nz=-(b[0]-a[0])/L*X.tj/2; for(let j=0;j<k;j++){ const p=[a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k], q=[a[0]+(b[0]-a[0])*(j+1)/k,a[1]+(b[1]-a[1])*(j+1)/k], yp=terrainY(...p), yq=terrainY(...q); for(const s of [-1,1]) M.quad(c,[p[0]+nx*s,yp-4,p[1]+nz*s],[q[0]+nx*s,yq-4,q[1]+nz*s],[q[0]+nx*s,yq+X.h,q[1]+nz*s],[p[0]+nx*s,yp+X.h,p[1]+nz*s],st); M.quad(c,[p[0]+nx,yp+X.h,p[1]+nz],[q[0]+nx,yq+X.h,q[1]+nz],[q[0]-nx,yq+X.h,q[1]-nz],[p[0]-nx,yp+X.h,p[1]-nz],st); }
       const y1=terrainY(...a); svarv(M,c,a[0],a[1],y1-4,[[6,0],[5.4,X.h+7],[5.9,X.h+7.2],[5.9,X.h+8.6],[0,X.h+8.6]],st,14); } } }
 function buildHouses(){
-  if(!HOUSES.length) return; hittaTorn(); for(const X of SS.EXTRA) if(X.typ==='klosterruin'){ const [a,b]=toXZ(...X.p); for(const H of HOUSES) if((H.x-a)**2+(H.z-b)**2<1200&&H.A>300) H.bort=1; } const M=mesher(), LOW=matchMedia('(pointer:coarse)').matches, MAX=LOW?9000:16000, C=a=>a.map(c=>new THREE.Color(c));
+  if(!HOUSES.length) return; hittaTorn(); for(const X of SS.EXTRA) if(X.typ==='klosterruin'){ const [a,b]=toXZ(...X.p); for(const H of HOUSES) if((H.x-a)**2+(H.z-b)**2<1200&&H.A>300) H.bort=1; } const M=mesher(), LOW=TEL||LATT, MAX=LATT?5000:LOW?9000:16000, C=a=>a.map(c=>new THREE.Color(c));
   const NYTT=C(['#b9bcbd','#a7a39b','#c9c4b8','#8d8f92','#9c7f6b']), RADHUS=new THREE.Color('#93503a'), PAPP=new THREE.Color('#3c3f42'), LJUS=new THREE.Color('#a9a193'), GLAS=new THREE.Color('#8fa3ad'), METALL=new THREE.Color('#a3a7a8');
   const PAL=new Map(), pal=q=>{ let c=PAL.get(q); if(!c){ c={}; for(const k of ['vagg','villa','tra','tak','villatak']) c[k]=C(q[k]); for(const k of ['tegel','betong','sten','kyrka','spira']) c[k]=new THREE.Color(q[k]); PAL.set(q,c); } return c; };
   // kartans färg → husets färg. Rena färgnamn är för skrikiga för ett riktigt hus, så de tonas ner
@@ -715,7 +721,7 @@ const TRADL=[]; function tradmat(t){ const m=new THREE.MeshLambertMaterial({map:
 const HOST={value:0}, hostFor=m=>[2,2,2,2,0,0,0,0,.35,1,2,2][m];
 function buildForest(tex){
   HOST.value=hostFor((cfg.date?new Date(cfg.date+'T12:00'):new Date()).getMonth());
-  const LOW=matchMedia('(pointer:coarse)').matches, RUTA=900, mt=GFX.tradMaterial(GL.trad,GL.tradn,{host:HOST,tid:U.time,vind:uWind}), sk=GFX.tradSkugga(GL.trad), geo=GFX.TRAD.map((t,i)=>GFX.tradGeo(i,t[1])), hink=new Map(), o=new THREE.Object3D(); let n=0, max=LOW?70000:115000, tries=0;
+  const LOW=TEL||LATT, RUTA=900, mt=GFX.tradMaterial(GL.trad,GL.tradn,{host:HOST,tid:U.time,vind:uWind}), sk=GFX.tradSkugga(GL.trad), geo=GFX.TRAD.map((t,i)=>GFX.tradGeo(i,t[1])), hink=new Map(), o=new THREE.Object3D(); let n=0, max=LATT?26000:LOW?70000:115000, tries=0;
   const nearW=(x,z,r)=>{ for(let k=0;k<6;k++) if(maskAt(tex.w,x+Math.cos(k*1.047)*r,z+Math.sin(k*1.047)*r)>100) return true; return false; };
   const smalt=(x,z)=>{ let n=0; for(let k=0;k<4;k++){ const c=Math.cos(k*.785)*20,q=Math.sin(k*.785)*20; if(maskAt(tex.w,x+c,z+q)>100&&maskAt(tex.w,x-c,z-q)>100) n++; } return n>0; };
   const satt=(x,z,sort,s)=>{ o.position.set(x,terrainY(x,z)-.1,z); o.rotation.set((Math.random()-.5)*.05,Math.random()*6.3,(Math.random()-.5)*.05); const b=s*(.88+Math.random()*.26); o.scale.set(b,s,b); o.updateMatrix(); const k=sort+':'+Math.floor(x/RUTA)+':'+Math.floor(z/RUTA); let h=hink.get(k); if(!h) hink.set(k,h={sort,m:[]}); h.m.push(...o.matrix.elements); n++; };
@@ -733,11 +739,11 @@ function buildForest(tex){
 // Strandkanten: vass i vikarna, starr, ris och ljung på land och stenar i vattenbrynet
 const STRAND=[];
 function buildShore(tex){
-  if(!GL.mark||!GL.markn) return; const LOW=matchMedia('(pointer:coarse)').matches, NARA=LOW?420:700, RUTA=160, hink=new Map(), o=new THREE.Object3D(), vn=(x,y)=>Math.sin(x*.013+Math.sin(y*.021)*1.7)*.5+Math.sin(y*.017+x*.031)*.3+Math.sin(x*.09+y*.07)*.2;
+  if(!GL.mark||!GL.markn) return; const LOW=TEL||LATT, NARA=LATT?220:LOW?420:700, RUTA=160, hink=new Map(), o=new THREE.Object3D(), vn=(x,y)=>Math.sin(x*.013+Math.sin(y*.021)*1.7)*.5+Math.sin(y*.017+x*.031)*.3+Math.sin(x*.09+y*.07)*.2;
   const grus=[]; for(let i=0;i<R.length;i+=1){ const p=R[i]; if(!grus.length||Math.hypot(grus.at(-1)[0]-p.x,grus.at(-1)[1]-p.z)>120) grus.push([p.x,p.z]); if(i+1<R.length){ const q=R[i+1],L=Math.hypot(q.x-p.x,q.z-p.z); for(let d=120;d<L;d+=120) grus.push([p.x+(q.x-p.x)*d/L,p.z+(q.z-p.z)*d/L]); } }
   const dR=(x,z)=>{ let m=1e9; for(const g of grus){ const d=(g[0]-x)**2+(g[1]-z)**2; if(d<m) m=d; } return Math.sqrt(m); };
   const satt=(sort,x,y,z,s,sy,lut)=>{ o.position.set(x,y,z); o.rotation.set((Math.random()-.5)*lut,Math.random()*6.3,(Math.random()-.5)*lut); o.scale.set(s,sy,s); o.updateMatrix(); const k=sort+':'+Math.floor(x/RUTA)+':'+Math.floor(z/RUTA); let h=hink.get(k); if(!h) hink.set(k,h={sort,m:[],x:(Math.floor(x/RUTA)+.5)*RUTA,z:(Math.floor(z/RUTA)+.5)*RUTA}); h.m.push(...o.matrix.elements); };
-  let n=0; const MAX=LOW?26000:60000;
+  let n=0; const MAX=LATT?7000:LOW?26000:60000;
   for(const [a,b] of SHORE){ if(n>MAX) break; const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2, L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.5||Math.abs(mx)>W/2-300||Math.abs(mz)>H/2-300) continue; const dr=dR(mx,mz); if(dr>NARA) continue; if(maskAt(CMASK,mx,mz)>90) continue;
     let nx=(b[1]-a[1])/L, nz=-(b[0]-a[0])/L; if(maskAt(tex.w,mx+nx*16,mz+nz*16)>maskAt(tex.w,mx-nx*16,mz-nz*16)){ nx=-nx; nz=-nz; } if(maskAt(tex.w,mx-nx*18,mz-nz*18)<120) continue; const tat=dr<250?1:dr<450?.55:.3, wy=terrainY(mx-nx*22,mz-nz*22);
     for(let d=Math.random();d<L;d+=.55/tat){ const x0=a[0]+(b[0]-a[0])*d/L, z0=a[1]+(b[1]-a[1])*d/L, v=vn(x0,z0), vik=v>.18, klipp=v<-.22, r=Math.random(), at=q=>[x0+nx*q+(Math.random()-.5)*.8,z0+nz*q+(Math.random()-.5)*.8];
@@ -756,7 +762,7 @@ function buildSpriteTrees(tex){
     const g=new THREE.BufferGeometry(); const pa=[...a.attributes.position.array,...b.attributes.position.array], na=[...a.attributes.normal.array,...b.attributes.normal.array], ua=[...a.attributes.uv.array,...b.attributes.uv.array];
     g.setAttribute('position',new THREE.Float32BufferAttribute(pa,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(na.map((v,i)=>i%3===1?.85:v*.5),3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(ua,2)); g.setIndex([0,2,1,2,3,1,4,6,5,6,7,5]);
     return {g, m:tradmat(t)}; };
-  const LOW=matchMedia('(pointer:coarse)').matches, K=LOW?1:1.6;
+  const LOW=TEL||LATT, K=LATT?.4:LOW?1:1.6;
   const defs=[{...mk(GL.gran_sprite,18.5),p:.5,max:36000*K|0},{...mk(GL.tall_sprite,18.5),p:.3,max:22000*K|0},{...mk(GL.tall_sprite2||GL.tall_sprite,16.5),p:.2,max:14000*K|0}];
   const types=defs.map(d=>({mesh:new THREE.InstancedMesh(d.g,d.m,d.max),n:0,max:d.max}));
   const o=new THREE.Object3D(), col=new THREE.Color(); let tries=0;
@@ -1396,7 +1402,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       if(LIV&&LIV.aktiv) return; info.L.add(KP.root); if(info.ny){ const p=info.toW(-1.75,0,.75); KP.root.position.set(-1.75,terrainY(p.x,p.z)-info.L.position.y+(window.KPY??-.16),.75); KP.root.rotation.set(0,Math.atan2(1.75,.65),0); } else { KP.root.position.set(1.95,-.16,1.3); KP.root.rotation.set(0,-Math.PI/2,0); } KP.paddles(null); KP.play('sit',.1); buddy.visible=false; }
   async function goAshore(x0,z0,dirHint){
     if(GFX&&GL.mark&&GL.markn&&GL.wn&&!NARA){ try{ const {makeNara}=await import('./skog3d.js'); const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'), {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js'), loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-      NARA=makeNara(THREE,GFX,{scene,loader,terrainY,isWater:(x,z)=>maskAt(tex.w,x,z)>40,skog:(x,z)=>maskAt(tex.f,x,z)/255,trees:()=>TREES,wind:uWind,host:HOST,tid:U.time,NOISE,markBild:[GL.mark,GL.markn],LOW:matchMedia('(pointer:coarse)').matches,mark:M=>{ const u=terrain.material.userData.sh; if(u) for(const k in M) u.uniforms[k]=M[k]; }}); }catch(e){ console.warn('läger',e); } }
+      NARA=makeNara(THREE,GFX,{scene,loader,terrainY,isWater:(x,z)=>maskAt(tex.w,x,z)>40,skog:(x,z)=>maskAt(tex.f,x,z)/255,trees:()=>TREES,wind:uWind,host:HOST,tid:U.time,NOISE,markBild:[GL.mark,GL.markn],LOW:TEL||LATT,mark:M=>{ const u=terrain.material.userData.sh; if(u) for(const k in M) u.uniforms[k]=M[k]; }}); }catch(e){ console.warn('läger',e); } }
     if(NARA&&!NARA.N.prylar){ toast('Slår läger…'); await NARA.ladda().catch(e=>console.warn('läger',e)); }
     // närmaste land från punkten
     let best=null;
@@ -1466,7 +1472,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     makeCup();
     if(GL.Sky && !FX.sky){ FX.sky=new GL.Sky(); FX.sky.scale.setScalar(20000); const u=FX.sky.material.uniforms; u.turbidity.value=3.5; u.rayleigh.value=1.4; u.mieCoefficient.value=.004; u.mieDirectionalG.value=.86; FX.sky.visible=false; scene.add(FX.sky); }
     if(GL.Water && GL.wn && !FX.water){ FX.water=new GL.Water(new THREE.PlaneGeometry(4000,4000),{textureWidth:512,textureHeight:512,waterNormals:GL.wn,sunDirection:new THREE.Vector3(),sunColor:0xffd2a0,waterColor:0x0b2430,distortionScale:1.4,fog:true}); FX.water.rotation.x=-Math.PI/2; FX.water.visible=false; scene.add(FX.water); }
-    if(GL.EffectComposer && renderer && !FX.comp){ try{ const c=new GL.EffectComposer(renderer); c.addPass(new GL.RenderPass(scene,cam)); FX.bloom=new GL.Bloom(new THREE.Vector2(innerWidth,innerHeight),.3,.45,.92); c.addPass(FX.bloom); c.addPass(new GL.OutputPass()); c.setSize(innerWidth,innerHeight); c.setPixelRatio(Math.min(devicePixelRatio,1.5)); FX.comp=c; }catch(e){} }
+    if(GL.EffectComposer && renderer && !FX.comp){ try{ const c=new GL.EffectComposer(renderer); c.addPass(new GL.RenderPass(scene,cam)); FX.bloom=new GL.Bloom(new THREE.Vector2(innerWidth,innerHeight),.3,.45,.92); c.addPass(FX.bloom); c.addPass(new GL.OutputPass()); c.setSize(innerWidth,innerHeight); c.setPixelRatio(Math.min(devicePixelRatio,LATT?1:1.5)); FX.comp=c; }catch(e){} }
   }
   $('bLand').onclick=()=>goAshore(boat.position.x,boat.position.z);
   $('bWalk').onclick=()=>{ wk.x=CAMP.info.seat.x+CAMP.dx*1.2; wk.z=CAMP.info.seat.z+CAMP.dz*1.2; wk.dir=Math.atan2(-CAMP.dz,-CAMP.dx); yaw=0; dist=9; first=true; setMode('walk'); };
@@ -1520,15 +1526,18 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   addEventListener('touchend',()=>{ pinch=null; twist=null; });
   addEventListener('wheel',e=>{ if(overview){ const z0=ovZ; ovZ=Math.max(OVMIN,Math.min(OVMAX,ovZ*(1+e.deltaY*.001))); zoomToward(e.clientX,e.clientY,1-ovZ/z0); } else dist=Math.max(3,Math.min(1500,dist*(1+e.deltaY*.001))); },{passive:true});
   const keys={}; addEventListener('keydown',e=>keys[e.key]=1); addEventListener('keyup',e=>keys[e.key]=0);
-  setTimeout(()=>$('tip').style.opacity=0,4000);
+  setTimeout(()=>$('tip').style.opacity=0,4000); window.__latt=LATT;
 
   try{
     renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:!GFX,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));
     // nivå 0–2: högsta skärpa och ett tak för antalet bildpunkter, så att en stor skärm inte kostar mer än datorn orkar
-    if(GFX){ const pr=[1.1,1.6,2], tak=[1.1e6,1.7e6,5e6], tel=matchMedia('(pointer:coarse)').matches, gl=renderer.getContext(), ex=gl.getExtension('WEBGL_debug_renderer_info'); GFX.kort=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
-      GFX.niva=tel||GFX.inbyggd(GFX.kort)?1:2; GFX.grans=tel?26:20.5; GFX.pr=()=>Math.min(devicePixelRatio,pr[GFX.niva],Math.max(.75,Math.sqrt(tak[GFX.niva]/(innerWidth*innerHeight))));
-      GFX.byt=n=>{ resize(); const m=n===0?1024:2048; if(sun.shadow.mapSize.x!==m){ sun.shadow.mapSize.set(m,m); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } } for(const t of TREES) t.mesh.castShadow=n>0; renderer.shadowMap.needsUpdate=true; }; renderer.setPixelRatio(GFX.pr()); }
+    if(GFX){ const pr=[1.1,1.6,2], tak=[1.1e6,1.7e6,5e6], tel=TEL, gl=renderer.getContext(), ex=gl.getExtension('WEBGL_debug_renderer_info'); GFX.kort=ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+      GFX.niva=LATT?0:tel||GFX.inbyggd(GFX.kort)?1:2; GFX.grans=tel?26:20.5; GFX.pr=()=>Math.min(devicePixelRatio,pr[GFX.niva],Math.max(.75,Math.sqrt(tak[GFX.niva]/(innerWidth*innerHeight))));
+      GFX.byt=n=>{ resize(); const m=n===0?1024:2048; if(sun.shadow.mapSize.x!==m){ sun.shadow.mapSize.set(m,m); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } } for(const t of TREES) t.mesh.castShadow=n>0; renderer.shadowMap.needsUpdate=true;
+        // gick det tungt på en telefon börjar nästa tur i lätt läge direkt
+        if(n>0) try{ localStorage.removeItem('flyt.3dsvag'); }catch(e){} else if(TEL&&G3D==='auto'){ try{ localStorage.setItem('flyt.3dsvag','1'); }catch(e){} toast('3D går tungt här. Nästa gång startar det i lätt läge'); } }; renderer.setPixelRatio(GFX.pr()); }
+    if(LATT){ sun.shadow.mapSize.set(1024,1024); for(const t of TREES) t.mesh.castShadow=false; }
     renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const env=new THREE.Scene(); env.add(buildSky()); const pm=new THREE.PMREMGenerator(renderer); if(GFX){ SKYU.lin.value=1; renderer.info.autoReset=true; } scene.environment=pm.fromScene(env,0,1,40000).texture;
@@ -1542,7 +1551,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   // När turen är pausad och ingen rör skärmen räcker ett tiotal bilder i sekunden. Det sparar batteri.
   let rort=performance.now(), sistaBild=0; for(const ev of ['pointerdown','pointermove','wheel','touchmove','keydown','resize','click']) addEventListener(ev,()=>{ rort=performance.now(); },{passive:true,capture:true});
   const loop=now=>{
-    const vila=mode==='boat'&&!playing&&!(LIV&&LIV.aktiv)&&now-rort>2500; if(vila&&now-sistaBild<95){ requestAnimationFrame(loop); return; } sistaBild=now;
+    const vila=mode==='boat'&&!playing&&!(LIV&&LIV.aktiv)&&now-rort>2500; if(vila&&now-sistaBild<95||now-sistaBild<(LATT?31:TEL?15:0)){ requestAnimationFrame(loop); return; } sistaBild=now;   // telefoner med 120 Hz ritar 60 bilder, lätt läge 30
     const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt; U.time.value=tt;
     const moving=mode==='boat'&&playing&&km<totKm;
     if(moving) km=Math.min(totKm,km+SPEED/3600*dt*SPEEDS[speedI]);
@@ -1647,7 +1656,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     if(campLook && fotoOn && FOTO && FOTO.ready){ const sh=CAMP.sun&&CAMP.sun.set? hrs(CAMP.sun.set,1) : 22;
       /* natt: först när solen står djupt under horisonten, så sommarnatten förblir ljus */ const LK=dayLook(hour); LK.natt=THREE.MathUtils.smoothstep(-TRUESUN.y,.11,.25); livSync(); FOTO.render(dt,{...LK, rain: FOTO.cur.mood==='regn'? 1 : rainAmt(wx), wind: wx? Math.max(.4,Math.min(2.2,wx.w/4)) : 1}); if(LIV) LIV.render(renderer,dt,LK); }
     else if(campLook && FX.comp) FX.comp.render(); else { if(window.__cv){ cam.position.set(...window.__cv[0]); cam.lookAt(...window.__cv[1]); cam.updateMatrixWorld(); } if(GFX&&GL.wn&&!campLook&&!GFX.trasig&&!GFX.latt){ try{ SKYU.lin.value=1; const u=GFX.U; u.karta.value=overview?1:0; strandSyns(); { const sm=renderer.shadowMap; sm.autoUpdate=GFX.niva>1; if(GFX.niva<2&&(overview||!(GFX.takt()&1)||!GFX.skugga)){ sm.needsUpdate=true; GFX.skugga=1; } } if(overview) u.reflOn.value=0; else GFX.spegla(renderer,scene,cam,vattenY,[rib,ribFar,wakeA,wakeB,rain,...PINS,...veils.alla||[]]);
-          GFX.rita(renderer,scene,cam,{exp:GFX.exp||1.05,dis:overview?0:.00011*(1+(wx?wx.c*.8:0)),natt:GFX.natt||0,hor:SKY.hor,glod:.10+DIM.f*.06}); if(vila) GFX.vila(); else GFX.mat(dt); }catch(e){ console.warn('grafik av',e); GFX.trasig=true; renderer.setRenderTarget(null); SKYU.lin.value=0; } } else { if(GFX){ SKYU.lin.value=0; GFX.U.reflOn.value=0; } renderer.render(scene,cam); } }
+          GFX.rita(renderer,scene,cam,{exp:GFX.exp||1.05,dis:overview?0:.00011*(1+(wx?wx.c*.8:0)),natt:GFX.natt||0,hor:SKY.hor,glod:.10+DIM.f*.06}); if(vila) GFX.vila(); else if(!LATT) GFX.mat(dt); }catch(e){ console.warn('grafik av',e); GFX.trasig=true; renderer.setRenderTarget(null); SKYU.lin.value=0; } } else { if(GFX){ SKYU.lin.value=0; GFX.U.reflOn.value=0; } renderer.render(scene,cam); } }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

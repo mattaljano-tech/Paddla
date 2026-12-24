@@ -93,12 +93,12 @@ addEventListener('unhandledrejection',e=>say('Fel: '+(e.reason&&e.reason.message
 
 const $ = id => document.getElementById(id);
 // ---------- Lätt läge ----------
-// Väljs under Tempo i planeraren. Automatiskt: telefoner med lite minne eller få kärnor, i datasparläge, eller där 3D gick tungt sist.
+// Väljs under Tempo i planeraren. Automatiskt: bara telefoner med lite minne eller få kärnor, eller där 3D gick riktigt tungt sist (under 20 bilder i sekunden). Alla andra behåller den fina grafiken.
 // Lätt läge ritar 30 bilder i sekunden, färre träd och hus, enklare skuggor och färre bildpunkter.
 const TEL = matchMedia('(pointer:coarse)').matches, G3D = (() => { try { return location.hash.includes('latt') ? 'latt' : localStorage.getItem('flyt.3d') || 'auto'; } catch(e){ return 'auto'; } })();
 const SVAG = (() => { try { return !!localStorage.getItem('flyt.3dsvag'); } catch(e){ return false; } })();
 let BILDER = 0;   // ritade bilder
-const LATT = G3D==='latt' || G3D==='auto' && (SVAG || TEL && ((navigator.deviceMemory||8)<=3 || (navigator.hardwareConcurrency||8)<=4 || !!(navigator.connection && navigator.connection.saveData)));
+const LATT = G3D==='latt' || G3D==='auto' && (SVAG || TEL && ((navigator.deviceMemory||8)<=3 || (navigator.hardwareConcurrency||8)<=4));
 const fail = t => { $('msg').innerHTML = t; $('prog').style.display='none'; };
 
 // ---------- Rutten från planeraren ----------
@@ -1549,7 +1549,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
       GFX.niva=LATT?0:tel||GFX.inbyggd(GFX.kort)?1:2; GFX.grans=tel?26:20.5; GFX.pr=()=>Math.min(devicePixelRatio,pr[GFX.niva],Math.max(.75,Math.sqrt(tak[GFX.niva]/(innerWidth*innerHeight))));
       GFX.byt=n=>{ resize(); const m=n===0?1024:2048; if(sun.shadow.mapSize.x!==m){ sun.shadow.mapSize.set(m,m); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } } for(const t of TREES) t.mesh.castShadow=n>0; renderer.shadowMap.needsUpdate=true;
         // gick det tungt på en telefon börjar nästa tur i lätt läge direkt
-        if(n>0) try{ localStorage.removeItem('flyt.3dsvag'); }catch(e){} else if(TEL&&G3D==='auto'){ try{ localStorage.setItem('flyt.3dsvag','1'); }catch(e){} toast('3D går tungt här. Nästa gång startar det i lätt läge'); } }; renderer.setPixelRatio(GFX.pr()); }
+        if(n>0) try{ localStorage.removeItem('flyt.3dsvag'); }catch(e){} else if(TEL&&G3D==='auto'&&GFX.ms>50){ try{ localStorage.setItem('flyt.3dsvag','1'); }catch(e){} toast('3D går tungt här. Nästa gång startar det i lätt läge. Du kan ändra det under Tempo'); } }; renderer.setPixelRatio(GFX.pr()); }
     if(LATT){ sun.shadow.mapSize.set(1024,1024); for(const t of TREES) t.mesh.castShadow=false; }
     renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;

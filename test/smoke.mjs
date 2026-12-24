@@ -115,6 +115,7 @@ for (const [val, koll, vad] of [['tur', () => !document.getElementById('meny').h
   if (c.fel) errors.push('stockholm: ' + c.fel.slice(0, 300)); if (!(c.stad > 1000)) errors.push('stockholm: för få hus (' + c.stad + ')'); if (!(c.broar > 0)) errors.push('stockholm: inga broar'); if (!(c.kaj > 0)) errors.push('stockholm: inga kajer');
   await pg.screenshot({ path: 'shots/stockholm.png', timeout: 150000 }).catch(() => {}); await ctx.close(); }
 { const { pg, ctx } = await page('3d', '/spel.html', init, 25000);
+  const varn = []; pg.on('console', m => { if (m.type() === 'warning' && /^(läger|strand|brasliv|grafik av)/.test(m.text())) varn.push(m.text().slice(0, 160)); });
   const ok = await pg.evaluate(() => !!document.querySelector('canvas'));
   if (!ok) errors.push('3d: ingen canvas');
   // testmaskinen ritar 3D med processorn och kan ta över en minut på sig för ett klick: tryck då direkt på knappen. Det som räknas är att lägret byggs.
@@ -122,6 +123,10 @@ for (const [val, koll, vad] of [['tur', () => !document.getElementById('meny').h
   await pg.waitForFunction(() => document.body.classList.contains('camp') && window.__lager, null, { timeout: 120000 }).catch(() => errors.push('3d: lägret byggdes inte'));
   console.log('Läger:', await pg.evaluate(() => window.__lager));
   await pg.waitForTimeout(6000); await pg.screenshot({ path: 'shots/lager.png', timeout: 150000 });
+  // tryck på land i översikten: då ska man gå i land där. Skärmen provas i ett rutnät tills en punkt träffar land.
+  const iland = await pg.evaluate(async () => { const v = ms => new Promise(r => setTimeout(r, ms)), id = i => document.getElementById(i), camp = () => document.body.classList.contains('camp'); id('bBoat').click(); await v(1500); if (camp()) return 'kom inte tillbaka till båten'; id('bView').click(); await __tyngd(); await v(4000); await __tyngd();
+    for (const y of [.35, .5, .65, .25]) for (const x of [.2, .5, .8]) { for (const t of ['pointerdown', 'pointerup']) id('c').dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: innerWidth * x, clientY: innerHeight * y, pointerId: 7, pointerType: 'touch' })); for (let i = 0; i < 8 && !camp(); i++) await v(500); if (camp()) return ''; } return 'inget tryck på land gick i land'; }).catch(e => e.message);
+  if (iland) errors.push('3d översikt: ' + iland); if (varn.length) errors.push('3d läger: ' + varn.join(' | '));
   await ctx.close(); }
 // Lätt 3D: samma tur ska bli mycket lättare att rita än på en vanlig telefon
 { const mat = async latt => { const ctx = await browser.newContext({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }), pg = await ctx.newPage(); pg.on('pageerror', e => errors.push('lätt 3d: ' + e.message)); await pg.addInitScript(init + `localStorage.setItem('flyt.3d','${latt}');`); await pg.goto(B + '/spel.html'); await pg.waitForFunction(() => window.__tyngd && document.getElementById('load').style.display === 'none', null, { timeout: 120000 }).catch(() => errors.push('lätt 3d: startade inte (' + latt + ')')); await pg.waitForTimeout(3000); const r = await pg.evaluate(() => window.__tyngd && __tyngd()).catch(() => null); if (latt === 'latt') await pg.screenshot({ path: 'shots/latt.png', timeout: 150000 }).catch(() => {}); await ctx.close(); return r; };

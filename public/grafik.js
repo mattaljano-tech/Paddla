@@ -75,21 +75,24 @@ export function makeGrafik(THREE) {
   G.TRAD = [['gran1', 18], ['gran2', 18], ['tall1', 18], ['tall2', 18], ['tall3', 18], ['bjork1', 16], ['bjork2', 16], ['al1', 9]];
   G.tradMaterial = (map, norm, extra, rader = 2, bildH = 2048) => {
     const m = new THREE.MeshLambertMaterial({ map, alphaTest: .4, side: THREE.DoubleSide });
-    m.customProgramCacheKey = () => 'trad' + rader + '_' + bildH;   // annars delar träd och strandväxter samma program
+    const glant = !!extra.glant;   // träd mellan kameran och båten löses upp, annars ser man bara löv i smala vatten
+    m.customProgramCacheKey = () => 'trad' + rader + '_' + bildH + (glant ? 'g' : '');   // annars delar träd och strandväxter samma program
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { tYta: { value: norm }, uSunT: U.sun, uSunC: U.sunC, uSunI: U.sunI, uAmb: U.amb, uHost: extra.host, uTimeT: extra.tid, uWindT: extra.vind });
+      Object.assign(sh.uniforms, { tYta: { value: norm }, uSunT: U.sun, uSunC: U.sunC, uSunI: U.sunI, uAmb: U.amb, uHost: extra.host, uTimeT: extra.tid, uWindT: extra.vind }, glant ? { uGl: extra.glant, uGlR: extra.glantR } : null);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-          attribute vec2 cell; varying vec2 vCell; varying float vHoj; varying vec3 vWT, vRight, vUt; varying float vSlump; uniform float uTimeT,uWindT;`)
+          attribute vec2 cell; varying vec2 vCell; varying float vHoj; varying vec3 vWT, vRight, vUt; varying float vSlump; uniform float uTimeT,uWindT;${glant ? ' uniform vec4 uGl; uniform float uGlR; varying float vGl;' : ''}`)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
           vCell=cell; vMapUv=vec2((uv.x+cell.x)*.25,(uv.y+${rader - 1}.-cell.y)/${rader}.); vHoj=uv.y;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 rot=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz; vSlump=fract(sin(dot(rot.xz,vec2(12.989,78.233)))*43758.5453);
           vRight=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*vec3(normal.z,0.,-normal.x)); vUt=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*vec3(normal.x,0.,normal.z));
-          transformed.x+=sin(uTimeT*1.1+rot.x*.05+rot.z*.03)*uv.y*uv.y*.16*uWindT;`)
+          transformed.x+=sin(uTimeT*1.1+rot.x*.05+rot.z*.03)*uv.y*uv.y*.16*uWindT;
+          ${glant ? '{ vec2 ga=uGl.xy, gb=uGl.zw-uGl.xy; float gt=clamp(dot(rot.xz-ga,gb)/max(dot(gb,gb),.001),0.,1.); vGl=uGlR>.5?smoothstep(uGlR*.55,uGlR,length(rot.xz-ga-gb*gt)):1.; }' : ''}`)
         .replace('#include <project_vertex>', '#include <project_vertex>\n vWT=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-          uniform sampler2D tYta; uniform vec3 uSunT,uSunC,uAmb; uniform float uSunI,uHost; varying vec2 vCell; varying float vHoj,vSlump; varying vec3 vWT,vRight,vUt; vec3 gYta; float gLov;`)
+          uniform sampler2D tYta; uniform vec3 uSunT,uSunC,uAmb; uniform float uSunI,uHost; varying vec2 vCell; varying float vHoj,vSlump; varying vec3 vWT,vRight,vUt; vec3 gYta; float gLov;${glant ? ' varying float vGl;' : ''}`)
         .replace('#include <map_fragment>', `
+          ${glant ? 'if(vGl<.995&&vGl<fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard;' : ''}
           vec2 dU=vMapUv*vec2(2048.,${bildH}.); float mip=max(0.,.5*log2(max(dot(dFdx(dU),dFdx(dU)),dot(dFdy(dU),dFdy(dU))))); vec4 tx=texture2D(map,vMapUv,-.6);
           tx.a*=1.+mip*.32; vec3 kr=(texture2D(tYta,vMapUv).rgb-.5)*2.;                 // kronan ska inte glesna på håll
           gLov=${rader > 1 ? 'step(4.5,vCell.x+vCell.y*4.)' : '0.'}*step(.02,tx.g-tx.b*1.15);

@@ -38,3 +38,29 @@ export function iVatten(t, u, v, tol) {
   for (const p of t.polys) { let c = false; for (const r of p) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > v) !== (r[j][1] > v) && u < (r[j][0] - r[i][0]) * (v - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) return true; }
   for (const g of t.lines) for (let i = 1; i < g.length; i++) { const [ax, ay] = g[i - 1], dx = g[i][0] - ax, dy = g[i][1] - ay, q = Math.max(0, Math.min(1, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(u - ax - q * dx, v - ay - q * dy) < tol) return true; }
   return false; }
+
+// Vattnets höjd längs rutten. Höjdkartan är ojämn i smala vatten (träd, broar och vass står högre än vattnet), och då fick ån backar som man paddlade upp för.
+// Sjöar och hav ligger fast. Däremellan faller ån jämnt åt ett enda håll.
+// s = meter längs rutten, h = höjden i kartan, fast = 1 där nivån är känd (sjö eller hav). Ger den jämnade höjden.
+export function jamnaNiva(s, h, fast) {
+  const n = s.length, ut = Float64Array.from(h), R = 500;   // en damm eller fors sprids över ungefär så här många meter åt varje håll
+  for (let i = 0; i < n;) { if (fast[i]) { i++; continue; } let e = i; while (e < n && !fast[e]) e++;   // i…e-1 är å
+    const A = i ? h[i - 1] : null, B = e < n ? h[e] : null, m = e - i, sA = i ? s[i - 1] : s[i], sB = e < n ? s[e] : s[e - 1], L = sB - sA || 1;
+    if (A !== null && B !== null && (Math.abs(A - B) < .5 || L < 500)) { for (let k = i; k < e; k++) ut[k] = A + (B - A) * (s[k] - sA) / L; i = e; continue; }
+    // störningar går nästan alltid uppåt: ta ett lågt värde i närheten
+    const lag = []; for (let k = i, a = i, b = i; k < e; k++) { while (s[a] < s[k] - 220) a++; while (b < e && s[b] <= s[k] + 220) b++; const v = Array.from(h.slice(a, b)).sort((p, q) => p - q); lag.push(v[Math.floor(v.length * .25)]); }
+    // åt vilket håll faller ån? Kända nivåer i ändarna går först, annars jämförs första och sista tredjedelen
+    const med = a => a.sort((p, q) => p - q)[a.length >> 1], t = Math.max(1, Math.floor(m / 3)), h0 = A ?? med(lag.slice(0, t)), h1 = B ?? med(lag.slice(-t)), ned = h1 <= h0 ? -1 : 1;
+    const lo = A !== null && B !== null ? Math.min(A, B) : -1e9, hi = A !== null && B !== null ? Math.max(A, B) : 1e9, grund = A !== null && B === null ? A : B !== null && A === null ? B : null;
+    const v = lag.map(x => Math.max(lo, Math.min(hi, x)));
+    // jämnast möjliga linje som aldrig vänder (pool adjacent violators)
+    const P = []; for (const x of v) { P.push([x * ned, 1]); while (P.length > 1 && P[P.length - 2][0] > P[P.length - 1][0]) { const [y, c] = P.pop(), q = P[P.length - 1]; q[0] = (q[0] * q[1] + y * c) / (q[1] + c); q[1] += c; } }
+    const mono = []; for (const [x, c] of P) for (let k = 0; k < c; k++) mono.push(x * ned);
+    if (grund !== null && Math.abs(mono[0] - mono[m - 1]) < .8) mono.fill(grund);
+    // runda av trappstegen, och möt de kända nivåerna i ändarna
+    const v0 = A ?? mono[0], v1 = B ?? mono[m - 1], ds = L / Math.max(1, m - 1), r = Math.min(R, L / 3), K = Math.max(1, Math.round(r / ds)), vid = q => q < 0 ? v0 : q >= m ? v1 : mono[q];
+    for (let k = 0; k < m; k++) { let q = 0, w = 0; for (let d = -K; d <= K; d++) { const g = K + 1 - Math.abs(d); q += vid(k + d) * g; w += g; } let y = q / w; const x = s[i + k];
+      if (A !== null && x - sA < r) y = A + (y - A) * (x - sA) / r; if (B !== null && sB - x < r) y = B + (y - B) * (sB - x) / r; ut[i + k] = y; }
+    i = e; }
+  return ut;
+}

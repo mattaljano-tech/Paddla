@@ -128,8 +128,8 @@ export function rensaHus(HUS, KYRKTORN, toXZ, { kranar, broar, kyrkor }) {
   for (const B of broar) for (const p of B.pyloner) { const q = toXZ(...p); for (const H of HUS) if (H.h > 60 && Math.hypot(H.x - q[0], H.z - q[1]) < 28) H.bort = 1; }
   for (const K of kyrkor) { const q = toXZ(...K.p); for (const H of HUS) if (H.A > 500 && Math.hypot(H.x - q[0], H.z - q[1]) < 30) H.bort = 1; for (const T of KYRKTORN) if (Math.hypot(T[0] - q[0], T[1] - q[1]) < K.r) T.klar = 1; }
 }
-// ligger kartans vägbit på en av de stora broarna? Då ritas den med bron
-export const paStorBro = (pts, toXZ, broar) => broar.some(B => { const a = toXZ(...B.a), b = toXZ(...B.b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; return pts.every(p => { const u = (p[0] - a[0]) * ux + (p[1] - a[1]) * uz, v = (p[1] - a[1]) * ux - (p[0] - a[0]) * uz; return u > -80 && u < l + 80 && Math.abs(v) < 26; }); });
+// ligger det mesta av kartans vägbit på en av de stora broarna? Då ritas den med bron
+export const paStorBro = (pts, toXZ, broar) => broar.some(B => { const a = toXZ(...B.a), b = toXZ(...B.b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; let pa = 0, alla = 0; for (let i = 1; i < pts.length; i++) { const [x, z] = pts[i - 1], [X, Z] = pts[i], m = Math.hypot(X - x, Z - z), n = Math.max(1, Math.ceil(m / 10)); for (let k = 0; k < n; k++) { const t = (k + .5) / n, p = x + (X - x) * t - a[0], q = z + (Z - z) * t - a[1], u = p * ux + q * uz, v = q * ux - p * uz; alla += m / n; if (u > -80 && u < l + 80 && Math.abs(v) < 26) pa += m / n; } } return pa > alla * .6; });
 
 // ---------- Bockkranen ----------
 export function ritaKran(M, K, { toXZ, terrainY, C, enkelt }) {

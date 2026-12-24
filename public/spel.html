@@ -399,7 +399,7 @@ function terrainMaterial(tex){
         vec2 uv=(vW+uSize*.5)/uSize; vec4 m1=texture2D(uM1,uv), m2=texture2D(uM2,uv);
         float n=fbm(vW*.004), n2=fbm(vW*.03), n3=vnoise(vW*.25);
         float water=smoothstep(.44,.56,m1.r+(n2-.5)*.06+(n3-.5)*.03)*(1.-smoothstep(.5,1.6,vH-vWL));   // strandlinjen följer kartan, men vattnet klättrar inte upp för backar
-        float slope=1.-clamp(vWN.y,0.,1.);
+        float slope=1.-clamp(vWN.y,0.,1.), brant=1.-1./sqrt(1.+dot(vWN.xz,vWN.xz)/max(.01,vWN.y*vWN.y)/${(EX*EX).toFixed(2)});
         vec3 meadow=mix(vec3(.33,.40,.20),vec3(.46,.49,.27),n);
         meadow=mix(meadow,vec3(.26,.34,.16),n2*.6); meadow*=.86+.28*n3; meadow=mix(meadow,vec3(.44,.40,.27)*(.85+.3*n2),uSea*.75);
         vec3 field=mix(vec3(.60,.56,.34),vec3(.45,.49,.27),n2) * (.94+.06*sin(vW.x*.12+n*20.)); field=mix(field,vec3(.42,.36,.26)*(.9+.2*n2),uSea*.8);
@@ -415,17 +415,17 @@ function terrainMaterial(tex){
         land=mix(land,gata,stad);
         land=mix(land,forest,smoothstep(.25,.75,m1.g));
         land=mix(land,mix(vec3(.62,.58,.48),vec3(.36,.37,.38),stad),smoothstep(.35,.7,m2.a)*(.55+.4*stad)*(1.-water));
-        land=mix(land,vec3(.52,.50,.46)*(.85+.3*n3),smoothstep(.22,.45,slope)*(1.-stad*.8));
+        land=mix(land,vec3(.50,.48,.44)*(.85+.3*n3),smoothstep(.17,.34,brant+(n2-.5)*.07)*(1.-stad*.8));
         float shore=smoothstep(.08,.5,m2.r)*(1.-water)*(1.-stad);
         land=mix(land,${GFX?'mix(vec3(.41,.38,.30),vec3(.30,.30,.24),n3)':'mix(vec3(.60,.56,.45),vec3(.44,.43,.37),n3)'},shore*.75);
         ${GFX?`{ float nv=1.-smoothstep(25.,220.,vdc); if(nv>.0){ float a1=vnoise(vW*1.3), a2=vnoise(vW*4.7+3.), a3=vnoise(vW*17.), a4=fbm(vW*.45+11.);
             vec3 barr=mix(vec3(.30,.24,.15),vec3(.42,.34,.21),a3), mossa=mix(vec3(.22,.29,.11),vec3(.36,.42,.17),a2), gras=mix(vec3(.27,.33,.14),vec3(.50,.49,.27),a2*.6+a3*.4), jord=mix(vec3(.26,.22,.17),vec3(.40,.35,.27),a3);
-            vec3 skog=mix(barr,mossa,smoothstep(.38,.6,a4)); vec3 mk=mix(gras,skog,smoothstep(.25,.75,m1.g)); mk=mix(mk,jord,shore*smoothstep(.35,.7,a1)*.7); mk*=.72+.5*a3*a2+.18*a1; land=mix(land,mk,nv*.88*(1.-stad)*(1.-smoothstep(.22,.45,slope))); }
+            vec3 skog=mix(barr,mossa,smoothstep(.38,.6,a4)); vec3 mk=mix(gras,skog,smoothstep(.25,.75,m1.g)); mk=mix(mk,jord,shore*smoothstep(.35,.7,a1)*.7); mk*=.72+.5*a3*a2+.18*a1; land=mix(land,mk,nv*.88*(1.-stad)*(1.-smoothstep(.17,.34,brant))); }
           land=mix(land,land*.45,smoothstep(.30,.50,m1.r)*(1.-water)*(1.-stad)); }`:''}
         ${GFX&&GL.wn?`gMark=0.; if(uNara>.5&&vdc<70.){ float w0=(1.-smoothstep(26.,70.,vdc))*(1.-water)*(1.-stad); if(w0>.01){ float vx=smoothstep(.40,.60,fbm(vW*.55+3.)), a5=fbm(vW*.45+11.), dl=uLag.z>.5?length(vW-uLag.xy):99.;
             float wm=smoothstep(.42,.58,a5+(n3-.5)*.12)*smoothstep(2.6,6.5,dl+(n3-.5)*2.), sk=max(smoothstep(.25,.75,m1.g),1.-smoothstep(5.,9.,dl));
             vec3 tb=dubbel(tBarr,vW,vx).rgb*vec3(.98,1.08,1.14), tm=dubbel(tMossa,vW,vx).rgb*vec3(1.16,1.10,1.05), tg=land*(.55+1.5*dot(tm,vec3(.3,.6,.1)));
-            land=mix(land,mix(tg,mix(tb,tm,wm)*(.86+.28*a5),sk)*mix(1.,.62,smoothstep(.30,.50,m1.r)),w0*(1.-smoothstep(.25,.5,slope)*.7)); gMark=w0; gMarkN=mix(dubbel(tBarrN,vW,vx).xyz,dubbel(tMossaN,vW,vx).xyz,wm*sk)*2.-1.; } }`:''}
+            land=mix(land,mix(tg,mix(tb,tm,wm)*(.86+.28*a5),sk)*mix(1.,.62,smoothstep(.30,.50,m1.r)),w0*(1.-smoothstep(.17,.34,brant)*.7)); gMark=w0; gMarkN=mix(dubbel(tBarrN,vW,vx).xyz,dubbel(tMossaN,vW,vx).xyz,wm*sk)*2.-1.; } }`:''}
         float deep=smoothstep(.55,.98,m2.g);
         vec3 wcol=mix(vec3(.16,.40,.45),vec3(.06,.22,.33),deep);
         wcol=mix(wcol,vec3(.42,.66,.62),(1.-smoothstep(.55,.85,m2.r))*.6);
@@ -718,15 +718,24 @@ function buildHouses(){
   const tris=M.build(houseMaterial()); window.__city={hus:n,stad:city,torn:spires,trianglar:Math.round(tris),kallor:HOUSES.length,fartyg:nf,landmarken:lm,flyttade,vack};
 }
 // Kajer: där staden möter vattnet blir strandkanten en stenmur i stället för en sandstrand
-// Kajer av huggen sten. I en storstad längs allt vatten, i en småstad bara där husen står nära, och lägre.
+// Kajer av huggen sten: höga i innerstaden, även i smala kanaler, och låga i småstäder där husen står nära vattnet.
+let KAJER=null;
+function valjKajer(){
+  if(KAJER) return KAJER; KAJER=new Map();
+  SHORE.forEach(([a,b],i)=>{ const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2; if(Math.abs(mx)>W/2-300||Math.abs(mz)>HZ/2-300) return; const L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.4) return; let nx=(b[1]-a[1])/L, nz=-(b[0]-a[0])/L; if(maskAt(WMASK,mx+nx*16,mz+nz*16)>maskAt(WMASK,mx-nx*16,mz-nz*16)){ nx=-nx; nz=-nz; }   // pekar in mot land
+    if(maskAt(CMASK,mx+nx*22,mz+nz*22)<120||![16,10,6].some(q=>maskAt(WMASK,mx-nx*q,mz-nz*q)>100)||maskAt(WMASK,mx+nx*20,mz+nz*20)>60) return;
+    const stor=STORSTAD&&tatAt(mx+nx*20,mz+nz*20)>.35; if(!stor&&(![9,15,21,27].some(r=>maskAt(HMASK,mx+nx*r,mz+nz*r)>90)||[9,18].some(r=>maskAt(FMASK,mx+nx*r,mz+nz*r)>120))) return;
+    KAJER.set(i,{mx,mz,nx,nz,L,stor}); });
+  return KAJER;
+}
 function buildQuays(){
-  const M=mesher(), sten=new THREE.Color('#77716a'), topp=new THREE.Color('#827c72'), ute=[16,10,6]; let n=0;
-  for(const [a,b] of SHORE){ const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2; if(Math.abs(mx)>W/2-300||Math.abs(mz)>HZ/2-300) continue; const L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.4) continue; let nx=(b[1]-a[1])/L, nz=-(b[0]-a[0])/L; if(maskAt(WMASK,mx+nx*16,mz+nz*16)>maskAt(WMASK,mx-nx*16,mz-nz*16)){ nx=-nx; nz=-nz; }   // pekar in mot land
-    if(maskAt(CMASK,mx+nx*22,mz+nz*22)<120||!ute.some(q=>maskAt(WMASK,mx-nx*q,mz-nz*q)>100)||maskAt(WMASK,mx+nx*20,mz+nz*20)>60) continue;
-    const stor=STORSTAD&&tatAt(mx+nx*20,mz+nz*20)>.35, hojd=stor?2.7:1.25, w=stor?14:6; if(!stor&&(![9,15,21,27].some(r=>maskAt(HMASK,mx+nx*r,mz+nz*r)>90)||[9,18].some(r=>maskAt(FMASK,mx+nx*r,mz+nz*r)>120))) continue;
+  const M=mesher(), sten=new THREE.Color('#77716a'), topp=new THREE.Color('#827c72'); let n=0;
+  for(const [i,{mx,mz,nx,nz,L,stor}] of valjKajer()){ const [a,b]=SHORE[i], hojd=stor?2.7:1.25, w=stor?14:6;
     let y=1e9; for(const q of [14,24,36,50]) if(maskAt(WMASK,mx-nx*q,mz-nz*q)>200) y=Math.min(y,terrainY(mx-nx*q,mz-nz*q)); if(y>1e8){ const q=[5,8,11].find(q=>maskAt(WMASK,mx-nx*q,mz-nz*q)>140); if(q) y=terrainY(mx-nx*q,mz-nz*q); } if(y>1e8) continue; const t=y+hojd, c=M.at(mx,mz), e=(b[0]-a[0])/L*.4, f=(b[1]-a[1])/L*.4, A=[a[0]-e,a[1]-f], D=[b[0]+e,b[1]+f], B=[y,0,0];
-    M.quad(c,[A[0],y-1.5,A[1]],[D[0],y-1.5,D[1]],[D[0],t,D[1]],[A[0],t,A[1]],sten,null,B,[-nx,0,-nz]); const T=(P,Q)=>{ M.tri(c,P,[0,1,0],topp,null,B); M.tri(c,Q,[0,1,0],topp,null,B); };
-    T([[A[0],t,A[1]],[D[0],t,D[1]],[D[0]+nx*w,t+.1,D[1]+nz*w]],[[A[0],t,A[1]],[D[0]+nx*w,t+.1,D[1]+nz*w],[A[0]+nx*w,t+.1,A[1]+nz*w]]); n++; }
+    M.quad(c,[A[0],y-1.5,A[1]],[D[0],y-1.5,D[1]],[D[0],t,D[1]],[A[0],t,A[1]],sten,null,B,[-nx,0,-nz]);
+    // plattorna följer marken inåt, så att den inte sticker upp genom dem
+    const upp=(P,r)=>Math.max(t+.1,Math.min(t+2.5,terrainY(P[0]+nx*r,P[1]+nz*r)+.06)), rad=[0,w/2,w].map(r=>[A,D].map(P=>[P[0]+nx*r,r?upp(P,r):t,P[1]+nz*r]));
+    for(let k=1;k<3;k++){ const [p,q]=rad[k-1], [v,u]=rad[k]; for(const T of [[p,q,u],[p,u,v]]) M.tri(c,T,[0,1,0],topp,null,B); } n++; }
   if(n) M.build(stenMaterial(),false); if(window.__city) window.__city.kaj=n;
 }
 // Huggen sten: skift och fogar på sidorna, plattor ovanpå, mörkt och vått nere vid vattnet (aB.x = vattnets höjd)
@@ -734,15 +743,15 @@ function stenMaterial(){
   const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
   m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; varying vec3 vP, vNo; varying float vVatt;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=(modelMatrix*vec4(transformed,1.)).xyz; vNo=normal; vVatt=aB.x;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP, vNo; varying float vVatt;'+NOISE).replace('#include <color_fragment>',`#include <color_fragment>
-      { float plan=step(.5,abs(vNo.y)); vec2 q=plan>.5? vP.xz/vec2(1.5,1.0) : vec2(dot(vP.xz,normalize(vec2(-vNo.z,vNo.x)+1e-5))/1.35,(vP.y-vVatt)/.52); float rad=floor(q.y); q.x+=mod(rad,2.)*.5; vec2 f=fract(q), aa=fwidth(q)+1e-4, k=smoothstep(vec2(0.),vec2(.035)+aa,f)*smoothstep(vec2(0.),vec2(.035)+aa,1.-f);
+      { float plan=step(.5,abs(vNo.y)); vec2 q=plan>.5? vP.xz/vec2(.95,.6) : vec2(dot(vP.xz,normalize(vec2(-vNo.z,vNo.x)+1e-5))/1.35,(vP.y-vVatt)/.52); float rad=floor(q.y); q.x+=mod(rad,2.)*.5; vec2 f=fract(q), aa=fwidth(q)+1e-4, k=smoothstep(vec2(0.),vec2(.035)+aa,f)*smoothstep(vec2(0.),vec2(.035)+aa,1.-f);
         float fog=mix(k.x*k.y,.93,smoothstep(.25,.9,max(aa.x,aa.y))), s=hash(floor(q)+rad*3.7);
-        diffuseColor.rgb*=(.80+.34*mix(s,.5,smoothstep(.5,1.5,max(aa.x,aa.y))))*(.62+.38*fog)*(.84+.32*vnoise(vP.xz*.35+vP.y));
+        diffuseColor.rgb*=(.80+.34*mix(s,.5,smoothstep(.5,1.5,max(aa.x,aa.y))))*mix(1.,.62+.38*fog,1.-.45*plan)*(.80+.40*vnoise(vP.xz*.35+vP.y))*(.94+.12*vnoise(vP.xz*2.7));
         if(plan<.5){ float h=vP.y-vVatt; diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.42,.46,.36),diffuseColor.rgb,smoothstep(.12,.75,h+(vnoise(vP.xz*1.3)-.5)*.35)); } }`); };
   return m;
 }
 // Broar: ju längre från land, desto högre upp – så att man kan paddla under
 function buildBridges(){
-  const stora=MARKEN.broar; if(!BRIDGES.length&&!stora.length) return; const M=mesher(800), RM=mesher(800), sida=new THREE.Color('#77726a'), asfalt=new THREE.Color('#5a5b5d'), plank=new THREE.Color('#86704f'), balk=new THREE.Color('#6b583e'), ben=new THREE.Color('#847e73'), jarn=new THREE.Color('#3f4a47'); let n=0;
+  const stora=MARKEN.broar; if(!BRIDGES.length&&!stora.length) return; const M=mesher(800), RM=mesher(800), sida=new THREE.Color('#77726a'), asfalt=new THREE.Color('#5a5b5d'), plank=new THREE.Color('#86704f'), balk=new THREE.Color('#6b583e'), ben=new THREE.Color('#847e73'), jarn=new THREE.Color('#3f4a47'), platta=new THREE.Color('#8a857c'); let n=0;
   const andar=new Map(), nyck=p=>Math.round(p[0]/3)+','+Math.round(p[1]/3); for(const B of BRIDGES) for(const p of [B.pts[0],B.pts.at(-1)]) andar.set(nyck(p),(andar.get(nyck(p))||0)+1);   // en bro kan vara delad i flera bitar
   const lada=(c,x,z,nn,s,t,y0,y1,col)=>{ const Q=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([u,v])=>[x+nn[0]*s*u-nn[1]*t*v,z+nn[1]*s*u+nn[0]*t*v]); for(let k=0;k<4;k++){ const p=Q[k],q=Q[(k+1)%4]; M.quad(c,[p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],y1,q[1]],[p[0],y1,p[1]],col); } };
   const land=(x,z)=>{ if(maskAt(WMASK,x,z)<90) return 0; for(let r=8;r<330;r+=r<60?8:16) for(let k=0;k<12;k++) if(maskAt(WMASK,x+Math.cos(k*.5236)*r,z+Math.sin(k*.5236)*r)<90) return r; return 330; };
@@ -755,7 +764,7 @@ function buildBridges(){
     const Y=P.map((p,i)=>D[i]? terrainY(p[0],p[1])+Math.min(26,2.9+D[i]*.085) : terrainY(p[0],p[1])+(!i&&u0||i===P.length-1&&u1?.08:1.1)); for(let s=0;s<3;s++) for(let i=1;i<Y.length-1;i++) Y[i]=(Y[i-1]+Y[i]*2+Y[i+1])/4;
     const w=Br.w/2, th=Math.min(1.5,.5+Br.w*.06), N=P.map((p,i)=>{ const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1; return [(b[1]-a[1])/L,-(b[0]-a[0])/L]; });
     let sedan=0, u=0; for(let i=1;i<P.length;i++){ const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],c=M.at(a[0],a[1]),rc=RM.at(a[0],a[1]), l=Math.hypot(b[0]-a[0],b[1]-a[1]), e=(p,q,s,y)=>[p[0]+q[0]*s,y,p[1]+q[1]*s], la=e(a,na,w,Y[i-1]),ra=e(a,na,-w,Y[i-1]),lb=e(b,nb,w,Y[i]),rb=e(b,nb,-w,Y[i]), dn=(p,k)=>[p[0],p[1]+k,p[2]], pafart=i===1&&u0||i===P.length-1&&u1;
-      M.face(c,[la,lb,rb],vag,true); M.face(c,[la,rb,ra],vag,true); M.quad(c,dn(la,-th),dn(lb,-th),dn(rb,-th),dn(ra,-th),kant,null,null,[0,-1,0]);
+      const band=Br.w>7?[[w,w-1.7,platta],[w-1.7,1.7-w,vag],[1.7-w,-w,platta]]:[[w,-w,vag]]; for(const [v,h,f] of band){ const p=e(a,na,v,Y[i-1]), q=e(b,nb,v,Y[i]), r=e(b,nb,h,Y[i]), t=e(a,na,h,Y[i-1]); M.face(c,[p,q,r],f,true); M.face(c,[p,r,t],f,true); } M.quad(c,dn(la,-th),dn(lb,-th),dn(rb,-th),dn(ra,-th),kant,null,null,[0,-1,0]);
       for(const [p,q,s] of [[la,lb,1],[ra,rb,-1]]){ M.quad(c,dn(p,-th),dn(q,-th),dn(q,.12),dn(p,.12),kant,null,null,[na[0]*s,0,na[1]*s]); if(!pafart) RM.quad(rc,dn(p,.1),dn(q,.1),dn(q,1.2),dn(p,1.2),tra?balk:jarn,[[u,0],[u+l,0],[u+l,1],[u,1]],[tra?1:0,0,0],[na[0]*s,0,na[1]*s]); }
       // landfäste av sten där bron lämnar stranden
       if(!D[i-1]!==!D[i]){ let x=D[i-1]?1:0, y=1-x; for(let v=0;v<5;v++){ const m=(x+y)/2; if(maskAt(WMASK,a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m)<90) x=m; else y=m; } const X=a[0]+(b[0]-a[0])*x, Z=a[1]+(b[1]-a[1])*x; lada(c,X,Z,na,w+.3,1.1,terrainY(X,Z)-2.5,Y[i-1]+(Y[i]-Y[i-1])*x-th+.02,ben); }
@@ -863,8 +872,8 @@ function buildShore(tex){
   const grus=[]; for(let i=0;i<R.length;i+=1){ const p=R[i]; if(!grus.length||Math.hypot(grus.at(-1)[0]-p.x,grus.at(-1)[1]-p.z)>120) grus.push([p.x,p.z]); if(i+1<R.length){ const q=R[i+1],L=Math.hypot(q.x-p.x,q.z-p.z); for(let d=120;d<L;d+=120) grus.push([p.x+(q.x-p.x)*d/L,p.z+(q.z-p.z)*d/L]); } }
   const dR=(x,z)=>{ let m=1e9; for(const g of grus){ const d=(g[0]-x)**2+(g[1]-z)**2; if(d<m) m=d; } return Math.sqrt(m); };
   const satt=(sort,x,y,z,s,sy,lut)=>{ o.position.set(x,y,z); o.rotation.set((Math.random()-.5)*lut,Math.random()*6.3,(Math.random()-.5)*lut); o.scale.set(s,sy,s); o.updateMatrix(); const k=sort+':'+Math.floor(x/RUTA)+':'+Math.floor(z/RUTA); let h=hink.get(k); if(!h) hink.set(k,h={sort,m:[],x:(Math.floor(x/RUTA)+.5)*RUTA,z:(Math.floor(z/RUTA)+.5)*RUTA}); h.m.push(...o.matrix.elements); };
-  let n=0; const MAX=LATT?7000:LOW?26000:60000;
-  for(const [a,b] of SHORE){ if(n>MAX) break; const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2, L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.5||Math.abs(mx)>W/2-300||Math.abs(mz)>H/2-300) continue; const dr=dR(mx,mz); if(dr>NARA) continue; if(maskAt(CMASK,mx,mz)>90) continue;
+  let n=0; const MAX=LATT?7000:LOW?26000:60000, kajer=valjKajer();
+  for(const [i,[a,b]] of SHORE.entries()){ if(n>MAX) break; if(kajer.has(i)) continue; const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2, L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.5||Math.abs(mx)>W/2-300||Math.abs(mz)>H/2-300) continue; const dr=dR(mx,mz); if(dr>NARA) continue; if(maskAt(CMASK,mx,mz)>90) continue;
     let nx=(b[1]-a[1])/L, nz=-(b[0]-a[0])/L; const sida=k=>vattenAt(mx+nx*5*k,mz+nz*5*k)+vattenAt(mx+nx*10*k,mz+nz*10*k)+vattenAt(mx+nx*16*k,mz+nz*16*k); if(sida(1)>sida(-1)){ nx=-nx; nz=-nz; } const tat=dr<250?1:dr<450?.55:.3;
     // Smala kanaler ritas bredare än i kartan. Därför letas kanten upp där den syns. Finns inget land innanför är det en skarv mitt i vattnet.
     const kant=(x,z)=>{ let i=-6; while(i<5&&vattenAt(x+nx*i,z+nz*i)<.5) i++; if(i<5) for(;i<16;i++) if(vattenAt(x+nx*i,z+nz*i)<.42) return i; return null; }; let q0=null, senast=-9;

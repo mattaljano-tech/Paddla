@@ -744,6 +744,7 @@ function buildForest(tex){
   try{ buildShore(tex); }catch(e){ console.warn('strand',e); }
   window.__GFX=GFX; window.__trad=[n,TREES.length,STRAND.length];
   // kontroll för testet: hur många växter och stenar som står i farleden eller ute på vattnet (vassen, sort 0, får stå i vatten)
+  window.__land=()=>{ const ut=[]; let s0=-1, m=0, l=0; for(let i=0;i<FARPT.length;i++){ if(i) m+=Math.hypot(FARPT[i][0]-FARPT[i-1][0],FARPT[i][1]-FARPT[i-1][1]); const torr=vattenAt(...FARPT[i])<.5; if(torr&&s0<0){ s0=m; } if(!torr&&s0>=0){ ut.push([+(s0/1000).toFixed(2),Math.round(m-s0)]); s0=-1; } } if(s0>=0) ut.push([+(s0/1000).toFixed(2),Math.round(m-s0)]); return ut; };   // var rutten går över land: [km, meter]
   window.__strand=()=>{ const ut={alla:0,farled:0,blota:0}; for(const m of STRAND){ const a=m.instanceMatrix.array; for(let i=0;i<m.count;i++){ const x=a[i*16+12], z=a[i*16+14]; ut.alla++; if(ruttAvst(x,z)<2.5) ut.farled++; if(m.userData.sort>0&&m.userData.sort<4&&vattenAt(x,z)>.6) ut.blota++; } } return ut; };
 }
 // Strandkanten: vass i vikarna, starr, ris och ljung på land och stenar i vattenbrynet
@@ -1319,8 +1320,8 @@ const maskAt=(d,X,Zm)=>{ const u=Math.round((X+W/2)*sc), v=Math.round((Zm+H/2)*s
 // hur mycket vatten det är i en punkt, 0–1. Läses mjukt mellan bildpunkterna precis som när marken ritas, så att kanten blir densamma som man ser
 const vattenAt=(X,Zm)=>{ const u=(X+W/2)*sc-.5, v=(Zm+H/2)*sc-.5, x=Math.floor(u), y=Math.floor(v), a=u-x, b=v-y; if(!WMASK||x<0||y<0||x>=TW-1||y>=TH-1) return 0; const i=(y*TW+x)*4+3, d=WMASK; return ((d[i]*(1-a)+d[i+4]*a)*(1-b)+(d[i+TW*4]*(1-a)+d[i+TW*4+4]*a)*b)/255; };
 // avståndet i meter till linjen som båten följer (99 = långt bort). Växter, stenar och båtar håller sig undan för den.
-const FARLED=new Map(), farledKey=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30);
-function byggFarled(curve){ const n=R.length-1; for(let k=0;k<n;k++){ const m=Math.max(1,Math.ceil(Math.hypot(R[k+1].x-R[k].x,R[k+1].z-R[k].z)/4)); for(let i=0;i<=m;i++){ const v=curve.getPoint((k+i/m)/n), q=farledKey(v.x,v.z); (FARLED.get(q)||FARLED.set(q,[]).get(q)).push(v.x,v.z); } } }
+const FARLED=new Map(), FARPT=[], farledKey=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30);
+function byggFarled(curve){ const n=R.length-1; for(let k=0;k<n;k++){ const m=Math.max(1,Math.ceil(Math.hypot(R[k+1].x-R[k].x,R[k+1].z-R[k].z)/4)); for(let i=0;i<=m;i++){ const v=curve.getPoint((k+i/m)/n), q=farledKey(v.x,v.z); (FARLED.get(q)||FARLED.set(q,[]).get(q)).push(v.x,v.z); FARPT.push([v.x,v.z]); } } }
 const ruttAvst=(x,z)=>{ let m=99*99; for(let a=-30;a<=30;a+=30) for(let b=-30;b<=30;b+=30){ const L=FARLED.get(farledKey(x+a,z+b)); if(L) for(let i=0;i<L.length;i+=2){ const d=(L[i]-x)**2+(L[i+1]-z)**2; if(d<m) m=d; } } return Math.sqrt(m); };
 function routeLevel(){
   const N=400, out=[]; const curve=new THREE.CatmullRomCurve3(R.map(p=>new THREE.Vector3(p.x,0,p.z)),false,'centripetal',.3);

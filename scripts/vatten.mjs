@@ -1,8 +1,9 @@
 // Gör formerna för vattnen i menyn Hitta vatten (public/data/vatten), så att appen inte behöver fråga någon söktjänst när man väljer ett vatten.
 // Körs bara när listan WATERS i index.html ändras. Kommer ur Geofabriks färdiga landsfil (OpenStreetMap):
 //   node scripts/vatten.mjs --filter > filter.txt
-//   osmium tags-filter -e filter.txt -o v.osm.pbf sweden-latest.osm.pbf && osmium export -f geojsonseq -o v.geojsonseq v.osm.pbf
-//   node scripts/vatten.mjs v.geojsonseq
+//   osmium tags-filter -e filter.txt -o v.osm.pbf sweden-latest.osm.pbf
+//   osmium export -a type,id -f geojsonseq -o v.geojsonseq v.osm.pbf && osmium cat -t relation -f opl -o v.opl v.osm.pbf
+//   node scripts/vatten.mjs v.geojsonseq v.opl
 import { createReadStream, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'), a = html.indexOf('const WATERS = ['), WATERS = new Function('return ' + html.slice(html.indexOf('[', a), html.indexOf('\n];', a) + 2))();
@@ -18,7 +19,10 @@ function glesa(L, tol) { const k = Math.cos(L[0][1] * Math.PI / 180) * 111.32, P
 // samma kodning som turernas linjer (Flyt.avkoda)
 const koda = L => { let la = 0, lo = 0, s = ''; const n = v => { v = v < 0 ? ~(v << 1) : v << 1; let o = ''; while (v >= 32) { o += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } return o + String.fromCharCode(v + 63); }; for (const [x, y] of L) { const a = Math.round(y * 1e5), b = Math.round(x * 1e5); s += n(a - la) + n(b - lo); la = a; lo = b; } return s; };
 
-const F = new Map(); for await (let rad of createInterface({ input: createReadStream(process.argv[2]), crlfDelay: Infinity })) { rad = rad.replace(/^\x1e/, ''); if (!rad.trim()) continue; const f = JSON.parse(rad), t = f.properties || {}; if (f.geometry && t.name) (F.get(t.name) || F.set(t.name, []).get(t.name)).push(f); }
+// En å kan stå som en samling av bitar (relation) där bara samlingen har namnet: då får bitarna låna det
+const LANAT = new Map(), REL = {}; for (const rad of readFileSync(process.argv[3], 'utf8').split('\n')) { const f = rad.split(' '), txt = x => x.replace(/%([0-9a-f]+)%/g, (_, h) => String.fromCodePoint(parseInt(h, 16))), t = Object.fromEntries((f.find(x => x[0] === 'T') || 'T').slice(1).split(',').filter(Boolean).map(x => x.split('=').map(txt))), M = (f.find(x => x[0] === 'M') || 'M').slice(1).split(',').filter(x => x[0] === 'w');
+  if (t.type === 'waterway' && t.name) { for (const m of M) { const id = +m.slice(1).split('@')[0]; (LANAT.get(id) || LANAT.set(id, new Set()).get(id)).add(t.name); } } if (t.name) (REL[t.name] ||= []).push(`${t.type}/${t.waterway || t.natural || t.route || t.water || ''} ${M.length} bitar`); }
+const F = new Map(); for await (let rad of createInterface({ input: createReadStream(process.argv[2]), crlfDelay: Infinity })) { rad = rad.replace(/^\x1e/, ''); if (!rad.trim()) continue; const f = JSON.parse(rad), t = f.properties || {}; if (f.geometry) for (const n of new Set([t.name, ...(t['@type'] === 'way' && LANAT.get(+t['@id']) || [])])) if (n) (F.get(n) || F.set(n, []).get(n)).push(f); }
 rmSync(UT, { recursive: true, force: true }); mkdirSync(UT, { recursive: true }); let tot = 0, saknas = [];
 for (const q of Q) { const ws = WATERS.filter(w => w.q === q), mal = ws.map(w => w.c ? [w.c[1], w.c[0]] : [(w.a[1] + w.b[1]) / 2, (w.a[0] + w.b[0]) / 2]), alla = namn(q).flatMap(n => F.get(n) || []), nara = p => Math.min(...mal.map(m => km(m, p)));
   // sjöar: den stora ytan med rätt namn som ligger närmast
@@ -35,6 +39,6 @@ for (const q of Q) { const ws = WATERS.filter(w => w.q === q), mal = ws.map(w =>
     const kvar = bast.g.map(b => b.slice()), L = [], nyckel = p => p.join(); while (kvar.length) { let l = kvar.pop(), mer = true; while (mer) { mer = false; for (let i = 0; i < kvar.length; i++) { const b = kvar[i], s = nyckel(b[0]), e = nyckel(b.at(-1)); if (nyckel(l.at(-1)) === s) l = [...l, ...b.slice(1)]; else if (nyckel(l[0]) === e) l = [...b, ...l.slice(1)]; else if (nyckel(l.at(-1)) === e) l = [...l, ...b.slice(0, -1).reverse()]; else if (nyckel(l[0]) === s) l = [...b.slice(1).reverse(), ...l]; else continue; kvar.splice(i, 1); mer = true; break; } } L.push(l); }
     let tol = .015, R; for (;;) { R = L.map(l => glesa(l, tol)); if (R.reduce((s, r) => s + r.length, 0) < 7000) break; tol *= 1.35; } const lang = L.reduce((s, l) => s + l.slice(1).reduce((x, p, i) => x + km(l[i], p), 0), 0);
     ut = { v: 1, n: q, linje: R.map(koda) }; info = `linje ${lang.toFixed(0)} km i ${R.length} bitar, ${R.reduce((s, r) => s + r.length, 0)} punkter, avrundat ${Math.round(tol * 1000)} m, ${bast.d.toFixed(1)} km från mitten (${grupp.size} grupper)`; }
-  if (!ut) { saknas.push(q); console.log(q.padEnd(18), 'SAKNAS', alla.length, 'träffar'); continue; }
-  const t = JSON.stringify(ut) + '\n'; writeFileSync(UT + slug(q) + '.json', t); tot += t.length; console.log(q.padEnd(18), (t.length / 1024).toFixed(1).padStart(5) + ' kB ', info); }
+  if (!ut) { saknas.push(q); console.log(q.padEnd(18), 'SAKNAS', alla.length, 'träffar', namn(q).flatMap(n => REL[n] || []).join('; ')); continue; }
+  const t = JSON.stringify(ut) + '\n'; writeFileSync(UT + slug(q) + '.json', t); tot += t.length; console.log(q.padEnd(18), (t.length / 1024).toFixed(1).padStart(5) + ' kB ', info, '|', namn(q).flatMap(n => REL[n] || []).join('; ')); }
 console.log(`${Q.length - saknas.length} av ${Q.length} vatten, ${Math.round(tot / 1024)} kB` + (saknas.length ? ', saknas: ' + saknas.join(', ') : ''));

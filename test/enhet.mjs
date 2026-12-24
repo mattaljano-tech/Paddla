@@ -10,7 +10,7 @@ vm.runInContext(las('hinder.js'), ctx); const { Flyt: F, Sol, Vader, Hinder, TUR
 // versionen ska vara samma överallt, och alla skript som sidan laddar ska sparas för offline
 const html = las('index.html'), v = [...(html + las('spel.html') + las('om.html')).matchAll(/\?v=(\d+)"/g)].map(m => +m[1]); ok(v.length > 10 && v.every(x => x === V.version), 'versionen i filer.js och ?v= stämmer inte: ' + [...new Set(v)]);
 for (const m of html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)) ok([...V.krav, ...V.extra].includes(m[1]), m[1] + ' saknas i filer.js');
-for (const f of [...V.krav, ...V.extra]) if (f !== '/') ok(existsSync(new URL('../public' + f.split('?')[0], import.meta.url)), f + ' finns inte');
+for (const f of [...V.krav, ...V.extra]) if (f !== '/') ok(existsSync(new URL('../public' + (f === '/om' ? '/om.html' : f.split('?')[0]), import.meta.url)), f + ' finns inte');
 ok(!/fonts\.googleapis/.test(html), 'typsnittet hämtas från Google');
 
 try { execFileSync('node', [new URL('../scripts/version.mjs', import.meta.url).pathname, '--kolla'], { stdio: 'pipe' }); } catch (e) { fel.push(String(e.stderr || e.message).trim()); }

@@ -12,7 +12,8 @@ export async function starta(port, rot = 'public') {
     if (u.pathname === '/api/skydd') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(S.skydd(u))); }
     if (u.pathname === '/api/eld' && S.eld) { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(S.eld)); }
     if (u.pathname.startsWith('/api/')) { r.writeHead(502, { 'content-type': 'application/json' }); return r.end('{"error":"test"}'); }
-    let f = normalize(decodeURIComponent(u.pathname)); if (f === '/') f = '/index.html'; const b = await readFile(join(rot, f)).catch(() => null); if (!b) { r.writeHead(404, { 'content-type': 'text/plain' }); return r.end('finns inte'); }
+    if (/\.html$/.test(u.pathname)) { r.writeHead(307, { location: u.pathname.replace(/(index)?\.html$/, '') + u.search }); return r.end(); }   // som Cloudflare: /om.html skickas vidare till /om
+    let f = normalize(decodeURIComponent(u.pathname)); if (f === '/') f = '/index.html'; else if (/^\/[a-z]+$/.test(f)) f += '.html'; const b = await readFile(join(rot, f)).catch(() => null); if (!b) { r.writeHead(404, { 'content-type': 'text/plain' }); return r.end('finns inte'); }
     const h = { 'content-type': TYP[extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }, m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range || '');
     if (m) { const a = +m[1], e = Math.min(b.length - 1, m[2] ? +m[2] : b.length - 1); r.writeHead(206, { ...h, 'content-range': `bytes ${a}-${e}/${b.length}`, 'accept-ranges': 'bytes' }); return r.end(b.subarray(a, e + 1)); }
     r.writeHead(200, h); r.end(b); });

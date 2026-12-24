@@ -42,13 +42,15 @@ export function iVatten(t, u, v, tol) {
 // Vattnets höjd längs rutten. Höjdkartan är ojämn i smala vatten (träd, broar och vass står högre än vattnet), och då fick ån backar som man paddlade upp för.
 // Sjöar och hav ligger fast. Däremellan faller ån jämnt åt ett enda håll.
 // s = meter längs rutten, h = höjden i kartan, fast = 1 där nivån är känd (sjö eller hav). Ger den jämnade höjden.
-export function jamnaNiva(s, h, fast) {
+export function jamnaNiva(s, h, fast, osaker) {
   const n = s.length, ut = Float64Array.from(h), R = 500;   // en damm eller fors sprids över ungefär så här många meter åt varje håll
   for (let i = 0; i < n;) { if (fast[i]) { i++; continue; } let e = i; while (e < n && !fast[e]) e++;   // i…e-1 är å
     const A = i ? h[i - 1] : null, B = e < n ? h[e] : null, m = e - i, sA = i ? s[i - 1] : s[i], sB = e < n ? s[e] : s[e - 1], L = sB - sA || 1;
     if (A !== null && B !== null && (Math.abs(A - B) < .5 || L < 500)) { for (let k = i; k < e; k++) ut[k] = A + (B - A) * (s[k] - sA) / L; i = e; continue; }
     // störningar går nästan alltid uppåt: ta ett lågt värde i närheten
     const lag = []; for (let k = i, a = i, b = i; k < e; k++) { while (s[a] < s[k] - 220) a++; while (b < e && s[b] <= s[k] + 220) b++; const v = Array.from(h.slice(a, b)).sort((p, q) => p - q); lag.push(v[Math.floor(v.length * .25)]); }
+    // inne i en stad visar höjdkartan hustaken: där räknas nivån fram från närmaste ställen utanför stan
+    if (osaker) { const bra = []; for (let k = 0; k < m; k++) if (!osaker[i + k]) bra.push(k); if (bra.length < m && (bra.length || A !== null || B !== null)) { const P = [...(A !== null ? [[-1, A]] : []), ...bra.map(k => [k, lag[k]]), ...(B !== null ? [[m, B]] : [])]; for (let k = 0, q = 0; k < m; k++) { while (q < P.length - 1 && P[q + 1][0] <= k) q++; const [a, x] = P[q], [b, y] = P[Math.min(P.length - 1, q + 1)]; lag[k] = k <= a || b === a ? x : x + (y - x) * (k - a) / (b - a); } } }
     // åt vilket håll faller ån? Kända nivåer i ändarna går först, annars jämförs första och sista tredjedelen
     const med = a => a.sort((p, q) => p - q)[a.length >> 1], t = Math.max(1, Math.floor(m / 3)), h0 = A ?? med(lag.slice(0, t)), h1 = B ?? med(lag.slice(-t)), ned = h1 <= h0 ? -1 : 1;
     const lo = A !== null && B !== null ? Math.min(A, B) : -1e9, hi = A !== null && B !== null ? Math.max(A, B) : 1e9, grund = A !== null && B === null ? A : B !== null && A === null ? B : null;
@@ -70,4 +72,13 @@ export function mjukFall(s, u, g = .02) {
   for (let i = 1; i < n; i++) { const d = (s[i] - s[i - 1]) * g; a[i] = Math.min(a[i], a[i - 1] + d); b[i] = Math.max(b[i], b[i - 1] - d); }
   for (let i = n - 2; i >= 0; i--) { const d = (s[i + 1] - s[i]) * g; a[i] = Math.min(a[i], a[i + 1] + d); b[i] = Math.max(b[i], b[i + 1] - d); }
   return a.map((x, i) => (x + b[i]) / 2);
+}
+// Små vatten som ligger högre än vattnen både före och efter på rutten är nästan alltid fel i höjdkartan (hus och träd). De släpps fria.
+// L = vattnen i ordning längs rutten: {h: nivå, n: storlek}. Svaret är vilka som ska släppas.
+export function falskaToppar(L, max = 90) {
+  const bort = L.map(() => false); for (let varv = 0; varv < L.length; varv++) { let andrat = false;
+    for (let i = 0; i < L.length; i++) { if (bort[i] || L[i].n >= max) continue; let a = i - 1, b = i + 1; while (a >= 0 && bort[a]) a--; while (b < L.length && bort[b]) b++; if (a < 0 || b >= L.length) continue;
+      const hog = Math.max(L[a].h, L[b].h); if (L[i].h > hog + .4 && L[i].h < hog + 14 && L[i].n < Math.max(L[a].n, L[b].n)) { bort[i] = true; andrat = true; } }
+    if (!andrat) break; }
+  return bort;
 }

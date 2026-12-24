@@ -82,7 +82,7 @@ try { THREE = await import('three'); } catch(e){ say('Kunde inte ladda 3D-motorn
 import * as SS from './stadsstil.js';
 import {byggHamnbatar} from './hamnbatar.js';
 import * as LM from './landmarken.js';
-import {ruttPunkter,plattVatten,iVatten,jamnaNiva,mjukFall} from './rutt3d.js';
+import {ruttPunkter,plattVatten,iVatten,jamnaNiva,mjukFall,falskaToppar} from './rutt3d.js';
 let GFX=null; try{ if(!location.hash.includes('enkel')) GFX=(await import('./grafik.js')).makeGrafik(THREE); }catch(e){ console.warn('grafik',e); }
 try { ({VectorTile} = await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm')); Pbf = (await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default; } catch(e){ say('Kunde inte ladda kartavkodaren: '+e.message); throw e; }
 addEventListener('error',e=>say('Fel: '+e.message));
@@ -479,7 +479,7 @@ function vattenniva(hs,isW,cols,n,NB,cell){
   const st=Math.max(1,Math.round(75/cell)), ra=Float32Array.from(wl), buf=[], alv=[];
   for(let i=0;i<n;i++) if(isW[i]&&!fast[i]){ alv.push(i); buf.length=0; const x=i%cols; for(let a=-3;a<=3;a++) for(let b=-3;b<=3;b++){ const k=i+a*st*cols+b*st, y=x+b*st; if(y>=0&&y<cols&&k>=0&&k<n&&isW[k]) buf.push(ra[k]); } if(buf.length>2){ buf.sort((p,q)=>p-q); wl[i]=buf[Math.floor(buf.length*.4)]; } }
   for(let pass=0;pass<160;pass++){ const bak=pass&1; for(let q=0;q<alv.length;q++){ const i=alv[bak?alv.length-1-q:q]; let s=wl[i],c=1; for(const j of NB(i)) if(isW[j]){ s+=wl[j]; c++; } wl[i]=s/c; } }
-  return [wl,fast];
+  return [wl,fast,i=>ager[i]<0?-1:rot(ager[i]),g=>K[g].n];
 }
 // Marken delas i rutor som delar på samma punkter: det som ligger bakom kameran behöver då inte ritas. Bilden blir exakt densamma.
 function iRutor(g,segX,segZ,mat){
@@ -495,13 +495,18 @@ function iRutor(g,segX,segZ,mat){
   return ut;
 }
 // Längs rutten ligger vattenytan på en jämn linje utan backar (jamnaNiva i rutt3d.js), och vattnet intill följer med
-function ruttNiva(curve,wl,isW,fast,cols,n,NB,cell,segX,segZ){
-  const L=curve.getLength(), m=Math.max(2,Math.min(4000,Math.ceil(L/Math.max(15,Math.min(60,cell*.6))))), s=[], h=[], f=[], ix=[], X=[], Z=[];
+function ruttNiva(curve,wl,isW,fast,grupp,antal,cols,n,NB,cell,segX,segZ){
+  const L=curve.getLength(), m=Math.max(2,Math.min(4000,Math.ceil(L/Math.max(15,Math.min(60,cell*.6))))), s=[], h=[], f=[], ix=[], X=[], Z=[], stad=[];
   for(let i=0;i<=m;i++){ const v=curve.getPointAt(i/m), gx=Math.max(0,Math.min(segX,(v.x+W/2)/W*segX)), gz=Math.max(0,Math.min(segZ,(v.z+H/2)/H*segZ)); let c=Math.round(gz)*cols+Math.round(gx);
     if(!isW[c]){ let bd=9; for(const x of [Math.floor(gx),Math.ceil(gx)]) for(const z of [Math.floor(gz),Math.ceil(gz)]){ const k=z*cols+x, d=(x-gx)**2+(z-gz)**2; if(isW[k]&&d<bd){ bd=d; c=k; } } }
     let y=wl[c]; if(!isW[c]){ y=1e9; for(let a=0;a<6;a++) y=Math.min(y,elev(...xzLL(v.x+Math.cos(a*1.047)*12,v.z+Math.sin(a*1.047)*12))); }   // ån är smalare än rutnätet: höjden tas direkt ur höjdkartan
-    s.push(i/m*L); h.push(y); f.push(isW[c]&&fast[c]?1:0); ix.push(c); X.push(gx); Z.push(gz); }
-  const u=mjukFall(s,jamnaNiva(s,h,f)), ny=new Float32Array(n).fill(NaN), steg=new Uint16Array(n), Q=[], max=Math.max(3,Math.round(1500/cell)), mj=Math.max(2,Math.round(500/cell));
+    s.push(i/m*L); h.push(y); f.push(isW[c]&&fast[c]?1:0); ix.push(c); X.push(gx); Z.push(gz); stad.push(urbanAt(v.x,v.z)||tatAt(v.x,v.z)>.05?1:0); }
+  const vatten=[]; for(let i=0;i<=m;i++) if(f[i]){ const g=grupp(ix[i]), q=vatten.at(-1); if(q&&q.g===g) q.i.push(i); else vatten.push({g,h:h[i],n:antal(g),i:[i]}); }
+  const topp=falskaToppar(vatten), slappt=vatten.filter((_,i)=>topp[i]);
+  for(const v of slappt) for(const i of v.i) f[i]=0;
+  const u=mjukFall(s,jamnaNiva(s,h,f,stad));
+  for(const v of slappt){ const y=u[v.i[v.i.length>>1]]; for(let k=0;k<n;k++) if(fast[k]&&grupp(k)===v.g) wl[k]=y; }
+  const ny=new Float32Array(n).fill(NaN), steg=new Uint16Array(n), Q=[], max=Math.max(3,Math.round(1500/cell)), mj=Math.max(2,Math.round(500/cell));
   ix.forEach((c,i)=>{ if(isW[c]&&!fast[c]&&isNaN(ny[c])){ ny[c]=u[i]; Q.push(c); } });
   for(let a=0;a<Q.length;a++){ const i=Q[a]; if(steg[i]>=max) continue; for(const j of NB(i)) if(isW[j]&&!fast[j]&&isNaN(ny[j])){ ny[j]=ny[i]; steg[j]=steg[i]+1; Q.push(j); } }
   for(const i of Q){ const k=Math.max(0,(steg[i]-max+mj)/mj); wl[i]=ny[i]*(1-k)+wl[i]*k; }
@@ -523,8 +528,8 @@ function buildTerrain(level,tex){
   for(let i=0;i<n;i++){ const x=pos.getX(i),z=pos.getZ(i),[la,lo]=xzLL(x,z); hs[i]=elev(la,lo); isW[i]=maskAt(tex.w,x,z)>100?1:0; }
   // vattenytan: sjöar blir plana, älvar faller mjukt (min mot grannarnas medel, många varv)
   const cols=segX+1, NB=i=>{ const r=[], x=i%cols; if(x>0) r.push(i-1); if(x<cols-1) r.push(i+1); if(i-cols>=0) r.push(i-cols); if(i+cols<n) r.push(i+cols); return r; };
-  const [wl,fast]=vattenniva(hs,isW,cols,n,NB,W/segX), RN=ruttNiva(level.curve,wl,isW,fast,cols,n,NB,W/segX,segX,segZ);
-  { const bk=[]; const cell=W/segX; for(let q=0;q<RN.ix.length;q++){ const v=level.curve.getPointAt(q/(RN.ix.length-1)), gx=(v.x+W/2)/W*segX, gz=(v.z+H/2)/H*segZ, r=Math.max(1.5,120/cell); let mx=0,mn=0; for(let z=Math.max(0,Math.ceil(gz-r));z<=Math.min(segZ,gz+r);z++) for(let x=Math.max(0,Math.ceil(gx-r));x<=Math.min(segX,gx+r);x++){ const k=z*cols+x; if(!isW[k]) continue; const d=wl[k]-RN.u[q]; if(d>mx) mx=d; if(d<mn) mn=d; } if(mx>1||mn<-1) bk.push([+(q/(RN.ix.length-1)).toFixed(3),+mx.toFixed(1),+mn.toFixed(1)]); } let br=0; for(let q=1;q<RN.u.length;q++) br=Math.max(br,Math.abs(RN.u[q]-RN.u[q-1])/(level.curve.getLength()/(RN.u.length-1))); const cl=[], sett=new Set(); for(const [k,c] of URB) if(c.u&&!sett.has(k)){ const q=[k]; sett.add(k); for(let a=0;a<q.length;a++){ const [i,j]=q[a].split(',').map(Number); for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++){ const n2=(i+x)+','+(j+y), d=URB.get(n2); if(d&&d.u&&!sett.has(n2)){ sett.add(n2); q.push(n2); } } } cl.push(q.length); } cl.sort((a,b)=>b-a); const tt=[...URB.values()].map(c=>c.t).filter(v=>v>.35).length; window.__backe={antal:bk.length,av:RN.ix.length,varst:bk.sort((a,b)=>Math.max(b[1],-b[2])-Math.max(a[1],-a[2])).slice(0,4),lut:+(br*100).toFixed(2),tata:cl.reduce((a,b)=>a+b,0),kluster:cl.slice(0,3),t35:tt,stor:STORSTAD}; }
+  const [wl,fast,grupp,antal]=vattenniva(hs,isW,cols,n,NB,W/segX), RN=ruttNiva(level.curve,wl,isW,fast,grupp,antal,cols,n,NB,W/segX,segX,segZ);
+  { const bk=[]; const cell=W/segX; for(let q=0;q<RN.ix.length;q++){ const v=level.curve.getPointAt(q/(RN.ix.length-1)), gx=(v.x+W/2)/W*segX, gz=(v.z+H/2)/H*segZ, r=Math.max(1.5,120/cell); let mx=0,mn=0; for(let z=Math.max(0,Math.ceil(gz-r));z<=Math.min(segZ,gz+r);z++) for(let x=Math.max(0,Math.ceil(gx-r));x<=Math.min(segX,gx+r);x++){ const k=z*cols+x; if(!isW[k]) continue; const d=wl[k]-RN.u[q]; if(d>mx) mx=d; if(d<mn) mn=d; } if(mx>1||mn<-1) bk.push([+(q/(RN.ix.length-1)).toFixed(3),+mx.toFixed(1),+mn.toFixed(1)]); } let br=0; for(let q=1;q<RN.u.length;q++) br=Math.max(br,Math.abs(RN.u[q]-RN.u[q-1])/(level.curve.getLength()/(RN.u.length-1))); const cl=[], sett=new Set(); for(const [k,c] of URB) if(c.u&&!sett.has(k)){ const q=[k]; sett.add(k); for(let a=0;a<q.length;a++){ const [i,j]=q[a].split(',').map(Number); for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++){ const n2=(i+x)+','+(j+y), d=URB.get(n2); if(d&&d.u&&!sett.has(n2)){ sett.add(n2); q.push(n2); } } } cl.push(q.length); } cl.sort((a,b)=>b-a); const tt=[...URB.values()].map(c=>c.t).filter(v=>v>.35).length; let toppar=[]; { const u=RN.u; let lo=u[0], hi=u[0], hk=0, upp=0; for(let q=1;q<u.length;q++){ if(u[q]>hi){ hi=u[q]; hk=q; } if(hi-lo>1&&hi-u[q]>1){ toppar.push([+(hk/(u.length-1)).toFixed(2),+hi.toFixed(1),+(hi-lo).toFixed(1)]); lo=hi=u[q]; hk=q; } if(u[q]<lo){ lo=u[q]; hi=u[q]; hk=q; } } } window.__backe={toppar,antal:bk.length,av:RN.ix.length,varst:bk.sort((a,b)=>Math.max(b[1],-b[2])-Math.max(a[1],-a[2])).slice(0,4),lut:+(br*100).toFixed(2),tata:cl.reduce((a,b)=>a+b,0),kluster:cl.slice(0,3),t35:tt,stor:STORSTAD}; }
   window.__rn=()=>({ag:RN.ix.map(c=>window.__ager[c]),st:RN.ix.map(c=>Math.min(999,window.__steg[c])),hs:RN.ix.map(c=>+hs[c].toFixed(1)),u:Array.from(RN.u,v=>+v.toFixed(2)),f:RN.ix.map(c=>isW[c]?fast[c]?2:1:0).join(''),L:Math.round(level.curve.getLength()),cell:+(W/segX).toFixed(1)}); window.__rutnat=(t,R=13)=>{ const v=level.curve.getPointAt(t), gx=Math.round((v.x+W/2)/W*segX), gz=Math.round((v.z+H/2)/H*segZ), ut=[]; for(let z=gz-R;z<=gz+R;z++){ const r=[]; for(let x=gx-R;x<=gx+R;x++){ const i=z*cols+x; r.push(x<0||z<0||x>segX||z>segZ?'':isW[i]?(fast[i]?'f':'v')+wl[i].toFixed(1):'·'+hs[i].toFixed(0)); } ut.push(r.join(' ')); } return ut; };
   level.prof.forEach((p,i)=>{ p.h=RN.vid(i/(level.prof.length-1)); }); baseH=Math.min(...level.prof.map(p=>p.h));
   // närmaste vattennivå för varje punkt (bredd-först från vattnet)

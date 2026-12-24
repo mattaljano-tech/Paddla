@@ -536,7 +536,7 @@ function buildTerrain(level,tex){
   for(let i=0;i<n;i++){
     if(isW[i]) hs[i]=wl[i]-.35;
     else if(dist[i]<=1 && hs[i]<wn[i]+.12) hs[i]=wn[i]+.12;
-    if(!isW[i] && dist[i]<=4){ const lag=wn[i]+.12+dist[i]*.9, d=dist[i]; if(hs[i]>lag){ const berg=Math.min(1,Math.max(0,hs[i]-wn[i]-15)/40); hs[i]=lag+(hs[i]-lag)*(berg*[0,0,.25,.5,.75][d]+(1-berg)*[0,0,.1,.35,.7][d]); } }   // mjuk strand, ingen vall. Höga berg får börja närmare vattnet
+    if(!isW[i] && dist[i]<=4){ let d=dist[i]; if(d===2){ const x=i%cols; if((x>0&&(isW[i-cols-1]||isW[i+cols-1]))||(x<cols-1&&(isW[i-cols+1]||isW[i+cols+1]))) d=1; } const lag=wn[i]+.12+d*.9; if(hs[i]>lag){ const berg=Math.min(1,Math.max(0,hs[i]-wn[i]-15)/40); hs[i]=lag+(hs[i]-lag)*(berg*[0,0,.25,.5,.75][d]+(1-berg)*[0,0,.1,.35,.7][d]); } }   // mjuk strand, ingen vall. Höga berg får börja närmare vattnet
   }
   // Kanaler som är smalare än rutnätet hamnar mellan punkterna. Då sänks marken intill till vattnets nivå, annars sticker det upp mörka fläckar i kanalen.
   { const r=W/segX*.55; for(let i=0;i<n;i++) if(!isW[i]&&!isNaN(wn[i])&&hs[i]>wn[i]-.15&&hs[i]<wn[i]+12){ const x=pos.getX(i),z=pos.getZ(i); for(let k=0;k<8;k++) if(maskAt(tex.w,x+Math.cos(k*.785)*r,z+Math.sin(k*.785)*r)>120){ hs[i]=wn[i]-.15; break; } } }
@@ -589,7 +589,7 @@ function mesher(size=400){
 // fasader: fönster i rader och våningar, en del tända när det är mörkt
 function houseMaterial(){
   const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0,side:THREE.DoubleSide});
-  m.onBeforeCompile=sh=>{ sh.uniforms.uNight=NIGHTU;
+  m.onBeforeCompile=sh=>{ sh.uniforms.uNight=NIGHTU; genomsikt(sh);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; attribute vec2 uv; varying vec3 vB, vPw, vNw; varying vec2 vF;'.replace('attribute vec2 uv; ','')).replace('#include <begin_vertex>','#include <begin_vertex>\nvB=aB; vF=uv; vPw=transformed; vNw=normal;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uNight; varying vec3 vB, vPw, vNw; varying vec2 vF; float gGlas; vec3 gLys;'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
@@ -778,12 +778,12 @@ function buildBridges(){
       if(!D[i-1]!==!D[i]){ let x=D[i-1]?1:0, y=1-x; for(let v=0;v<5;v++){ const m=(x+y)/2; if(maskAt(WMASK,a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m)<90) x=m; else y=m; } const X=a[0]+(b[0]-a[0])*x, Z=a[1]+(b[1]-a[1])*x; lada(c,X,Z,na,w+.3,1.1,terrainY(X,Z)-2.5,Y[i-1]+(Y[i]-Y[i-1])*x-th+.02,ben); }
       u+=l; sedan+=l; if(sedan>(Br.w>8?42:26)&&D[i]>14&&route(b[0],b[1])>13+w){ sedan=0; lada(c,b[0],b[1],nb,Math.min(w*.8,5),1.1,terrainY(b[0],b[1])-2,Y[i]-th,ben); } } n++; }
   for(const B of stora){ LM.ritaBro(M,B,{toXZ,terrainY,enkelt:LATT,C:kulor()}); n++; if(window.__city) window.__city.landmarken++; }
-  if(n){ M.build(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide})); RM.build(rackeMaterial(),false); } if(window.__city) window.__city.broar=n;
+  if(n){ const bm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide}); bm.onBeforeCompile=genomsikt; M.build(bm); RM.build(rackeMaterial(),false); } if(window.__city) window.__city.broar=n;
 }
 // Broräcken: järnstaket på vägbroar, trästaket på gångbroar (aB.x = 1). Mönstret ritas i ytan, på håll glesnar det till en slöja
 function rackeMaterial(){
   const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide}); m.defines={...m.defines,USE_UV:''};
-  m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; varying float vTra;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTra=aB.x;');
+  m.onBeforeCompile=sh=>{ genomsikt(sh); sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; varying float vTra;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTra=aB.x;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTra;').replace('#include <color_fragment>',`#include <color_fragment>
       { float px=fwidth(vUv.x)+1e-4, py=fwidth(vUv.y)+1e-4, l=vTra>.5?1.8:2.4; float st=(1.-smoothstep(.05,.05+px,abs(fract(vUv.x/l)-.5)*l)); st=mix(st,.06,smoothstep(.8,2.4,px));
         float sp=1.-smoothstep(.011,.011+px,abs(fract(vUv.x/.14)-.5)*.14); sp=mix(sp,.24,smoothstep(.05,.14,px)); float top=smoothstep(.91-py,.91,vUv.y);
@@ -846,7 +846,6 @@ function buildCanopy(tex){
 // lite eget ljus i barren, annars blir skuggsidan kolsvart
 const TRADL=[]; function tradmat(t){ const m=new THREE.MeshLambertMaterial({map:t,alphaTest:.45,side:THREE.DoubleSide,emissive:'#c9d6b4',emissiveMap:t,emissiveIntensity:.3}); TRADL.push(m); return m; }
 // Skogen: åtta sorters träd av barr och löv, i rutor så att bara det som syns ritas
-const GLANT={value:new THREE.Vector4()}, GLANTR={value:0};   // kameran och båten: träden däremellan löses upp
 const HOST={value:0}, hostFor=m=>[2,2,2,2,0,0,0,0,.35,1,2,2][m];
 function buildForest(tex){
   HOST.value=hostFor((cfg.date?new Date(cfg.date+'T12:00'):new Date()).getMonth());
@@ -1103,6 +1102,14 @@ function tent(x,z,y){
 
 // ---------- Terränghöjd exakt som meshen ----------
 let TG=null, TREES=[]; const PIERS=[], HOUSES=[];
+// Kameran och båten: träd, broar och hus som skymmer däremellan löses upp, så att man alltid ser båten
+const GLANT={value:new THREE.Vector4()}, GLANTR={value:0}, SIKT={a:{value:new THREE.Vector3()},b:{value:new THREE.Vector3()}};
+function genomsikt(sh){
+  sh.uniforms.uSa=SIKT.a; sh.uniforms.uSb=SIKT.b; sh.uniforms.uSr=GLANTR;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSikt;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSikt=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSikt; uniform vec3 uSa, uSb; uniform float uSr;').replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    if(uSr>.5){ vec3 sab=uSb-uSa, sp=vSikt-uSa; float st=clamp(dot(sp,sab)/max(dot(sab,sab),.001),0.,1.), sd=length(sp-sab*st), sr=uSr*(.30+.22*(1.-st)); if(sd<sr&&smoothstep(sr*.72,sr,sd)<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard; }`);
+}
 function terrainY(x,z){
   if(!TG) { const [la,lo]=xzLL(x,z); return (elev(la,lo)-baseH)*EX; }
   const {segX,segZ,h}=TG, u=Math.max(0,Math.min(segX-1e-4,(x+W/2)/W*segX)), v=Math.max(0,Math.min(segZ-1e-4,(z+H/2)/H*segZ));
@@ -1756,7 +1763,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     cam.position.copy(focus).add(camOff); cam.lookAt(_a.copy(focus).add(camLookOff));
     { const gy=terrainY(cam.position.x,cam.position.z)+1.5; if(cam.position.y<gy) cam.position.y=gy; }
     }
-    GLANT.value.set(cam.position.x,cam.position.z,boat.position.x,boat.position.z); GLANTR.value=mode==='boat'&&!overview&&dist<45&&!window.__cv?7:0;
+    GLANT.value.set(cam.position.x,cam.position.z,boat.position.x,boat.position.z); GLANTR.value=mode==='boat'&&!overview&&dist<45&&!window.__cv?7:0; SIKT.a.value.copy(cam.position); SIKT.b.value.copy(boat.position); SIKT.b.value.y+=.7;
     // vattennivån där man är: spegelbilden räknas från den
     const vattenY=wy1;
     // himmel och vatten i lägret

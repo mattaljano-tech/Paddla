@@ -536,10 +536,10 @@ function buildTerrain(level,tex){
   for(let i=0;i<n;i++){
     if(isW[i]) hs[i]=wl[i]-.35;
     else if(dist[i]<=1 && hs[i]<wn[i]+.12) hs[i]=wn[i]+.12;
-    if(!isW[i] && dist[i]<=4) hs[i]=Math.min(hs[i], wn[i]+.12+dist[i]*.9);   // mjuk strand, ingen vall
+    if(!isW[i] && dist[i]<=4){ const lag=wn[i]+.12+dist[i]*.9, d=dist[i]; if(hs[i]>lag){ const berg=Math.min(1,Math.max(0,hs[i]-wn[i]-15)/40); hs[i]=lag+(hs[i]-lag)*(berg*d/5+(1-berg)*[0,0,.1,.35,.7][d]); } }   // mjuk strand, ingen vall. Höga berg får börja närmare vattnet
   }
   // Kanaler som är smalare än rutnätet hamnar mellan punkterna. Då sänks marken intill till vattnets nivå, annars sticker det upp mörka fläckar i kanalen.
-  { const r=W/segX*.55; for(let i=0;i<n;i++) if(!isW[i]&&!isNaN(wn[i])&&hs[i]>wn[i]-.15&&hs[i]<wn[i]+6){ const x=pos.getX(i),z=pos.getZ(i); for(let k=0;k<8;k++) if(maskAt(tex.w,x+Math.cos(k*.785)*r,z+Math.sin(k*.785)*r)>120){ hs[i]=wn[i]-.15; break; } } }
+  { const r=W/segX*.55; for(let i=0;i<n;i++) if(!isW[i]&&!isNaN(wn[i])&&hs[i]>wn[i]-.15&&hs[i]<wn[i]+12){ const x=pos.getX(i),z=pos.getZ(i); for(let k=0;k<8;k++) if(maskAt(tex.w,x+Math.cos(k*.785)*r,z+Math.sin(k*.785)*r)>120){ hs[i]=wn[i]-.15; break; } } }
   const wlev=new Float32Array(n);
   const near=(x,z)=>{ let best=1e12,h=0; for(let i=0;i<level.prof.length;i+=2){ const p=level.prof[i]; const d=(p.v.x-x)**2+(p.v.z-z)**2; if(d<best){best=d;h=p.h;} } return [Math.sqrt(best),h]; };
   for(let i=0;i<n;i++){
@@ -590,11 +590,13 @@ function mesher(size=400){
 function houseMaterial(){
   const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0,side:THREE.DoubleSide});
   m.onBeforeCompile=sh=>{ sh.uniforms.uNight=NIGHTU;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; attribute vec2 uv; varying vec3 vB; varying vec2 vF;'.replace('attribute vec2 uv; ','')).replace('#include <begin_vertex>','#include <begin_vertex>\nvB=aB; vF=uv;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uNight; varying vec3 vB; varying vec2 vF; float gGlas; vec3 gLys;'+NOISE)
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aB; attribute vec2 uv; varying vec3 vB, vPw, vNw; varying vec2 vF;'.replace('attribute vec2 uv; ','')).replace('#include <begin_vertex>','#include <begin_vertex>\nvB=aB; vF=uv; vPw=transformed; vNw=normal;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uNight; varying vec3 vB, vPw, vNw; varying vec2 vF; float gGlas; vec3 gLys;'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
         gGlas=0.; gLys=vec3(0.);
-        if(vB.z>.5){ float cw=vB.z>3.5?5.2:vB.z>1.5?3.1:3.6, fl=vB.z>3.5?max(4.,vB.x*.94):vB.z>1.5?3.5:2.9; vec2 q=vec2(vF.x/cw,(vF.y-.35)/fl), id=floor(q), f=fract(q); vec2 aa=fwidth(q)+1e-4;
+        if(vB.z>4.5){ vec2 q=vec2(dot(vPw.xz,normalize(vec2(-vNw.z,vNw.x)+1e-5))/1.1,vPw.y/.5); float rad=floor(q.y); q.x+=mod(rad,2.)*.5+hash(vec2(rad,3.))*.3; vec2 f=fract(q), aa=fwidth(q)+1e-4, k=smoothstep(vec2(0.),vec2(.04)+aa,f)*smoothstep(vec2(0.),vec2(.04)+aa,1.-f); float t=smoothstep(.25,.9,max(aa.x,aa.y));   // murar av huggen sten
+          diffuseColor.rgb*=(.84+.28*mix(hash(floor(q)),.5,t))*mix(mix(.70,1.,k.x*k.y),.96,t)*(.84+.30*vnoise(vec2(vPw.x+vPw.z,vPw.y*1.6)*.25)); }
+        else if(vB.z>.5){ float cw=vB.z>3.5?5.2:vB.z>1.5?3.1:3.6, fl=vB.z>3.5?max(4.,vB.x*.94):vB.z>1.5?3.5:2.9; vec2 q=vec2(vF.x/cw,(vF.y-.35)/fl), id=floor(q), f=fract(q); vec2 aa=fwidth(q)+1e-4;
           float top=step(vF.y,vB.x-(vB.z>3.5?.2:1.1))*step(.35,vF.y);
           vec2 w0=vec2(.27,.27), w1=vec2(.73,.80); if(vB.z>1.5&&vB.z<2.5&&id.y<.5){ w0=vec2(.14,.08); w1=vec2(.86,.80); } if(vB.z>2.5){ w0=vec2(.03,.05); w1=vec2(.97,.88); } if(vB.z>3.5){ w0=vec2(.37,.24); w1=vec2(.63,.80); }
           vec2 a=smoothstep(w0-aa,w0+aa,f)*(1.-smoothstep(w1-aa,w1+aa,f)); float win=a.x*a.y*top;
@@ -649,10 +651,10 @@ function stapla(L,K,kyrka){ const G=[]; for(const H of L.sort((a,b)=>b.A-a.A)){ 
 // det som kartan inte har alls
 function byggExtra(M,X){ const [cx,cz]=toXZ(...X.p); if(Math.abs(cx)>W/2-200||Math.abs(cz)>HZ/2-200) return; const c=M.at(cx,cz), y=terrainY(cx,cz), C=a=>new THREE.Color(a);
   if(X.typ==='tvtorn'){ if(HOUSES.some(H=>H.h>150&&(H.x-cx)**2+(H.z-cz)**2<1e4)) return; const g=X.golv; svarv(M,c,cx,cz,y,[[19,0],[19,7],[9,7.2],[7.6,30],[5.2,g-4]],C('#c3beb2'),16); svarv(M,c,cx,cz,y+g-6,[[5,0],[13,5],[14.5,8],[14.5,16],[12,19],[7,20],[6,30],[4,31]],C('#8e9aa0'),20); svarv(M,c,cx,cz,y+g+24,[[3.6,0],[3.2,16]],C('#c3beb2'),12); return svarv(M,c,cx,cz,y+g+40,[[1.9,0],[1.3,45],[.6,46],[.35,X.h-g-40]],C('#b5503f'),8); }
-  if(X.typ==='klosterruin'){ for(const H of HOUSES) if((H.x-cx)**2+(H.z-cz)**2<1600&&H.A>500) H.bort=1; const st=C('#b9ae95'), a=X.vrid*Math.PI/180, P=(u,v,h)=>[cx+Math.cos(a)*u-Math.sin(a)*v,y+h,cz+Math.sin(a)*u+Math.cos(a)*v], vagg=(u0,v0,u1,v1,h0,h1,t)=>{ const L=Math.hypot(u1-u0,v1-v0), nx=(v1-v0)/L*t, nz=-(u1-u0)/L*t; for(const s of [-1,1]) M.quad(c,P(u0+nx*s,v0+nz*s,-1),P(u1+nx*s,v1+nz*s,-1),P(u1+nx*s,v1+nz*s,h1),P(u0+nx*s,v0+nz*s,h0),st); M.quad(c,P(u0+nx,v0+nz,h0),P(u1+nx,v1+nz,h1),P(u1-nx,v1-nz,h1),P(u0-nx,v0-nz,h0),st); };
+  if(X.typ==='klosterruin'){ for(const H of HOUSES) if((H.x-cx)**2+(H.z-cz)**2<1600&&H.A>500) H.bort=1; const st=C('#b9ae95'), a=X.vrid*Math.PI/180, P=(u,v,h)=>[cx+Math.cos(a)*u-Math.sin(a)*v,y+h,cz+Math.sin(a)*u+Math.cos(a)*v], vagg=(u0,v0,u1,v1,h0,h1,t)=>{ const L=Math.hypot(u1-u0,v1-v0), nx=(v1-v0)/L*t, nz=-(u1-u0)/L*t; for(const s of [-1,1]) M.quad(c,P(u0+nx*s,v0+nz*s,-1),P(u1+nx*s,v1+nz*s,-1),P(u1+nx*s,v1+nz*s,h1),P(u0+nx*s,v0+nz*s,h0),st,null,[0,0,5]); M.quad(c,P(u0+nx,v0+nz,h0),P(u1+nx,v1+nz,h1),P(u1-nx,v1-nz,h1),P(u0-nx,v0-nz,h0),st); };
     const L=28, B=12; for(const s of [-1,1]){ let h=13; for(let u=-L;u<L;u+=7){ const n=11+Math.abs(Math.sin(u*1.7+s))*5; vagg(u,B*s,u+5.2,B*s,h,n,.8); vagg(u+5.2,B*s,u+7,B*s,h*.45,h*.45,.8); vagg(u+5.2,B*s,u+7,B*s,n,n,.7); h=n; } }
     const gavel=(u,top,bas)=>{ for(let k=0;k<10;k++){ const v0=-B+k*B/5, v1=v0+B/5, q=v=>bas+(top-bas)*(1-Math.abs(v)/B); vagg(u,v0,u,v1,q(v0),q(v1),1); } }; gavel(-L,35,15); return gavel(L,24,13); }
-  if(X.typ==='mur'){ const st=C(X.farg), P=X.linje.map(p=>toXZ(...p)); for(let i=1;i<P.length;i++){ const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.ceil(L/12), nx=(b[1]-a[1])/L*X.tj/2, nz=-(b[0]-a[0])/L*X.tj/2; for(let j=0;j<k;j++){ const p=[a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k], q=[a[0]+(b[0]-a[0])*(j+1)/k,a[1]+(b[1]-a[1])*(j+1)/k], yp=terrainY(...p), yq=terrainY(...q); for(const s of [-1,1]) M.quad(c,[p[0]+nx*s,yp-4,p[1]+nz*s],[q[0]+nx*s,yq-4,q[1]+nz*s],[q[0]+nx*s,yq+X.h,q[1]+nz*s],[p[0]+nx*s,yp+X.h,p[1]+nz*s],st); M.quad(c,[p[0]+nx,yp+X.h,p[1]+nz],[q[0]+nx,yq+X.h,q[1]+nz],[q[0]-nx,yq+X.h,q[1]-nz],[p[0]-nx,yp+X.h,p[1]-nz],st); }
+  if(X.typ==='mur'){ const st=C(X.farg), P=X.linje.map(p=>toXZ(...p)); for(let i=1;i<P.length;i++){ const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.ceil(L/12), nx=(b[1]-a[1])/L*X.tj/2, nz=-(b[0]-a[0])/L*X.tj/2; for(let j=0;j<k;j++){ const p=[a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k], q=[a[0]+(b[0]-a[0])*(j+1)/k,a[1]+(b[1]-a[1])*(j+1)/k], yp=terrainY(...p), yq=terrainY(...q); for(const s of [-1,1]) M.quad(c,[p[0]+nx*s,yp-4,p[1]+nz*s],[q[0]+nx*s,yq-4,q[1]+nz*s],[q[0]+nx*s,yq+X.h,q[1]+nz*s],[p[0]+nx*s,yp+X.h,p[1]+nz*s],st,null,[0,0,5]); M.quad(c,[p[0]+nx,yp+X.h,p[1]+nz],[q[0]+nx,yq+X.h,q[1]+nz],[q[0]-nx,yq+X.h,q[1]-nz],[p[0]-nx,yp+X.h,p[1]-nz],st); }
       const y1=terrainY(...a); svarv(M,c,a[0],a[1],y1-4,[[6,0],[5.4,X.h+7],[5.9,X.h+7.2],[5.9,X.h+8.6],[0,X.h+8.6]],st,14); } } }
 const kulor=()=>{ const K=new Map(); return h=>{ if(h&&h.isColor) return h; let c=K.get(h); if(!c) K.set(h,c=new THREE.Color(h)); return c; }; };   // färger som återanvänds
 // I smala kanaler kan ett hus hamna mitt på rutten, för kartans hörn och linjen stämmer inte på metern. Då flyttas huset ut på stranden, och går inte det tas det bort.
@@ -729,13 +731,16 @@ function valjKajer(){
   return KAJER;
 }
 function buildQuays(){
-  const M=mesher(), sten=new THREE.Color('#77716a'), topp=new THREE.Color('#827c72'); let n=0;
-  for(const [i,{mx,mz,nx,nz,L,stor}] of valjKajer()){ const [a,b]=SHORE[i], hojd=stor?2.7:1.25, w=stor?14:6;
-    let y=1e9; for(const q of [14,24,36,50]) if(maskAt(WMASK,mx-nx*q,mz-nz*q)>200) y=Math.min(y,terrainY(mx-nx*q,mz-nz*q)); if(y>1e8){ const q=[5,8,11].find(q=>maskAt(WMASK,mx-nx*q,mz-nz*q)>140); if(q) y=terrainY(mx-nx*q,mz-nz*q); } if(y>1e8) continue; const t=y+hojd, c=M.at(mx,mz), e=(b[0]-a[0])/L*.4, f=(b[1]-a[1])/L*.4, A=[a[0]-e,a[1]-f], D=[b[0]+e,b[1]+f], B=[y,0,0];
+  const M=mesher(), sten=new THREE.Color('#77716a'), topp=new THREE.Color('#827c72'), horn=new Map(); let n=0;
+  for(const [i,{mx,mz,nx,nz,L,stor}] of valjKajer()){ const [a,b]=SHORE[i], hojd=stor?2.7:1.25;
+    let y=1e9; for(const q of [6,10,14,24,36,50]) for(const v of q>12?[-.6,0,.6]:[0]){ const x=mx-(nx*Math.cos(v)-nz*Math.sin(v))*q, z=mz-(nz*Math.cos(v)+nx*Math.sin(v))*q; if(maskAt(WMASK,x,z)>(q>12?200:140)) y=Math.min(y,terrainY(x,z)); } if(y>1e8) continue;
+    const t=y+hojd, c=M.at(mx,mz), e=(b[0]-a[0])/L*.4, f=(b[1]-a[1])/L*.4, A=[a[0]-e,a[1]-f], D=[b[0]+e,b[1]+f], B=[y,0,0];
     M.quad(c,[A[0],y-1.5,A[1]],[D[0],y-1.5,D[1]],[D[0],t,D[1]],[A[0],t,A[1]],sten,null,B,[-nx,0,-nz]);
-    // plattorna följer marken inåt, så att den inte sticker upp genom dem
+    // plattorna följer marken inåt, så att den inte sticker upp genom dem, och slutar före nästa vatten
+    let w=0; while(w<(stor?14:6)&&[A,D].every(P=>maskAt(WMASK,P[0]+nx*(w+2),P[1]+nz*(w+2))<(w<3?200:110))) w+=2; if(w<2) continue;
     const upp=(P,r)=>Math.max(t+.1,Math.min(t+2.5,terrainY(P[0]+nx*r,P[1]+nz*r)+.06)), rad=[0,w/2,w].map(r=>[A,D].map(P=>[P[0]+nx*r,r?upp(P,r):t,P[1]+nz*r]));
-    for(let k=1;k<3;k++){ const [p,q]=rad[k-1], [v,u]=rad[k]; for(const T of [[p,q,u],[p,u,v]]) M.tri(c,T,[0,1,0],topp,null,B); } n++; }
+    for(let k=1;k<3;k++){ const [p,q]=rad[k-1], [v,u]=rad[k]; for(const T of [[p,q,u],[p,u,v]]) M.tri(c,T,[0,1,0],topp,null,B); }
+    for(const [P,j] of [[a,0],[b,1]]){ const k=Math.round(P[0]*2)+','+Math.round(P[1]*2), H=horn.get(k); if(!H) horn.set(k,{t,rad:rad.map(r=>r[j])}); else for(let q=1;q<3;q++) for(const T of [[rad[q-1][j],rad[q][j],H.rad[q]],[rad[q-1][j],H.rad[q],H.rad[q-1]]]) M.tri(c,T,[0,1,0],topp,null,B); } n++; }   // hörnet mellan två kajbitar
   if(n) M.build(stenMaterial(),false); if(window.__city) window.__city.kaj=n;
 }
 // Huggen sten: skift och fogar på sidorna, plattor ovanpå, mörkt och vått nere vid vattnet (aB.x = vattnets höjd)

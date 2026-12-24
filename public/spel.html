@@ -726,27 +726,30 @@ function buildHouses(){
 }
 // Kajer: där staden möter vattnet blir strandkanten en stenmur i stället för en sandstrand
 // Kajer av huggen sten: höga i innerstaden, även i smala kanaler, och låga i småstäder där husen står nära vattnet.
-// Smala kanaler ritas bredare än i kartan. Därför flyttas varje hörn in till kanten där vattnet slutar.
+// Smala kanaler ritas bredare än i kartan. Därför delas stranden i korta bitar, och varje hörn flyttas in till kanten där vattnet slutar.
 let KAJER=null; const KAJHORN=new Map(), kajNyckel=p=>Math.round(p[0]*2)+','+Math.round(p[1]*2);
-function valjKajer(){
-  if(KAJER) return KAJER; KAJER=new Map();
-  SHORE.forEach(([a,b],i)=>{ const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2; if(Math.abs(mx)>W/2-300||Math.abs(mz)>HZ/2-300) return; const L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.4) return; let nx=(b[1]-a[1])/L, nz=-(b[0]-a[0])/L; if(maskAt(WMASK,mx+nx*16,mz+nz*16)>maskAt(WMASK,mx-nx*16,mz-nz*16)){ nx=-nx; nz=-nz; }   // pekar in mot land
-    if(maskAt(CMASK,mx+nx*22,mz+nz*22)<120||![16,10,6].some(q=>maskAt(WMASK,mx-nx*q,mz-nz*q)>100)||maskAt(WMASK,mx+nx*20,mz+nz*20)>60) return;
-    const stor=STORSTAD&&tatAt(mx+nx*20,mz+nz*20)>.35; if(!stor&&(![9,15,21,27].some(r=>maskAt(HMASK,mx+nx*r,mz+nz*r)>90)||[9,18].some(r=>maskAt(FMASK,mx+nx*r,mz+nz*r)>120))) return;
-    KAJER.set(i,{nx,nz}); for(const p of [a,b]){ const k=kajNyckel(p), v=KAJHORN.get(k)||KAJHORN.set(k,{x:p[0],z:p[1],nx:0,nz:0,n:0,stor:0}).get(k); v.nx+=nx; v.nz+=nz; v.n++; v.stor+=stor?1:-1; } });
-  const grov=W/TW>7, skal=window.__kajskal={};   // på långa turer är vattenkartan för grov för att leta kanten i: då står kajen där kartans strand går
-  for(const v of KAJHORN.values()){ const l=Math.hypot(v.nx,v.nz), bort=k=>{ skal[k]=(skal[k]||0)+1; }; v.bort=1; if(l<v.n*.4){ bort('horn'); continue; } v.nx/=l; v.nz/=l; const vatten=q=>maskAt(WMASK,v.x+v.nx*q,v.z+v.nz*q), mark=q=>terrainY(v.x+v.nx*q,v.z+v.nz*q);
-    let y=1e9; for(const d of [3,6,10,14,24,36,50]) for(const f of d>12?[-.6,0,.6]:[0]){ const x=v.x-(v.nx*Math.cos(f)-v.nz*Math.sin(f))*d, z=v.z-(v.nz*Math.cos(f)+v.nx*Math.sin(f))*d; if(maskAt(WMASK,x,z)>(d>12?200:140)) y=Math.min(y,terrainY(x,z)); } if(y>1e8){ bort('niva'); continue; }
+function valjKajer(){   // strandens nummer → en lista med bitar, tomt där det inte är kaj
+  if(KAJER) return KAJER; KAJER=new Map(); const bitar=[];
+  SHORE.forEach(([a,b],i)=>{ if(Math.abs(a[0]+b[0])/2>W/2-300||Math.abs(a[1]+b[1])/2>HZ/2-300) return; const L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.4) return; const m=Math.ceil(L/12), at=k=>[a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]; let R=null;
+    for(let k=0;k<m;k++){ const [mx,mz]=at(k+.5); let nx=(b[1]-a[1])/L, nz=-(b[0]-a[0])/L; if(maskAt(WMASK,mx+nx*16,mz+nz*16)>maskAt(WMASK,mx-nx*16,mz-nz*16)){ nx=-nx; nz=-nz; }   // pekar in mot land
+      if(maskAt(CMASK,mx+nx*22,mz+nz*22)<120||![16,10,6].some(q=>maskAt(WMASK,mx-nx*q,mz-nz*q)>100)||maskAt(WMASK,mx+nx*20,mz+nz*20)>60) continue;
+      const stor=STORSTAD&&tatAt(mx+nx*20,mz+nz*20)>.35; if(!stor&&(![9,15,21,27].some(r=>maskAt(HMASK,mx+nx*r,mz+nz*r)>90)||[9,18].some(r=>maskAt(FMASK,mx+nx*r,mz+nz*r)>120))) continue;
+      const v=[at(k),at(k+1)].map(p=>{ const q=kajNyckel(p), h=KAJHORN.get(q)||KAJHORN.set(q,{x:p[0],z:p[1],nx:0,nz:0,n:0,stor:0}).get(q); h.nx+=nx; h.nz+=nz; h.n++; h.stor+=stor?1:-1; return h; }), bit={v,nx,nz,L:L/m,i,k}; (R||=new Array(m))[k]=bit; bitar.push(bit); }
+    if(R) KAJER.set(i,R); });
+  const grov=W/TW>7;   // på långa turer är vattenkartan för grov för att leta kanten i: då står kajen där kartans strand går
+  for(const v of KAJHORN.values()){ const l=Math.hypot(v.nx,v.nz); v.bort=1; if(l<v.n*.4) continue; v.nx/=l; v.nz/=l; const vatten=q=>maskAt(WMASK,v.x+v.nx*q,v.z+v.nz*q), mark=q=>terrainY(v.x+v.nx*q,v.z+v.nz*q);
+    let y=1e9; for(const d of [3,6,10,14,24,36,50]) for(const f of d>12?[-.6,0,.6]:[0]){ const x=v.x-(v.nx*Math.cos(f)-v.nz*Math.sin(f))*d, z=v.z-(v.nz*Math.cos(f)+v.nx*Math.sin(f))*d; if(maskAt(WMASK,x,z)>(d>12?200:140)) y=Math.min(y,terrainY(x,z)); } if(y>1e8) continue; v.y=y;
     // kanten är där vattnet slutar synas: utanför kartans vatten, eller där marken har stigit över ytan
-    const syns=q=>vatten(q)>=118&&mark(q)<y+1, bred=v.stor>0?14:6; let q=0; if(!grov){ q=-12; while(q<6&&!syns(q)) q+=.5; if(q>=6){ bort('torrt'); continue; } while(q<18&&syns(q)) q+=.5; if(q>=18){ bort('blott'); continue; } q-=.5; }
-    // plattorna följer marken inåt, så att den inte sticker upp genom dem, och slutar före nästa vatten
-    const t=y+(v.stor>0?2.7:1.25), P=r=>[v.x+v.nx*(q+r),v.z+v.nz*(q+r)]; let w=grov?bred:0; while(w<bred&&!syns(q+w+2)) w+=2; v.y=y; v.t=t; v.rad=[0,w/2,w].map(r=>{ const [x,z]=P(r); return [x,r?Math.max(t+.1,Math.min(t+2.5,terrainY(x,z)+.06)):t,z]; }); v.bort=0; }
-  for(const i of [...KAJER.keys()]) if(SHORE[i].some(p=>KAJHORN.get(kajNyckel(p)).bort)) KAJER.delete(i);
+    v.syns=q=>vatten(q)>=118&&mark(q)<y+1; let q=0; if(!grov){ q=-12; while(q<6&&!v.syns(q)) q+=.5; if(q>=6) continue; while(q<18&&v.syns(q)) q+=.5; if(q>=18) continue; q-=.5; } v.q=v.kant=q; v.bort=0; }
+  for(let varv=0;varv<4;varv++) for(const {v:[a,b],L} of bitar) if(!a.bort&&!b.bort){ a.q=Math.min(a.q,b.q+L*.35); b.q=Math.min(b.q,a.q+L*.35); }   // en jämn linje utan hack
+  // plattorna följer marken inåt, så att den inte sticker upp genom dem, och slutar före nästa vatten
+  for(const v of KAJHORN.values()){ if(v.bort) continue; const bred=v.stor>0?14:6, t=v.y+(v.stor>0?2.7:1.25); let w=grov?bred:0; while(w<bred&&!v.syns(v.kant+w+2)) w+=2; w+=v.kant-v.q; v.rad=[0,w/2,w].map(r=>{ const x=v.x+v.nx*(v.q+r), z=v.z+v.nz*(v.q+r); return [x,r?Math.max(t+.1,Math.min(t+2.5,terrainY(x,z)+.06)):t,z]; }); }
+  for(const b of bitar) if(b.v.some(v=>v.bort)) delete KAJER.get(b.i)[b.k];
   return KAJER;
 }
 function buildQuays(){
   const M=mesher(), sten=new THREE.Color('#77716a'), topp=new THREE.Color('#827c72'); let n=0;
-  for(const [i,{nx,nz}] of valjKajer()){ const [a,b]=SHORE[i].map(p=>KAJHORN.get(kajNyckel(p))), p=a.rad[0], q=b.rad[0], c=M.at(p[0],p[2]), B=[(a.y+b.y)/2,0,0];
+  for(const R of valjKajer().values()) for(const bit of R){ if(!bit) continue; const {v:[a,b],nx,nz}=bit, p=a.rad[0], q=b.rad[0], c=M.at(p[0],p[2]), B=[(a.y+b.y)/2,0,0];
     M.quad(c,[p[0],a.y-1.5,p[2]],[q[0],b.y-1.5,q[2]],q,p,sten,null,B,[-nx,0,-nz]);
     for(let k=1;k<3;k++) for(const T of [[a.rad[k-1],b.rad[k-1],b.rad[k]],[a.rad[k-1],b.rad[k],a.rad[k]]]) M.tri(c,T,[0,1,0],topp,null,B); n++; }
   if(n) M.build(stenMaterial(),false); if(window.__city) window.__city.kaj=n;
@@ -885,11 +888,11 @@ function buildShore(tex){
   const dR=(x,z)=>{ let m=1e9; for(const g of grus){ const d=(g[0]-x)**2+(g[1]-z)**2; if(d<m) m=d; } return Math.sqrt(m); };
   const satt=(sort,x,y,z,s,sy,lut)=>{ o.position.set(x,y,z); o.rotation.set((Math.random()-.5)*lut,Math.random()*6.3,(Math.random()-.5)*lut); o.scale.set(s,sy,s); o.updateMatrix(); const k=sort+':'+Math.floor(x/RUTA)+':'+Math.floor(z/RUTA); let h=hink.get(k); if(!h) hink.set(k,h={sort,m:[],x:(Math.floor(x/RUTA)+.5)*RUTA,z:(Math.floor(z/RUTA)+.5)*RUTA}); h.m.push(...o.matrix.elements); };
   let n=0; const MAX=LATT?7000:LOW?26000:60000, kajer=valjKajer();
-  for(const [i,[a,b]] of SHORE.entries()){ if(n>MAX) break; if(kajer.has(i)) continue; const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2, L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.5||Math.abs(mx)>W/2-300||Math.abs(mz)>H/2-300) continue; const dr=dR(mx,mz); if(dr>NARA) continue; if(maskAt(CMASK,mx,mz)>90) continue;
+  for(const [i,[a,b]] of SHORE.entries()){ if(n>MAX) break; const kaj=kajer.get(i); const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2, L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<.5||Math.abs(mx)>W/2-300||Math.abs(mz)>H/2-300) continue; const dr=dR(mx,mz); if(dr>NARA) continue; if(maskAt(CMASK,mx,mz)>90) continue;
     let nx=(b[1]-a[1])/L, nz=-(b[0]-a[0])/L; const sida=k=>vattenAt(mx+nx*5*k,mz+nz*5*k)+vattenAt(mx+nx*10*k,mz+nz*10*k)+vattenAt(mx+nx*16*k,mz+nz*16*k); if(sida(1)>sida(-1)){ nx=-nx; nz=-nz; } const tat=dr<250?1:dr<450?.55:.3;
     // Smala kanaler ritas bredare än i kartan. Därför letas kanten upp där den syns. Finns inget land innanför är det en skarv mitt i vattnet.
     const kant=(x,z)=>{ let i=-6; while(i<5&&vattenAt(x+nx*i,z+nz*i)<.5) i++; if(i<5) for(;i<16;i++) if(vattenAt(x+nx*i,z+nz*i)<.42) return i; return null; }; let q0=null, senast=-9;
-    for(let d=Math.random();d<L;d+=.55/tat){ const x0=a[0]+(b[0]-a[0])*d/L, z0=a[1]+(b[1]-a[1])*d/L; if(d-senast>3){ q0=kant(x0,z0); senast=d; } if(q0===null) continue;
+    for(let d=Math.random();d<L;d+=.55/tat){ if(kaj&&kaj[Math.floor(d/L*kaj.length)]) continue; const x0=a[0]+(b[0]-a[0])*d/L, z0=a[1]+(b[1]-a[1])*d/L; if(d-senast>3){ q0=kant(x0,z0); senast=d; } if(q0===null) continue;
       const v=vn(x0,z0), vik=v>.18, klipp=v<-.22&&!SLATT.test(STIL.land), r=Math.random(), at=q=>[x0+nx*(q+q0)+(Math.random()-.5)*.8,z0+nz*(q+q0)+(Math.random()-.5)*.8], smal=vattenAt(x0+nx*(q0-20),z0+nz*(q0-20))<.5;
       const mark=(sort,q,s)=>{ const [x,z]=at(q); if(maskAt(tex.h,x,z)>30||vattenAt(x,z)>.42||ruttAvst(x,z)<3) return; satt(sort,x,terrainY(x,z),z,s*(.9+Math.random()*.3),s,.12); n++; };
       const sten=(s,q,b,y)=>{ if(smal){ s*=.45; q=Math.abs(q)*.5+.2; } const [x,z]=at(q); if(ruttAvst(x,z)<5+s*1.5) return; satt(4+Math.floor(Math.random()*3),x,terrainY(x,z)+s*y,z,s*b,s,.5); n++; };
@@ -1712,7 +1715,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const focus=new THREE.Vector3(), KO={o:4.5,f:9};   // kompisens avstånd åt sidan och framåt
   // När turen är pausad och ingen rör skärmen räcker ett tiotal bilder i sekunden. Det sparar batteri.
   let rort=performance.now(), sistaBild=0; for(const ev of ['pointerdown','pointermove','wheel','touchmove','keydown','resize','click']) addEventListener(ev,()=>{ rort=performance.now(); },{passive:true,capture:true});
-  window.__hopp=(t,D,Y)=>{ km=t*totKm; dist=D; yaw=Y; first=true; playing=false; }; window.__bilder=()=>BILDER; window.__tot=()=>[totKm,W,H,Z,TW,TH]; window.__kajprov=()=>{ const bx=boat.position.x,bz=boat.position.z; return [...KAJHORN.values()].map(v=>[Math.hypot(v.x-bx,v.z-bz),v]).filter(q=>q[0]<60).sort((a,b)=>a[0]-b[0]).slice(0,14).map(([d,v])=>({d:+d.toFixed(1),bort:v.bort,stor:v.stor,y:v.y&&+v.y.toFixed(2),by:+terrainY(bx,bz).toFixed(2),fram:v.rad?+((v.rad[0][0]-v.x)*v.nx+(v.rad[0][2]-v.z)*v.nz).toFixed(1):null,n:[+v.nx.toFixed(2),+v.nz.toFixed(2)],p:[-20,-16,-12,-10,-8,-6,-4,-2,0,2,4,6,8,12,16].map(q=>[q,maskAt(WMASK,v.x+v.nx*q,v.z+v.nz*q),+(terrainY(v.x+v.nx*q,v.z+v.nz*q)-(v.y||0)).toFixed(1),+ruttAvst(v.x+v.nx*q,v.z+v.nz*q).toFixed(0)])})); };
+  window.__hopp=(t,D,Y)=>{ km=t*totKm; dist=D; yaw=Y; first=true; playing=false; }; window.__bilder=()=>BILDER; window.__tot=()=>[totKm,W,H,Z,TW,TH];
   const loop=now=>{
     const vila=mode==='boat'&&!playing&&!(LIV&&LIV.aktiv)&&now-rort>2500; if(vila&&now-sistaBild<95||now-sistaBild<(LATT?31:TEL?15:0)){ requestAnimationFrame(loop); return; } sistaBild=now; BILDER++;   // telefoner med 120 Hz ritar 60 bilder, lätt läge 30
     const dt=Math.max(0,Math.min(.1,(now-last)/1000)); last=now; tt+=dt; U.time.value=tt;

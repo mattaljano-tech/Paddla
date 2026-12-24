@@ -19,6 +19,7 @@ export default {
       if (url.pathname === '/api/skydd') return skydd(url, ctx);
       if (url.pathname === '/api/hinder') return hinder(url, ctx);
       if (url.pathname === '/api/service') return service(url, ctx);
+      if (url.pathname === '/api/eld') return eld(url, ctx);
       return json({ error: 'finns inte' }, url.pathname === '/api/osm' ? 410 : 404);
     }
     return env.ASSETS.fetch(req);
@@ -81,6 +82,13 @@ async function skydd(url, ctx) {
   if (!del) ut.slice(PER).forEach(o => { o.okand = 1; });
   const res = json(del ? Object.fromEntries(nu.filter(o => !o.okand).map(o => [o.id, o.f])) : ut, 200, `public, max-age=${fel ? 300 : 86400}`);
   ctx.waitUntil(cache.put(key, res.clone())); return res; }
+
+// Eldningsförbud på en plats, från Myndigheten för civilt försvar (samma öppna tjänst som deras app Brandrisk Ute). Sparas i en halvtimme.
+async function eld(url, ctx) {
+  const [la, lo] = (url.searchParams.get('c') || '').split(',').map(Number); if (!(la > 55 && la < 69.5 && lo > 10.5 && lo < 24.5)) return json({ error: 'utanför Sverige' }, 400);
+  const c = la.toFixed(2) + ',' + lo.toFixed(2), cache = caches.default, key = new Request(`${url.origin}/api/eld?v=1&c=${c}`), hit = await cache.match(key); if (hit) return hit;
+  try { const r = await fetch(`https://api.msb.se/brandrisk/v2/FireProhibition/sv/${c.replace(',', '/')}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(10000) }), j = r.ok && await r.json(), f = j && j.fireProhibition; if (!f || !f.status) throw 0;
+    const res = json({ kommun: [j.county, j.municipality].find(x => x && !/ län$/.test(x)) || '', status: f.status, forbud: !/^inget/i.test(f.status), url: /^https:\/\//.test(f.url || '') ? f.url : '' }, 200, 'public, max-age=1800'); ctx.waitUntil(cache.put(key, res.clone())); return res; } catch (e) { return json({ error: 'svarar inte' }, 502); } }
 
 // Introfilmen: Safari kräver att servern kan lämna ut delar av filen
 async function film(req, env) {

@@ -10,7 +10,7 @@ const UT = new URL('../public/data/', import.meta.url).pathname, seq = process.a
 const fel = t => { console.error('AVBRYTER: ' + t); process.exit(1); };
 const las = f => { try { return JSON.parse(readFileSync(UT + f, 'utf8')); } catch (e) { return null; } };
 const win = {}; vm.runInNewContext(readFileSync(new URL('../public/gemensam.js', import.meta.url), 'utf8') + readFileSync(new URL('../public/turer.js', import.meta.url), 'utf8'), { window: win, navigator: { onLine: true }, console, setTimeout });
-const { avkoda, hav } = win.Flyt, TURER = win.TURER;
+const { avkoda, hav } = win.Flyt, TURER = win.TURER; const LEDER = (las('leder.json') || { led: {} }).led;
 
 const hinder = new Map(), hyra = new Map(), park = new Map();
 const laggH = r => hinder.set(r[0] + r[2], r);
@@ -36,7 +36,7 @@ const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.priv
 const SLUT = Date.now() + 25 * 60000;   // högst så här länge för turerna utomlands, sedan används förra veckans data för resten
 async function overpass(q) { for (let n = 0; n < 3 && Date.now() < SLUT; n++) { try { const r = await fetch(HOSTS[n % 2], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA }, signal: AbortSignal.timeout(75000) }); const j = r.ok && await r.json(); if (j && j.elements && !/error|timed out/i.test(j.remark || '')) return j; console.log('  ', HOSTS[n % 2], r.status); } catch (e) { console.log('  ', HOSTS[n % 2], e.name); } await sleep(6000 * (n + 1)); } return null; }
 const gammal = las('hinder.json'), gamHyra = las('hyra.json'), rutor = [], hyrutor = [], parkrutor = [], r4 = v => Math.round(v * 1e4) / 1e4, inne = (p, b) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3];
-const UTL = TURER.filter(t => win.Flyt.TALT[t.r]).map(t => { const P = t.linje ? avkoda(t.linje) : t.via || [t.p], la = P.map(p => p[0]), lo = P.map(p => p[1]), k = Math.cos(la[0] * Math.PI / 180), s = t.park || t.p;
+const UTL = TURER.filter(t => win.Flyt.TALT[t.r]).map(t => { const P = t.linje ? avkoda(t.linje) : t.led && LEDER[t.id] ? avkoda(LEDER[t.id].linje) : t.via || [t.p], la = P.map(p => p[0]), lo = P.map(p => p[1]), k = Math.cos(la[0] * Math.PI / 180), s = t.park || t.p;
   return { id: t.id, b: [Math.min(...la) - .04, Math.min(...lo) - .04 / k, Math.max(...la) + .04, Math.max(...lo) + .04 / k].map(r4), u: [s[0] - .13, s[1] - .13 / k, s[0] + .13, s[1] + .13 / k].map(r4), pk: [s[0] - .022, s[1] - .022 / k, s[0] + .022, s[1] + .022 / k].map(r4) }; }); let miss = 0;
 // flera turer i samma fråga, så blir det få frågor
 const PLATS = ['nwr[amenity=boat_rental]', 'nwr[shop~"^(boat_rental|canoe_hire)$"]', 'nwr[rental~"kayak|canoe|sup|paddle"]', 'nwr[~"^(canoe|kayak|standup_paddleboard)_rental$"~"yes"]', 'nwr[sport~"canoe|kayak"][name]'];

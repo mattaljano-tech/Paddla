@@ -56,7 +56,7 @@ async function page(req, url) {
   const net = fetch(req);
   net.catch(() => {});
   // 3D kräver nät: gå till kartan och säg varför, i stället för att tyst visa fel sida
-  if (!planner) return net.catch(async () => /^\/spel/.test(url.pathname) && await home() ? Response.redirect('/?3d=nat', 302) : (await home()) || Response.error());
+  if (!planner) return net.catch(async () => (await c.match(url.pathname.replace(/\.html$/, ''))) || (/^\/spel/.test(url.pathname) && await home() ? Response.redirect('/?3d=nat', 302) : (await home()) || Response.error()));
   const hit = await home(); if (!hit) return net;
   return Promise.race([net.then(r => r.status < 500 ? r : hit).catch(() => hit), new Promise(ok => setTimeout(() => ok(hit), 4000))]);
 }
@@ -75,5 +75,5 @@ self.addEventListener('fetch', e => {
   if (/tiles\.openfreemap\.org\/.+\.pbf/.test(u)) return e.respondWith(cacheFirst(req, TILES, ofmKey(u)));
   if (/arcgisonline\.com|tile\.openstreetmap\.org|tile\.opentopomap\.org/.test(u)) return e.respondWith(cacheFirst(req, TILES));
   if (/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(u)) return e.respondWith(cacheFirst(req, LIB));
-  if (/api\.open-meteo\.com|archive-api\.open-meteo|climate-api\.open-meteo/.test(u)) return e.respondWith(networkFirst(req, DATA));
+  if (/api\.open-meteo\.com|marine-api\.open-meteo|archive-api\.open-meteo|climate-api\.open-meteo/.test(u)) return e.respondWith(networkFirst(req, DATA));
 });

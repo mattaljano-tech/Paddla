@@ -11,7 +11,7 @@
 #introBar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18)}#introBar i{display:block;height:100%;width:100%;background:#fff;transform:scaleX(0);transform-origin:0 0}
 #introMid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .4s}#introMid.on{opacity:1}#introMid.on button{pointer-events:auto}
 #introPlay{width:84px;height:84px;border-radius:50%;background:rgba(12,30,42,.7)!important;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4);display:grid;place-items:center}#introPlay svg{width:32px;height:32px;margin-left:5px}
-#introGo{min-height:54px;padding:0 34px;border-radius:27px;background:#d6127e!important;font-weight:800!important;font-size:18px!important}#introRita{min-height:50px;padding:0 28px;border-radius:25px;background:rgba(12,30,42,.7)!important;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5);font-weight:700!important;font-size:17px!important}#introAgain{min-height:44px;padding:0 20px;background:none!important;font-weight:600!important;font-size:15px!important;opacity:.85}
+#introVal{width:min(340px,86vw);display:flex;flex-direction:column}#introVal h2{margin:0 0 10px;font-size:27px;font-weight:800;line-height:1.15}#introVal button{background:none;text-align:left;padding:15px 0;border-top:1px solid rgba(255,255,255,.35);font-size:19px;font-weight:800}#introVal button:last-child{border-bottom:1px solid rgba(255,255,255,.35)}#introVal small{display:block;font-size:15px;font-weight:400;opacity:.88;margin-top:2px}#intro.val video{filter:brightness(.4) blur(14px);transform:scale(1.08)}#intro.val #introBar{display:none}#introAgain{min-height:44px;padding:0 20px;background:none!important;font-weight:600!important;font-size:15px!important;opacity:.85}
 #intro button:focus-visible{outline:3px solid #fff;outline-offset:3px}#intro [hidden]{display:none!important}`;
   document.head.append(css);
   let el = null;
@@ -20,9 +20,9 @@
     setTimeout(() => { v.removeAttribute('src'); v.load(); x.remove(); }, 650);
   }
   function key(e) { if (!el) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } }
-  function mid(what) { const m = el.querySelector('#introMid'); m.classList.toggle('on', !!what); m.querySelector('#introPlay').hidden = what !== 'play'; m.querySelector('#introGo').hidden = m.querySelector('#introRita').hidden = m.querySelector('#introAgain').hidden = what !== 'end'; m.querySelector('#introInfo').hidden = what !== 'play' || !sparsam(); el.querySelector('#introSkip').hidden = what === 'end'; }
+  function mid(what) { const m = el.querySelector('#introMid'); m.classList.toggle('on', !!what); m.querySelector('#introPlay').hidden = what !== 'play'; m.querySelector('#introVal').hidden = m.querySelector('#introAgain').hidden = what !== 'end'; el.classList.toggle('val', what === 'end'); if (what === 'end') m.querySelector('#introVal button').focus({ preventScroll: true }); m.querySelector('#introInfo').hidden = what !== 'play' || !sparsam(); el.querySelector('#introSkip').hidden = what === 'end'; }
   function play() { const v = el.querySelector('video'); mid(null); const p = v.play(); if (p) p.catch(e => { if (el && e.name === 'NotAllowedError') mid('play'); }); }
-  function toggle() { const v = el && el.querySelector('video'); if (!v || v.ended) return; if (v.paused) play(); else { v.pause(); mid('play'); } }
+  function toggle() { const v = el && el.querySelector('video'); if (!v || v.ended || el.classList.contains('val')) return; if (v.paused) play(); else { v.pause(); mid('play'); } }
   // på mobildata eller i sparläge laddas filmen först när någon trycker på den
   function sparsam() { const c = navigator.connection; return !!(c && (c.saveData || c.type === 'cellular' || /(^|-)[23]g$/.test(c.effectiveType || ''))); }
   function open(auto) {
@@ -31,13 +31,16 @@
     // film och skärm har ungefär samma form: fyll ut. Annars visas hela filmen, så att texten aldrig kapas
     if (wide ? r < 1.6 || r > 1.95 : r < .447 || r > .62) el.classList.add('box');
     const f = '/film/intro-' + (wide ? 'dator' : 'mobil');
-    el.innerHTML = `<video muted playsinline preload="${spar ? 'none' : 'auto'}" poster="${f}.jpg" src="${f}.mp4?v=6"></video><div id="introMid"><button id="introPlay" aria-label="Spela filmen"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 2l18 10L4 22z"/></svg></button><span id="introInfo" hidden>Så funkar Flyt, en minut (9 MB)</span><button id="introGo">Hitta vatten</button><button id="introRita">Rita egen rutt</button><button id="introAgain">Se filmen igen</button></div><button id="introSkip">Hoppa över</button><div id="introBar"><i></i></div>`;
+    el.innerHTML = `<video muted playsinline preload="${spar ? 'none' : 'auto'}" poster="${f}.jpg" src="${f}.mp4?v=6"></video><div id="introMid"><button id="introPlay" aria-label="Spela filmen"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 2l18 10L4 22z"/></svg></button><span id="introInfo" hidden>Så funkar Flyt, en minut (9 MB)</span><div id="introVal"><h2>Hur vill ni börja?</h2><button data-start="tur">Välj en färdig tur<small>Med rutt, längd och tips</small></button><button data-start="sok">Sök ett vatten<small>En sjö, en å eller en plats vid kusten</small></button><button data-start="rita">Rita egen rutt<small>Tryck längs vattnet på kartan</small></button></div><button id="introAgain">Se filmen igen</button></div><button id="introSkip">Hoppa över</button><div id="introBar"><i></i></div>`;
     document.body.append(el); const v = el.querySelector('video'), bar = el.querySelector('i'), me = el;
     v.muted = true; mid(null);
     v.onended = () => { seen(); if (el === me) mid('end'); };
-    v.onerror = () => { if (el !== me) return; close(false); if (!auto && window.flash) window.flash('Filmen går bara att se med uppkoppling'); };
+    // går filmen inte att spela kommer valen direkt, första gången
+    v.onerror = () => { if (el !== me) return; if (auto) { seen(); mid('end'); el.querySelector('#introAgain').hidden = true; return; } close(false); if (!auto && window.flash) window.flash('Filmen går bara att se med uppkoppling'); };
     v.onclick = toggle;
-    el.querySelector('#introPlay').onclick = play; el.querySelector('#introSkip').onclick = () => close(true); el.querySelector('#introGo').onclick = () => { close(true); const h = document.getElementById('hitta'); if (h) setTimeout(() => h.click(), 250); }; el.querySelector('#introRita').onclick = () => { close(true); const d = document.getElementById('tDraw'); if (d && !d.classList.contains('on')) setTimeout(() => d.click(), 250); };
+    el.querySelector('#introPlay').onclick = play; // hoppar man över filmen första gången kommer valen ändå. Från knappen "Så funkar det" stängs den bara.
+    el.querySelector('#introSkip').onclick = () => { if (auto) { seen(); v.pause(); mid('end'); } else close(true); };
+    el.querySelector('#introVal').onclick = e => { const b = e.target.closest('[data-start]'); if (!b) return; close(true); const d = id => document.getElementById(id); setTimeout(() => { if (b.dataset.start === 'tur') d('hitta').click(); else if (b.dataset.start === 'sok') window.__meny && __meny.oppna(true); else if (!d('tDraw').classList.contains('on')) d('tDraw').click(); }, 250); };
     el.querySelector('#introAgain').onclick = () => { v.currentTime = 0; play(); };
     (function tick() { if (el !== me) return; bar.style.transform = `scaleX(${v.duration ? v.currentTime / v.duration : 0})`; requestAnimationFrame(tick); })();
     addEventListener('keydown', key, true); requestAnimationFrame(() => requestAnimationFrame(() => me.classList.add('on')));

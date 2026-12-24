@@ -81,6 +81,7 @@ let THREE, VectorTile, Pbf;
 try { THREE = await import('three'); } catch(e){ say('Kunde inte ladda 3D-motorn: '+e.message); throw e; }
 import * as SS from './stadsstil.js';
 import {byggHamnbatar} from './hamnbatar.js';
+import * as LM from './landmarken.js';
 let GFX=null; try{ if(!location.hash.includes('enkel')) GFX=(await import('./grafik.js')).makeGrafik(THREE); }catch(e){ console.warn('grafik',e); }
 try { ({VectorTile} = await import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm')); Pbf = (await import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm')).default; } catch(e){ say('Kunde inte ladda kartavkodaren: '+e.message); throw e; }
 addEventListener('error',e=>say('Fel: '+e.message));
@@ -151,7 +152,7 @@ const TEX = 2048, sc = TEX/Math.max(W,H);
 const TW = Math.round(W*sc), TH = Math.round(H*sc);
 const mk = ()=>{ const c=document.createElement('canvas'); c.width=TW; c.height=TH; return c; };
 const WATER = mk(), WOOD = mk(), FIELD = mk(), BUILT = mk(), CITYM = mk(), ROADS = mk(), PARK = mk(), BERG = mk(), HZ = H;
-const URB=new Map(), SHORE=[], BRIDGES=[], CHURCH=[], TOWNHALL=[], HAMN=[]; let CMASK=null, WMASK=null, BMASK=null, STORSTAD=false;
+const URB=new Map(), SHORE=[], BRIDGES=[], CHURCH=[], TOWNHALL=[], HAMN=[], FARTYG=[], MARKEN=LM.synliga(toXZ,W,H); let CMASK=null, WMASK=null, BMASK=null, STORSTAD=false;
 async function loadVec(){
   let url;
   try { const tj = await (await fetch('https://tiles.openfreemap.org/planet')).json(); url = tj.tiles[0]; }
@@ -200,8 +201,11 @@ async function loadVec(){
     const nara=[...need].slice(0,80); await Promise.all(nara.map(k=>tile(k)));
     // storstad? Hämta även kvarteren längre bort, men bara de större husen, så att silhuetten stämmer
     if(HOUSES.length>nara.length*140){ const mer=new Set(); for(const k of nara){ const [x,y]=k.split('/').map(Number); for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const q=(x+a)+'/'+(y+b); if(!need.has(q)) mer.add(q); } } await Promise.all([...mer].slice(0,matchMedia('(pointer:coarse)').matches?16:30).map(k=>tile(k,true))); }
+    try{ let d=null; FARTYG.push(...LM.hittaFartyg({HUS:HOUSES,STRAND:SHORE,toXZ,vatten:(x,z)=>maskAt(d=d||wctx.getImageData(0,0,TW,TH).data,x,z)/255}));   // under fartygen är det vatten, inte mark
+      wctx.lineWidth=Math.max(1.5,3*sc); for(const S of FARTYG){ wctx.beginPath(); for(const [x,z] of S.ring) wctx.lineTo((x+W/2)*sc,(z+HZ/2)*sc); wctx.closePath(); wctx.fill(); wctx.stroke(); } }catch(e){ console.warn('fartyg',e); }
     findCity(); }catch(e){}
 }
+const vidSkepp=(x,z)=>FARTYG.some(S=>{ const a=x-S.x, b=z-S.z, u=a*S.ux+b*S.uz; if(Math.abs(u)>S.L/2+2) return false; const v=b*S.ux-a*S.uz, k=S.kant(u); return v>k[0]-2&&v<k[1]+2; });
 
 // ---------- Omvärlden: grov terräng runt om, så översikten kan visa hela sjön ----------
 let OUTER=null, outerBusy=false, OUTPLANE=null; const OUTERON={value:0};
@@ -538,7 +542,8 @@ function findCity(){   // var är det tätt med hus? Räknas i rutor om 200 m
 }
 function mesher(size=400){
   const M=new Map(); const at=(x,z)=>{ const k=Math.floor(x/size)+','+Math.floor(z/size); let c=M.get(k); if(!c) M.set(k,c={p:[],n:[],c:[],u:[],b:[]}); return c; };
-  const tri=(c,P,N,col,U,B)=>{ for(let i=0;i<3;i++){ c.p.push(P[i][0],P[i][1],P[i][2]); c.n.push(N[0],N[1],N[2]); c.c.push(col.r,col.g,col.b); c.u.push(U?U[i][0]:0,U?U[i][1]:0); c.b.push(B?B[0]:0,B?B[1]:0,B?B[2]:0); } };
+  // hörnen läggs i den ordning som gör sidan mot N till framsida. Annars räknas solen från fel håll och väggarna blir mörka i sol och ljusa i skugga.
+  const tri=(c,P,N,col,U,B)=>{ const a=P[0],b=P[1],d=P[2], x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2], X=d[0]-a[0],Y=d[1]-a[1],Z=d[2]-a[2], bak=(y*Z-z*Y)*N[0]+(z*X-x*Z)*N[1]+(x*Y-y*X)*N[2]<0; for(let j=0;j<3;j++){ const i=bak&&j?3-j:j; c.p.push(P[i][0],P[i][1],P[i][2]); c.n.push(N[0],N[1],N[2]); c.c.push(col.r,col.g,col.b); c.u.push(U?U[i][0]:0,U?U[i][1]:0); c.b.push(B?B[0]:0,B?B[1]:0,B?B[2]:0); } };
   const norm=(a,b,c)=>{ const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]], n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]], l=Math.hypot(...n)||1; return n.map(q=>q/l); };
   const face=(c,P,col,up)=>{ let n=norm(...P); if(up&&n[1]<0){ P=[P[0],P[2],P[1]]; n=n.map(v=>-v); } tri(c,P,n,col); };
   const quad=(c,a,b,d,e,col,U,B,n)=>{ n=n||norm(a,b,d); tri(c,[a,b,d],n,col,U&&[U[0],U[1],U[2]],B); tri(c,[a,d,e],n,col,U&&[U[0],U[2],U[3]],B); };
@@ -559,7 +564,7 @@ function houseMaterial(){
           vec2 a=smoothstep(w0-aa,w0+aa,f)*(1.-smoothstep(w1-aa,w1+aa,f)); float win=a.x*a.y*top;
           vec2 fr=vec2(.05,.045); vec2 b=smoothstep(w0-fr-aa,w0-fr+aa,f)*(1.-smoothstep(w1+fr-aa,w1+fr+aa,f)); float ram=b.x*b.y*top;
           float far=smoothstep(.35,1.1,max(aa.x,aa.y)); win=mix(win,.24*top,far); ram=mix(ram,.30*top,far);
-          float r=hash(id+vB.y*17.3), on=mix(step(r,.42),.42,far);
+          float r=hash(id+floor(vB.y*17.3+.5)), on=mix(step(r,.42),.42,far);
           vec3 wall=diffuseColor.rgb*(.93+.1*vnoise(vF*.35+vB.y)); if(vB.z>1.5&&vB.z<2.5) wall*=mix(.8,1.,smoothstep(3.2,3.9,vF.y));
           diffuseColor.rgb=mix(mix(wall,mix(wall,vec3(.72,.70,.66),vB.z>1.5?.35:.8),ram),vB.z>2.5&&vB.z<3.5?mix(vec3(.10,.15,.19),diffuseColor.rgb*.55,.45):vec3(.055,.075,.095),win);
           gGlas=win; gLys=mix(vec3(1.,.50,.16),vec3(1.,.68,.34),hash(id.yx+3.1))*win*on*uNight*.95; }`)
@@ -612,8 +617,12 @@ function byggExtra(M,X){ const [cx,cz]=toXZ(...X.p); if(Math.abs(cx)>W/2-200||Ma
     const gavel=(u,top,bas)=>{ for(let k=0;k<10;k++){ const v0=-B+k*B/5, v1=v0+B/5, q=v=>bas+(top-bas)*(1-Math.abs(v)/B); vagg(u,v0,u,v1,q(v0),q(v1),1); } }; gavel(-L,35,15); return gavel(L,24,13); }
   if(X.typ==='mur'){ const st=C(X.farg), P=X.linje.map(p=>toXZ(...p)); for(let i=1;i<P.length;i++){ const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.ceil(L/12), nx=(b[1]-a[1])/L*X.tj/2, nz=-(b[0]-a[0])/L*X.tj/2; for(let j=0;j<k;j++){ const p=[a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k], q=[a[0]+(b[0]-a[0])*(j+1)/k,a[1]+(b[1]-a[1])*(j+1)/k], yp=terrainY(...p), yq=terrainY(...q); for(const s of [-1,1]) M.quad(c,[p[0]+nx*s,yp-4,p[1]+nz*s],[q[0]+nx*s,yq-4,q[1]+nz*s],[q[0]+nx*s,yq+X.h,q[1]+nz*s],[p[0]+nx*s,yp+X.h,p[1]+nz*s],st); M.quad(c,[p[0]+nx,yp+X.h,p[1]+nz],[q[0]+nx,yq+X.h,q[1]+nz],[q[0]-nx,yq+X.h,q[1]-nz],[p[0]-nx,yp+X.h,p[1]-nz],st); }
       const y1=terrainY(...a); svarv(M,c,a[0],a[1],y1-4,[[6,0],[5.4,X.h+7],[5.9,X.h+7.2],[5.9,X.h+8.6],[0,X.h+8.6]],st,14); } } }
+const kulor=()=>{ const K=new Map(); return h=>{ if(h&&h.isColor) return h; let c=K.get(h); if(!c) K.set(h,c=new THREE.Color(h)); return c; }; };   // färger som återanvänds
 function buildHouses(){
-  if(!HOUSES.length) return; hittaTorn(); for(const X of SS.EXTRA) if(X.typ==='klosterruin'){ const [a,b]=toXZ(...X.p); for(const H of HOUSES) if((H.x-a)**2+(H.z-b)**2<1200&&H.A>300) H.bort=1; } const M=mesher(), LOW=TEL||LATT, MAX=LATT?5000:LOW?9000:16000, C=a=>a.map(c=>new THREE.Color(c));
+  if(!HOUSES.length&&!FARTYG.length) return; hittaTorn(); LM.rensaHus(HOUSES,CHURCH,toXZ,MARKEN);
+  // ofta är kyrkans höjd i kartan tornets höjd: då sänks långhuset, och tornet får nå hela vägen upp
+  for(const K of CHURCH){ const b=K.hus; if(b&&!K.klar&&!b.bort&&b.A>250&&b.h>32&&b.h>.7*Math.sqrt(b.A)){ K.topp=b.h; b.h=Math.max(9,Math.min(28,.55*Math.sqrt(b.A))); } }
+  for(const X of SS.EXTRA) if(X.typ==='klosterruin'){ const [a,b]=toXZ(...X.p); for(const H of HOUSES) if((H.x-a)**2+(H.z-b)**2<1200&&H.A>300) H.bort=1; } const M=mesher(), LOW=TEL||LATT, MAX=LATT?5000:LOW?9000:16000, C=a=>a.map(c=>new THREE.Color(c));
   const NYTT=C(['#b9bcbd','#a7a39b','#c9c4b8','#8d8f92','#9c7f6b']), RADHUS=new THREE.Color('#93503a'), PAPP=new THREE.Color('#3c3f42'), LJUS=new THREE.Color('#a9a193'), GLAS=new THREE.Color('#8fa3ad'), METALL=new THREE.Color('#a3a7a8');
   const PAL=new Map(), pal=q=>{ let c=PAL.get(q); if(!c){ c={}; for(const k of ['vagg','villa','tra','tak','villatak']) c[k]=C(q[k]); for(const k of ['tegel','betong','sten','kyrka','spira']) c[k]=new THREE.Color(q[k]); PAL.set(q,c); } return c; };
   // kartans färg → husets färg. Rena färgnamn är för skrikiga för ett riktigt hus, så de tonas ner
@@ -651,12 +660,16 @@ function buildHouses(){
   // kyrkor utan torn i kartan får ett eget, i den form som är vanlig i landet
   for(const K of CHURCH){ const b=K.hus; if(!b||K.klar||b.A<70) continue; const ST=stilAt(K[0],K[1]), Q=pal(ST), stad=urbanAt(K[0],K[1]), y0=terrainY(b.x,b.z); if(y0<-50) continue;
     const r=b.rings[0]; let far=r[0],fd=-1e9; for(const p of r){ const q=-(p[0]-b.x)*2-Math.abs(p[1]-b.z)*.4; if(q>fd){fd=q;far=p;} }   // tornet står oftast i väster
-    const k=Math.min(1,Math.max(.5,Math.sqrt(b.A)/24)), s=(ST.torn==='liten'?1.7:ST.torn==='spira'?3.6:3.1)*Math.max(.8,k), L=Math.hypot(far[0]-b.x,far[1]-b.z)||1, cx=far[0]+(b.x-far[0])/L*s*1.5, cz=far[1]+(b.z-far[1])/L*s*1.5, y=terrainY(cx,cz), nave=b.H||9, h=Math.max(nave+(ST.torn==='liten'?3:5),ST.tornH*k*(stad?.9:.55)), c=M.at(cx,cz); if(y<-50) continue;
+    const k=Math.min(1,Math.max(.5,Math.sqrt(b.A)/24)), s=(ST.torn==='liten'?1.7:ST.torn==='spira'?3.6:3.1)*Math.max(.8,k), L=Math.hypot(far[0]-b.x,far[1]-b.z)||1, cx=far[0]+(b.x-far[0])/L*s*1.5, cz=far[1]+(b.z-far[1])/L*s*1.5, y=terrainY(cx,cz), nave=b.H||9, h=Math.max(nave+(ST.torn==='liten'?3:5),K.topp?K.topp-ST.tornH*k*.55:ST.tornH*k*(stad?.9:.55)), c=M.at(cx,cz); if(y<-50) continue;
     const Q4=[[cx-s,cz-s],[cx+s,cz-s],[cx+s,cz+s],[cx-s,cz+s]], vf=b.f&&!SS.MATERIAL[b.f]&&ton(b.f)||Q.kyrka;
     for(let i=0;i<4;i++){ const a=Q4[i],d=Q4[(i+1)%4]; M.quad(c,[a[0],y-2,a[1]],[d[0],y-2,d[1]],[d[0],y+h,d[1]],[a[0],y+h,a[1]],vf,null,null,[(d[1]-a[1])/(2*s),0,-(d[0]-a[0])/(2*s)]); }
     hatt(M,c,K.orto?'lok':ST.torn,cx,cz,y+h,s,ST.tornH*k*.55,Q,Q4); spires++; }
   for(const X of SS.EXTRA) try{ byggExtra(M,X); }catch(e){ console.warn('extra',e); }
-  const tris=M.build(houseMaterial()); window.__city={hus:n,stad:city,torn:spires,trianglar:Math.round(tris),kallor:HOUSES.length};
+  // fartyg och kända landmärken, se landmarken.js
+  const rita={toXZ,terrainY,enkelt:LATT,C:kulor()}, prova=f=>{ try{ f(); return 1; }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); return 0; } }; let nf=0, lm=0;
+  for(const S of FARTYG) nf+=prova(()=>{ let y=1e9; for(const k of [-.4,-.2,0,.2,.4]) y=Math.min(y,terrainY(S.x+S.ux*S.L*k,S.z+S.uz*S.L*k)); LM.ritaFartyg(M,M.at(S.x,S.z),S,S.typ,y,S.fro,rita.C,LATT,S.farg&&!SS.MATERIAL[S.farg]?ton(S.farg):null,S.master); });
+  for(const K of MARKEN.kranar) lm+=prova(()=>{ const s=LM.ritaKran(M,K,rita); if(s) scene.add(LM.skylt(THREE,s)); }); for(const K of MARKEN.kyrkor) lm+=prova(()=>LM.ritaKyrka(M,K,rita));
+  const tris=M.build(houseMaterial()); window.__city={hus:n,stad:city,torn:spires,trianglar:Math.round(tris),kallor:HOUSES.length,fartyg:nf,landmarken:lm};
 }
 // Kajer: där staden möter vattnet blir strandkanten en stenmur i stället för en sandstrand
 function buildQuays(){
@@ -669,10 +682,10 @@ function buildQuays(){
 }
 // Broar: ju längre från land, desto högre upp – så att man kan paddla under
 function buildBridges(){
-  if(!BRIDGES.length) return; const M=mesher(800), sida=new THREE.Color('#8f8c86'), vag=new THREE.Color('#5a5b5d'), ben=new THREE.Color('#a19c92'); let n=0;
+  const stora=MARKEN.broar; if(!BRIDGES.length&&!stora.length) return; const M=mesher(800), sida=new THREE.Color('#8f8c86'), vag=new THREE.Color('#5a5b5d'), ben=new THREE.Color('#a19c92'); let n=0;
   const land=(x,z)=>{ if(maskAt(WMASK,x,z)<90) return 0; for(let r=8;r<330;r+=r<60?8:16) for(let k=0;k<12;k++) if(maskAt(WMASK,x+Math.cos(k*.5236)*r,z+Math.sin(k*.5236)*r)<90) return r; return 330; };
   const route=(x,z)=>{ let m=1e9; for(let i=1;i<R.length;i++){ const a=R[i-1],b=R[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1))); m=Math.min(m,Math.hypot(a.x+dx*t-x,a.z+dz*t-z)); } return m; };
-  for(const Br of BRIDGES){ const P=[]; for(let i=1;i<Br.pts.length;i++){ const a=Br.pts[i-1],b=Br.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(L/14)); for(let q=i>1?1:0;q<=k;q++) P.push([a[0]+(b[0]-a[0])*q/k,a[1]+(b[1]-a[1])*q/k]); }
+  for(const Br of BRIDGES){ if(LM.paStorBro(Br.pts,toXZ,stora)) continue; const P=[]; for(let i=1;i<Br.pts.length;i++){ const a=Br.pts[i-1],b=Br.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(L/14)); for(let q=i>1?1:0;q<=k;q++) P.push([a[0]+(b[0]-a[0])*q/k,a[1]+(b[1]-a[1])*q/k]); }
     if(P.length<2||P.some(([x,z])=>Math.abs(x)>W/2-300||Math.abs(z)>HZ/2-300)) continue; const D=P.map(p=>land(p[0],p[1])); if(!D.some(d=>d>0)) continue;
     const Y=P.map((p,i)=>D[i]? terrainY(p[0],p[1])+Math.min(26,2.9+D[i]*.085) : terrainY(p[0],p[1])+1.1); for(let s=0;s<3;s++) for(let i=1;i<Y.length-1;i++) Y[i]=(Y[i-1]+Y[i]*2+Y[i+1])/4;
     const w=Br.w/2, th=Math.min(1.5,.5+Br.w*.06), N=P.map((p,i)=>{ const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1; return [(b[1]-a[1])/L,-(b[0]-a[0])/L]; });
@@ -680,6 +693,7 @@ function buildBridges(){
       M.face(c,[la,lb,rb],vag,true); M.face(c,[la,rb,ra],vag,true); M.quad(c,dn(la,-th),dn(lb,-th),dn(rb,-th),dn(ra,-th),sida,null,null,[0,-1,0]);
       for(const [p,q,s] of [[la,lb,1],[ra,rb,-1]]) M.quad(c,dn(p,-th),dn(q,-th),dn(q,.95),dn(p,.95),sida,null,null,[na[0]*s,0,na[1]*s]);
       sedan+=Math.hypot(b[0]-a[0],b[1]-a[1]); if(sedan>(Br.w>8?42:26)&&D[i]>14&&route(b[0],b[1])>13+w){ sedan=0; const s=Math.min(w*.8,5), y0=terrainY(b[0],b[1])-2, tx1=nb[1]*-1.1, tz1=nb[0]*1.1, Q=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([u,v])=>[b[0]+nb[0]*s*u+tx1*v,b[1]+nb[1]*s*u+tz1*v]); for(let k=0;k<4;k++){ const p=Q[k],q=Q[(k+1)%4]; M.quad(c,[p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],Y[i]-th,q[1]],[p[0],Y[i]-th,p[1]],ben); } } } n++; }
+  for(const B of stora){ LM.ritaBro(M,B,{toXZ,terrainY,enkelt:LATT,C:kulor()}); n++; if(window.__city) window.__city.landmarken++; }
   if(n) M.build(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide})); if(window.__city) window.__city.broar=n;
 }
 // Bryggor från kartan: trädäck på stolpar strax över vattnet
@@ -1361,7 +1375,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   const tex=maskTextures();
   baseH=Math.min(...R.map(p=>elev(p.lat,p.lon)));
   const terrain=buildTerrain(level,tex); buildTrees(tex); try{ buildPiers(); }catch(e){ window.__pe=String(e.stack||e); } for(const f of [buildHouses,buildQuays,buildBridges]) try{ f(); }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); }
-  try{ const d=cfg.date?new Date(cfg.date+'T12:00'):new Date(), n=byggHamnbatar({THREE,scene,PIERS,HAMN,R,W,H,vatten:(x,z)=>maskAt(WMASK,x,z),yta:terrainY,tid:U.time,manad:d.getMonth(),lat:lat0,lag:matchMedia('(pointer:coarse)').matches}); if(window.__city) window.__city.batar=n; }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); } drawMiniBg();
+  try{ const d=cfg.date?new Date(cfg.date+'T12:00'):new Date(), n=byggHamnbatar({THREE,scene,PIERS,HAMN,SKEPP:FARTYG,R,W,H,vatten:(x,z)=>maskAt(WMASK,x,z),yta:terrainY,tid:U.time,manad:d.getMonth(),lat:lat0,lag:matchMedia('(pointer:coarse)').matches}); if(window.__city) window.__city.batar=n; }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); } drawMiniBg();
   const skyMesh=buildSky(); skyMat=skyMesh.material; scene.add(skyMesh);
   const rain=rainMesh(), veils=mistVeils(tex);
 
@@ -1594,7 +1608,7 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
     else if(!MP){ animatePaddler(boat,tt,moving); boat.userData.P.visible=mode==='boat'; }
     // kompisen paddlar bredvid där det är brett nog, annars rakt framför
     { const tb=Math.min(1,t+KO.f/totM), pb=level.curve.getPointAt(tb), tb2=level.curve.getTangentAt(tb), side=new THREE.Vector3(-tb2.z,0,tb2.x);
-      { const blott=o=>[-3,1,6].every(k=>[o-1,o+1].every(q=>vattenAt(pb.x+side.x*q+tb2.x*k,pb.z+side.z*q+tb2.z*k)>.5)), slut=(1-t)*totM<12, m=[4.5,3.2,-4.5,-3.2].find(blott)??(slut?2:0), k=first?1:1-Math.exp(-dt*2.2); KO.o+=(m-KO.o)*k; KO.f+=((Math.abs(m)<3?12:9)-KO.f)*k; side.multiplyScalar(KO.o); }
+      { const blott=o=>[-3,1,6].every(k=>[o-1,o+1].every(q=>{ const x=pb.x+side.x*q+tb2.x*k, z=pb.z+side.z*q+tb2.z*k; return vattenAt(x,z)>.5&&!vidSkepp(x,z); })), slut=(1-t)*totM<12, m=[4.5,3.2,-4.5,-3.2].find(blott)??(slut?2:0), k=first?1:1-Math.exp(-dt*2.2); KO.o+=(m-KO.o)*k; KO.f+=((Math.abs(m)<3?12:9)-KO.f)*k; side.multiplyScalar(KO.o); }
       const B2=place(buddy,tb,2.1,.35*Math.min(1,Math.abs(KO.o)/3)); const wy2=terrainY(B2.x+side.x,B2.z+side.z); buddy.position.set(B2.x+side.x,wy2-.012+Math.sin(tt*1.5+1)*.012,B2.z+side.z);
       { const U2=wakeB.userData.u; U2.uT.value=tt+.37; U2.uSpd.value+=((moving?1:0)-U2.uSpd.value)*Math.min(1,dt*1.5); wakeB.position.set(B2.x+side.x,wy2+.015,B2.z+side.z); wakeB.rotation.y=B2.hd; wakeB.visible=mode==='boat'&&CRAFT!=='kanot'; } buddy.rotation.set(moving?Math.sin(tt*4.2+1.4)*.02:0,B2.hd+(moving?Math.sin(tt*4.2+1.4)*.035:0),Math.sin(tt*2+1)*.006); if(!KP){ animatePaddler(buddy,tt+.7,moving); buddy.userData.P.visible=mode==='boat'; } }
 

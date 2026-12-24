@@ -1,5 +1,5 @@
 // Båtar i hamnarna: segelbåtar och motorbåtar förtöjda längs bryggorna i kartan. Varje modell ritas en gång och kopieras.
-export function byggHamnbatar({ THREE, scene, PIERS, HAMN, R, W, H, vatten, yta, tid, manad, lat, lag }) {
+export function byggHamnbatar({ THREE, scene, PIERS, HAMN, SKEPP = [], R, W, H, vatten, yta, tid, manad, lat, lag }) {
   const vinter = lat > 53 && (manad > 9 || manad < 3), host = lat > 53 && (manad === 9 || manad === 3);   // i norr ligger båtarna på land på vintern
   const full = vinter ? .15 : host ? .4 : .8, MAX = lag ? 380 : 1100, NARA = lag ? 1300 : 2600;
   let fro = 7; const slump = () => (fro = (fro * 16807) % 2147483647) / 2147483647;
@@ -7,6 +7,7 @@ export function byggHamnbatar({ THREE, scene, PIERS, HAMN, R, W, H, vatten, yta,
   // bryggor i samma hamn: nära en märkt hamn, eller många bryggor tätt ihop
   const L = PIERS.map(P => { const p = P.pts; let l = 0, x = 0, z = 0; for (let i = 0; i < p.length; i++) { x += p[i][0] / p.length; z += p[i][1] / p.length; if (i) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); } return { P, l, x, z, d: dRutt(x, z) }; }).filter(q => q.d < NARA).sort((a, b) => a.d - b.d);
   const rutnat = new Map(), ledig = (x, z, r) => { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of rutnat.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(q[0] - x, q[1] - z) < r + q[2]) return false; return true; }, ta = (x, z, r) => { const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); (rutnat.get(k) || rutnat.set(k, []).get(k)).push([x, z, r]); };
+  for (const f of SKEPP) for (let u = -f.L / 2; u <= f.L / 2; u += 5) ta(f.x + f.ux * u, f.z + f.uz * u, f.B / 2 + 3.5);   // där ligger redan ett fartyg
   const S = [], M = [];
   // hur öppet vattnet är runt en punkt, 0–1: i smala kanaler ligger bara små båtar, och de allra smalaste är tomma
   const oppet = (x, z, r) => { let n = 0; for (let i = 0; i < 16; i++) if (vatten(x + Math.cos(i * Math.PI / 8) * r, z + Math.sin(i * Math.PI / 8) * r) > 130) n++; return n / 16; };

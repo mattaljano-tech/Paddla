@@ -35,7 +35,8 @@ if (DEL !== 'lankar') {
       const koda = (await import('/hinderrad.js')).koda; return { ok, led: !!t.led, km: +tot.toFixed(1), sagt: t.km, inne, okand: [...okand], fail: +(fail / (n || 1)).toFixed(2), land: land.runs.map(([f, t]) => `${f.toFixed(1)}:${Math.round((t - f) * 1000)}`), miss: +land.miss.toFixed(2), lager: hus, osm: H.osm, hojd: H.hojd, hinder: H.list.map(x => `${x.label} ${x.km.toFixed(1)}${x.nara ? ' (nära)' : ''}`), linje: koda(P) }; }, [id, sv]).catch(e => ({ fel: e.message.split('\n')[0] }));
     const { linje, ...ut } = r; console.log(id, JSON.stringify(ut)); if (bara.length && !r.led && linje) console.log('LINJE ' + id + ' ' + JSON.stringify(linje));
     if (r.fel) { fel.push(`${namn}: ${r.fel}`); continue; } if (!r.ok) fel.push(`${namn}: linjen hittar inte hela vägen i vattnet`); if (Math.abs(r.km - r.sagt) > Math.max(.6, r.sagt * .12)) fel.push(`${namn}: rutten är ${r.km} km men texten säger ${r.sagt}`);
-    for (const n in r.inne) if (r.inne[n] >= 60) fel.push(`${namn}: linjen går ${r.inne[n]} m genom ${n}, som har tillträdesförbud`); if (!r.led && r.miss < .02 && r.land.length) fel.push(`${namn}: linjen går över land vid km ${r.land.join(', ')} (km:meter)`); await pg.waitForTimeout(800); }
+    for (const n in r.inne) if (r.inne[n] >= 60) fel.push(`${namn}: linjen går ${r.inne[n]} m genom ${n}, som har tillträdesförbud`); const torrt = r.led ? r.land.filter(x => +x.split(':')[1] > 100) : r.land; if (r.miss < .02 && torrt.length) fel.push(`${namn}: linjen går över land vid km ${torrt.join(', ')} (km:meter)`);   // på de långa lederna bär man korta bitar förbi dammar
+    await pg.waitForTimeout(800); }
   await b.close();
 }
 if (fel.length) { console.error('ATT RÄTTA:\n' + fel.join('\n')); writeFileSync('turkoll.txt', fel.map(f => '- ' + f).join('\n') + '\n'); process.exit(1); } console.log('Alla turer ok');

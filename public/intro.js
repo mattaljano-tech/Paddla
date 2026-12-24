@@ -35,7 +35,8 @@
     document.body.append(el); const v = el.querySelector('video'), bar = el.querySelector('i'), me = el;
     v.muted = true; mid(null);
     v.onended = () => { seen(); if (el === me) mid('end'); };
-    v.onerror = () => { if (el !== me) return; close(false); if (!auto && window.flash) window.flash('Filmen går bara att se med uppkoppling'); };
+    // går filmen inte att spela kommer valen direkt, första gången
+    v.onerror = () => { if (el !== me) return; if (auto) { seen(); mid('end'); el.querySelector('#introAgain').hidden = true; return; } close(false); if (!auto && window.flash) window.flash('Filmen går bara att se med uppkoppling'); };
     v.onclick = toggle;
     el.querySelector('#introPlay').onclick = play; // hoppar man över filmen första gången kommer valen ändå. Från knappen "Så funkar det" stängs den bara.
     el.querySelector('#introSkip').onclick = () => { if (auto) { seen(); v.pause(); mid('end'); } else close(true); };

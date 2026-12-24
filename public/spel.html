@@ -1323,6 +1323,14 @@ const vattenAt=(X,Zm)=>{ const u=(X+W/2)*sc-.5, v=(Zm+H/2)*sc-.5, x=Math.floor(u
 const FARLED=new Map(), FARPT=[], farledKey=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30);
 function byggFarled(curve){ const n=R.length-1; for(let k=0;k<n;k++){ const m=Math.max(1,Math.ceil(Math.hypot(R[k+1].x-R[k].x,R[k+1].z-R[k].z)/4)); for(let i=0;i<=m;i++){ const v=curve.getPoint((k+i/m)/n), q=farledKey(v.x,v.z); (FARLED.get(q)||FARLED.set(q,[]).get(q)).push(v.x,v.z); FARPT.push([v.x,v.z]); } } }
 const ruttAvst=(x,z)=>{ let m=99*99; for(let a=-30;a<=30;a+=30) for(let b=-30;b<=30;b+=30){ const L=FARLED.get(farledKey(x+a,z+b)); if(L) for(let i=0;i<L.length;i+=2){ const d=(L[i]-x)**2+(L[i+1]-z)**2; if(d<m) m=d; } } return Math.sqrt(m); };
+// Går rutten över en kort landbit är det kartans strandlinje som är lite fel. Planeraren varnar först vid 50 meter, och samma gräns gäller här: där ritas en smal farled.
+// Längre bitar öppnas bara om de följer en kanal tätt intill. Vid hinder (dammar, slussar) rörs inget, där ska man bära.
+function oppnaFarled(){
+  const k=WATER.getContext('2d'); WMASK=k.getImageData(0,0,TW,TH).data; const P=FARPT, hin=HIN.map(h=>toXZ(h.p[0],h.p[1])), nara=(x,z)=>{ for(let i=0;i<12;i++) if(vattenAt(x+Math.cos(i*.5236)*15,z+Math.sin(i*.5236)*15)>.5) return true; return false; };
+  const bitar=[]; for(let i=0;i<P.length;i++){ if(vattenAt(...P[i])>=.5) continue; const a=i; let l=0, tatt=true; while(i<P.length&&vattenAt(...P[i])<.5){ if(i>a) l+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]); if(!nara(...P[i])) tatt=false; i++; }
+    if(a===0||i>=P.length||!(l<50||l<120&&tatt)) continue; const m=P[(a+i)>>1]; if(hin.some(h=>Math.hypot(h[0]-m[0],h[1]-m[1])<80+l/2)) continue; bitar.push([Math.max(0,a-3),Math.min(P.length-1,i+2)]); }
+  k.save(); k.strokeStyle='#fff'; k.lineCap=k.lineJoin='round'; k.lineWidth=Math.max(1.8,12*sc); for(const [a,e] of bitar){ k.beginPath(); for(let i=a;i<=e;i++) k.lineTo((P[i][0]+W/2)*sc,(P[i][1]+H/2)*sc); k.stroke(); } k.restore(); return bitar.length;
+}
 function routeLevel(){
   const N=400, out=[]; const curve=new THREE.CatmullRomCurve3(R.map(p=>new THREE.Vector3(p.x,0,p.z)),false,'centripetal',.3);
   for(let i=0;i<=N;i++){ const v=curve.getPointAt(i/N); let mn=1e9; for(let a=0;a<6;a++){ const ang=a/6*Math.PI*2; const [la,lo]=xzLL(v.x+Math.cos(ang)*12,v.z+Math.sin(ang)*12); mn=Math.min(mn,elev(la,lo)); } const [la,lo]=xzLL(v.x,v.z); out.push({v,h:Math.min(mn,elev(la,lo))}); }
@@ -1337,9 +1345,9 @@ const waterPx=()=>{ const d=WATER.getContext('2d').getImageData(0,0,TW,TH).data;
   catch(e){ return fail('Kunde inte hämta kartdata. Kolla att du har internet och försök igen.'); }
   $('msg').textContent='Bygger världen…'; $('pi').style.width='100%';
   await new Promise(r=>setTimeout(r,30));
+  const level=routeLevel(); byggFarled(level.curve); try{ oppnaFarled(); }catch(e){ console.warn('farled',e); }
   const tex=maskTextures();
   baseH=Math.min(...R.map(p=>elev(p.lat,p.lon)));
-  const level=routeLevel(); byggFarled(level.curve);
   const terrain=buildTerrain(level,tex); buildTrees(tex); try{ buildPiers(); }catch(e){ window.__pe=String(e.stack||e); } for(const f of [buildHouses,buildQuays,buildBridges]) try{ f(); }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); }
   try{ const d=cfg.date?new Date(cfg.date+'T12:00'):new Date(), n=byggHamnbatar({THREE,scene,PIERS,HAMN,R,W,H,vatten:(x,z)=>maskAt(WMASK,x,z),yta:terrainY,tid:U.time,manad:d.getMonth(),lat:lat0,lag:matchMedia('(pointer:coarse)').matches}); if(window.__city) window.__city.batar=n; }catch(e){ window.__he=(window.__he||'')+String(e.stack||e); } drawMiniBg();
   const skyMesh=buildSky(); skyMat=skyMesh.material; scene.add(skyMesh);

@@ -738,10 +738,10 @@ function valjKajer(){   // strandens nummer → en lista med bitar, tomt där de
       const v=[at(k),at(k+1)].map(p=>{ const q=kajNyckel(p), h=KAJHORN.get(q)||KAJHORN.set(q,{x:p[0],z:p[1],nx:0,nz:0,n:0,stor:0}).get(q); h.nx+=nx; h.nz+=nz; h.n++; h.stor+=stor?1:-1; return h; }), bit={v,nx,nz,L:L/m,i,k}; (R||=new Array(m))[k]=bit; bitar.push(bit); }
     if(R) KAJER.set(i,R); });
   const grov=W/TW>7;   // på långa turer är vattenkartan för grov för att leta kanten i: då står kajen där kartans strand går
-  for(const v of KAJHORN.values()){ const l=Math.hypot(v.nx,v.nz); v.bort=1; if(l<v.n*.4) continue; v.nx/=l; v.nz/=l; const vatten=q=>maskAt(WMASK,v.x+v.nx*q,v.z+v.nz*q), mark=q=>terrainY(v.x+v.nx*q,v.z+v.nz*q);
+  for(const v of KAJHORN.values()){ const l=Math.hypot(v.nx,v.nz); v.bort=1; if(l<v.n*.4) continue; v.nx/=l; v.nz/=l; const vatten=q=>vattenAt(v.x+v.nx*q,v.z+v.nz*q), mark=q=>terrainY(v.x+v.nx*q,v.z+v.nz*q);
     let y=1e9; for(const d of [3,6,10,14,24,36,50]) for(const f of d>12?[-.6,0,.6]:[0]){ const x=v.x-(v.nx*Math.cos(f)-v.nz*Math.sin(f))*d, z=v.z-(v.nz*Math.cos(f)+v.nx*Math.sin(f))*d; if(maskAt(WMASK,x,z)>(d>12?200:140)) y=Math.min(y,terrainY(x,z)); } if(y>1e8) continue; v.y=y;
     // kanten är där vattnet slutar synas: utanför kartans vatten, eller där marken har stigit över ytan
-    v.syns=q=>vatten(q)>=118&&mark(q)<y+1; let q=0; if(!grov){ q=-12; while(q<6&&!v.syns(q)) q+=.5; if(q>=6) continue; while(q<18&&v.syns(q)) q+=.5; if(q>=18) continue; q-=.5; } v.q=v.kant=q; v.bort=0; }
+    v.syns=q=>vatten(q)>=.47&&mark(q)<y+1; let q=0; if(!grov){ if(v.syns(0)){ while(q<18&&v.syns(q)) q+=.5; if(q>=18) continue; } else { while(q>-14&&!v.syns(q)) q-=.5; if(q<=-14) continue; } } v.q=v.kant=q; v.bort=0; }
   for(let varv=0;varv<4;varv++) for(const {v:[a,b],L} of bitar) if(!a.bort&&!b.bort){ a.q=Math.min(a.q,b.q+L*.35); b.q=Math.min(b.q,a.q+L*.35); }   // en jämn linje utan hack
   // plattorna följer marken inåt, så att den inte sticker upp genom dem, och slutar före nästa vatten
   for(const v of KAJHORN.values()){ if(v.bort) continue; const bred=v.stor>0?14:6, t=v.y+(v.stor>0?2.7:1.25); let w=grov?bred:0; while(w<bred&&!v.syns(v.kant+w+2)) w+=2; w+=v.kant-v.q; v.rad=[0,w/2,w].map(r=>{ const x=v.x+v.nx*(v.q+r), z=v.z+v.nz*(v.q+r); return [x,r?Math.max(t+.1,Math.min(t+2.5,terrainY(x,z)+.06)):t,z]; }); }
@@ -1459,7 +1459,7 @@ function drawMini(p,dir){
 
 const R = S.pts.map(p=>{ const [x,z]=toXZ(p[0],p[1]); return {x,z,lat:p[0],lon:p[1]}; });
 let baseH=0;
-const maskAt=(d,X,Zm)=>{ const u=Math.round((X+W/2)*sc), v=Math.round((Zm+H/2)*sc); if(u<0||v<0||u>=TW||v>=TH) return 0; return d[(v*TW+u)*4+3]; };
+const maskAt=(d,X,Zm)=>{ const u=Math.floor((X+W/2)*sc), v=Math.floor((Zm+H/2)*sc); if(u<0||v<0||u>=TW||v>=TH) return 0; return d[(v*TW+u)*4+3]; };
 // hur mycket vatten det är i en punkt, 0–1. Läses mjukt mellan bildpunkterna precis som när marken ritas, så att kanten blir densamma som man ser
 const vattenAt=(X,Zm)=>{ const u=(X+W/2)*sc-.5, v=(Zm+H/2)*sc-.5, x=Math.floor(u), y=Math.floor(v), a=u-x, b=v-y; if(!WMASK||x<0||y<0||x>=TW-1||y>=TH-1) return 0; const i=(y*TW+x)*4+3, d=WMASK; return ((d[i]*(1-a)+d[i+4]*a)*(1-b)+(d[i+TW*4]*(1-a)+d[i+TW*4+4]*a)*b)/255; };
 // avståndet i meter till linjen som båten följer (99 = långt bort). Växter, stenar och båtar håller sig undan för den.
